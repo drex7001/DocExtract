@@ -1,0 +1,166 @@
+# CLAUDE.md — DocExtract
+
+`ARCHITECTURE.md` is the specification. If this file and ARCHITECTURE.md disagree, ARCHITECTURE.md
+wins — except where the **Decisions log** below records an approved deviation. If something is
+ambiguous, contradictory or looks wrong: stop and ask; don't guess. Propose deviations (a different
+library or pattern) with a short reason and wait for approval.
+
+Progress is tracked in `PROGRESS.md` (whole roadmap, phased). Update it whenever a deliverable is done.
+
+## Working method
+
+- **One milestone per session**, in ARCHITECTURE.md §20 order (phases in `PROGRESS.md`).
+  - Start: write the milestone checklist (deliverables + the tests that prove each).
+  - End: report what was built, how to verify manually (exact commands/URLs), test results, and
+    anything deferred or uncertain. Update `PROGRESS.md`.
+- **Git**: one branch per milestone (`m<N>-<slug>`), small conventional commits
+  (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`, `build:`), push and open a PR to `master`;
+  the maintainer merges. Never commit secrets, `.env` files, golden-set documents or customer data.
+- **Definition of done**: `make test` passes locally · `docker compose up` works from a clean clone ·
+  CI is green · the community build works with `ee/` deleted (CI job `community`).
+- **Scope**: nothing from ARCHITECTURE.md §1.2 "Out" unless asked.
+
+## Stack
+
+| Area | Choice |
+|---|---|
+| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.0 async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI) |
+| Later milestones | obstore, pypdfium2, Pillow, pi-heif (not pillow-heif — D-012), pytesseract, Authlib, argon2-cffi, pyotp, cryptography, httpx, PyYAML, OpenTelemetry, official `openai` / `anthropic` / `google-genai` SDKs |
+| Frontend | React + TypeScript (`strict`), Vite, TanStack Router + Query, Tailwind v4, shadcn/ui, Recharts (M6+), `openapi-typescript` + `openapi-fetch` generated client |
+| Infra | PostgreSQL 16+ (data + queue + rate limits + breaker state), BlobStore (local / S3 / GCS / Azure), Mailpit (dev only), SeaweedFS (optional S3 profile) |
+| Tooling | ruff, mypy (strict on `src/`), pytest + pytest-asyncio, ESLint, Prettier, Vitest, Playwright (M6) |
+
+**Forbidden dependencies**: PyMuPDF/fitz, LiteLLM or any LLM meta-router, MinIO in default Compose
+files, pillow-heif (bundles GPL x265), anything licence-incompatible with dual licensing.
+`backend/tests/test_supply_chain.py` enforces the Python side against `uv.lock`.
+Before adding a dependency: check its licence and add it to `docs-site/licences.md`
+(`scripts/check_licences.py` fails CI otherwise).
+
+## Repo layout
+
+```
+backend/                     # uv workspace member: package `docextract` (AGPL-3.0)
+  src/docextract/
+    app.py                   # FastAPI factory (create_app)
+    cli.py                   # docextract api|worker|scheduler|all|migrate|create-admin|doctor|eval
+    config.py                # Settings (pydantic-settings, env prefix DOCEXTRACT_)
+    doctor.py                # doctor checks registry + built-in checks
+    errors.py                # APIError + Appendix A.2 error envelope handlers
+    ids.py                   # UUIDv7 + Crockford-base32 public IDs
+    jsonutil.py              # Decimal-safe JSON (loads parse_float=Decimal, dumps verbatim)
+    logging.py               # structlog JSON setup
+    middleware.py            # request id, security headers, access log
+    plugins.py               # docextract.plugins entry-point loader + PluginRegistry
+    spa.py                   # serves the built SPA (frontend/dist) in production mode
+    openapi_export.py        # writes openapi/public.json + openapi/internal.json
+    api/                     # routers: v1 (public), internal (dashboard), health
+    db/                      # engine/session, Base, RLS helpers, migration helpers
+    queue/                   # Procrastinate app, JobQueue (defer_in_tx), tasks, runners
+    auth/ orgs/ extractions/ templates/ pipeline/ llm/ storage/ webhooks/ billing/ analytics/ email/
+  migrations/                # Alembic (forward-only; revision ids 0001, 0002, …)
+  tests/
+ee/                          # uv workspace member: package `docextract_ee` (LICENSE-EE)
+frontend/                    # React SPA (Vite); build output frontend/dist served by FastAPI
+templates/                   # built-in template JSON + meta-schema + rule test vectors (M3/M4)
+openapi/                     # public.json (public API snapshot), internal.json (dashboard client)
+eval/                        # golden-set harness; eval/golden/ is gitignored
+deploy/                      # docker-compose.yml (self-host), docker-compose.dev.yml, postgres init, helm/, terraform/
+docs-site/                   # product docs (Markdown), licences.md
+scripts/                     # CI helpers (strip-ee.sh, check_licences.py, check_coverage.py)
+compose.yaml                 # dev stack = deploy/docker-compose.yml + deploy/docker-compose.dev.yml
+Dockerfile                   # one image; targets: runtime (default), dev
+```
+
+## Commands
+
+Prerequisites: `uv` ≥ 0.11, Docker with Compose v2.20+, Node ≥ 22 (CI/Docker use Node 24 LTS).
+Python 3.12 is provisioned by `uv` automatically.
+
+```sh
+make setup            # uv sync --all-packages (Python 3.12 venv) + npm ci
+make dev              # docker compose up --build: Postgres, app (`all`, hot reload), Vite, Mailpit
+                      #   app http://localhost:8000 · SPA (Vite) http://localhost:5173 · Mailpit http://localhost:8025
+                      #   host ports overridable: DOCEXTRACT_DEV_{APP,VITE,MAILPIT,PG}_PORT
+make down             # docker compose down
+make test             # test-backend + test-frontend
+make test-backend     # starts the test Postgres (deploy/docker-compose.test.yml, port 55432) + pytest
+make test-community   # copies the repo, deletes ee/, runs the core suite (what CI's `community` job does)
+make test-frontend    # vitest
+make lint             # ruff check + ruff format --check + eslint + prettier --check
+make fmt              # ruff format + ruff check --fix + prettier --write
+make typecheck        # mypy (strict) + tsc --noEmit
+make openapi          # regenerate openapi/public.json, openapi/internal.json, frontend/src/api/schema.d.ts
+make migrate          # docextract migrate against the dev database
+make smoke            # compose smoke test: build, up --wait, curl health + SPA
+make audit            # uv lock --check, pip-audit, npm audit --omit=dev, licence list check
+```
+
+Direct invocations:
+
+```sh
+uv run pytest backend/tests -k rls -x          # subset of backend tests
+uv run docextract doctor                        # config / DB / migrations / RLS / Tesseract checks
+uv run ruff check . && uv run mypy              # lint + types (mypy config in pyproject.toml)
+cd frontend && npm run dev | npm test | npm run lint | npm run typecheck | npm run gen:api
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d   # self-host production stack
+```
+
+Tests needing the Tesseract binary are marked `requires_tesseract` and skip locally when it is
+missing (`sudo apt install tesseract-ocr tesseract-ocr-osd` to run them); CI always runs them.
+
+## Conventions
+
+**Python**
+- Settings only via `docextract.config.get_settings()`; every env var is prefixed `DOCEXTRACT_`
+  (including variables interpolated into `llm.yaml`).
+- Core never imports `docextract_ee` (ruff `TID251` + `test_core_never_imports_ee`). `ee/` plugs in
+  through `docextract.plugins` entry points calling `register(registry: PluginRegistry)`.
+- Tenant data is only touched inside `tenant_session(db, org_id)` (sets `app.org_id` with
+  `set_config(..., true)` in the transaction). The admin engine (BYPASSRLS role) is used only by
+  migrations, platform-admin analytics and scheduler cross-tenant tasks, and always explicitly.
+- Every tenant table has an `organization_id` column and calls `enable_tenant_rls()` in its
+  migration; `test_every_tenant_table_has_rls` and `docextract doctor` enforce it.
+- IDs: UUIDv7 primary keys (`docextract.ids.uuid7`); public IDs are `<prefix>_<26 Crockford base32>`.
+- Money: `Decimal` only — never `float`. Parse JSON with `jsonutil.loads` (`parse_float=Decimal`);
+  emit with `jsonutil.dumps` / `DecimalJSONResponse`. Endpoints returning money must return a
+  `DecimalJSONResponse` explicitly (FastAPI's own encoders turn Decimal into float or string).
+- Errors: raise `APIError(status, code, message, **extra)`; public codes come from Appendix A.2.
+  Every response carries `X-Request-Id`.
+- Jobs: enqueue with `JobQueue.defer_in_tx(session, task, ...)` inside the same transaction as the
+  row write; task args always carry `org_id`.
+- Migrations are forward-only (no downgrade bodies); revision ids are zero-padded sequence numbers.
+- Model names and prices live only in `llm.yaml` / `pricing.yaml`.
+- Tests: pytest-asyncio auto mode; DB tests run against real Postgres with the real app role (RLS on).
+
+**TypeScript**
+- `strict`; ESLint + Prettier; API types come only from the generated client (`npm run gen:api`).
+- Money arriving from the internal API is a decimal string (D-017); never convert it to `number`.
+
+## Decisions log
+
+Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
+
+| ID | Decision |
+|---|---|
+| D-001 | Compose split: `deploy/docker-compose.yml` = self-host production; `deploy/docker-compose.dev.yml` = dev overlay (reload, Vite, Mailpit, dev-only keys); root `compose.yaml` includes both so `docker compose up` = dev. `docker-compose.s3.yml` overlays either (M3). Caddy is an opt-in profile (M10). (Q1) |
+| D-002 | All env vars prefixed `DOCEXTRACT_`, including `llm.yaml` interpolation variables. (Q2) |
+| D-003 | Two DB roles and URLs: `DOCEXTRACT_DATABASE_URL` (app role: owns nothing, no BYPASSRLS) and `DOCEXTRACT_ADMIN_DATABASE_URL` (`docextract_admin`: owns tables, BYPASSRLS). Tenant tables use `FORCE ROW LEVEL SECURITY`. Compose/CI create roles with an init script; `doctor` verifies the app role cannot bypass RLS. (Q3) |
+| D-004 | Pre-org lookups: narrow `SECURITY DEFINER` functions for auth lookups; second GUC `app.user_id` for a user's own memberships; every task carries `org_id`; denormalized `organization_id` on `template_versions` and `extraction_results`; rows with `organization_id IS NULL` readable by all orgs, writable only by admin. (Q4) |
+| D-005 | Transactional enqueue: `JobQueue.defer_in_tx` calls Procrastinate's `procrastinate_defer_jobs_v1()` SQL function on the SQLAlchemy/asyncpg connection. Workers use Procrastinate's `PsycopgConnector` (psycopg 3, LGPL-3.0, unmodified). Procrastinate's schema is vendored into Alembic; version pinned; contract test proves SQL-deferred jobs run. (Q5) |
+| D-006 | Procrastinate app, schema and real worker/scheduler processes are built in M1 (heartbeat task); pipeline tasks stay in M4. (Q6) |
+| D-007 | M1 login page is UI only; wired to the backend in M2. (Q7) |
+| D-008 | Also export `openapi/internal.json` (committed, drift-checked, no breaking-change gate); the dashboard client is generated from it with `openapi-typescript` + `openapi-fetch`. (Q8) |
+| D-009 | Extra deps approved: click, orjson, PyYAML, cryptography, httpx, argon2-cffi, pyotp. Hand-rolled: UUIDv7, Crockford base32 public IDs, magic-byte sniffing. (Q9) |
+| D-010 | One branch + PR per milestone; the maintainer merges. The repo is public (acknowledged). (Q10) |
+| D-011 | `make test` runs on the host via uv against a throwaway Postgres container; Tesseract tests skip locally when the binary is missing and always run in CI / `make test-docker`. (Q11) |
+| D-012 | `pi-heif` (decode-only; libheif + libde265, LGPL-3.0) replaces `pillow-heif`, whose wheels bundle libx265 (GPL-2.0). |
+| D-013 | M2: role→permission matrix proposed at M2 start; current org lives in the URL (`/o/{slug}`, header on internal routes); OIDC providers are instance-wide (env); HTTPS `PUBLIC_BASE_URL` required except localhost (startup + doctor); `create-admin --demo` refused in cloud mode and on non-localhost base URLs unless `--insecure-demo`. (Q12–Q16) |
+| D-014 | M3: template model + compiler + rules engine move into M3; page redirect returns 404 until M4; `/v1/usage` on Noop = unlimited (self-host period = calendar month UTC); encrypted/corrupt PDFs accepted with a 1-page reservation and failed by the pipeline with the exact code; idempotency per org, keys kept 24 h (same hash → replay, different → 409); `GET /v1/extractions/{id}` has its own larger rate-limit bucket; `DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT` for presigning + CSP `img-src`; Scalar bundle vendored; test-key cap is per org. (Q17–Q23) |
+| D-015 | M4: `llm.yaml` gets a `providers:` block (named instances: type, base_url, api_key_env); certification = `certified` flag + eval-report ref per model in `pricing.yaml`; `certified_models_only` defaults true in cloud, false in self-host; FakeProvider auto-route only in self-host; route exhausted by unavailability → re-defer with backoff (no retry consumed) up to 24 h, then `provider_unavailable` + release; all-deterministic failures → `extraction_failed`; cost cap before any valid result → `extraction_failed`; per-org concurrency via N advisory-lock slots on a dedicated connection (else re-defer 15 s); retryable errors reset status to `queued` before re-raise + scheduler task retries Procrastinate stalled jobs (heartbeat). (Q24–Q29) |
+| D-016 | M5: `webhook_endpoints.is_default` (one per org); upload with `webhook_url` and no default endpoint → 400 `invalid_webhook_url`; `webhook_deliveries` gets `url` + nullable `endpoint_id`. (Q30) |
+| D-017 | M6: internal API sends money as decimal strings; public API keeps JSON numbers (A.1). (Q31) |
+| D-018 | M8/M10: core Alembic owns every §7 table (billing included; ledger + entitlements live in core `billing/`), `ee/` ships its own Alembic branch via the plugin entry point; `ee/` is installed in the single image and activated only by cloud mode or a valid licence key, `--build-arg EDITION=community` strips it; SES via its SMTP endpoint (`EMAIL_BACKEND=ses` ≡ smtp); Free plan's 50 pages granted monthly by a scheduler task on the org's signup anniversary; LICENSE-EE / CLA.md / TRADEMARK.md are placeholders marked "requires legal review"; worker autoscaling via an optional KEDA PostgreSQL scaler. (Q34, Q35, Q36-SES, Q37–Q39) |
+| D-019 | Interpretations: §7 is the minimum column set (timestamps, token hashes, and the tables the spec mentions but §7 omits — `provider_health`, `org_credit_locks`, rate-limit and idempotency tables — are added); RLS uses `app_current_org_id()` = `NULLIF(current_setting('app.org_id', true), '')::uuid` so an unset org sees no rows; claim query is `WHERE id = :id AND (status='queued' OR (status='processing' AND started_at < now() - interval '15 minutes'))`; FastAPI's default 422 → 400 `invalid_request`; `meta.schema_version` is a constant response-format version; `TELEMETRY_ENABLED` is a no-op until an endpoint is chosen; model IDs/prices are looked up from provider docs in M4. |
+| D-020 | Risk mitigations: verify BYPASSRLS on managed Postgres in M11 (fallback: ownership bypass without FORCE on admin-only paths); process-wide lock around all pdfium calls; private-use/control chars count as non-printable in the text-layer check; SeaweedFS runs via a `docker run` step in CI; orphan-blob cleanup (pre-generated key, delete on failure, periodic sweep); `/tmp` is a writable tmpfs under the read-only root FS. |
+| D-021 | **Open** (ask at the milestone): which plan gets BYO storage — §8.3 says Enterprise (Cloud), §14.2 says Scale (Q32); audit-log export and custom roles have no milestone — treated as deferred until confirmed (Q33); where KMS support lives (core optional extra vs `ee/`) (Q36). |
+| D-022 | M1 build choices: hatchling build backend for workspace members; `.python-version` = 3.12; Node 24 LTS in Docker/CI (local Node ≥ 22 works); Tailwind v4; Postgres 16 in CI/Compose (the minimum supported); base images pinned by digest; `all` role runs the Procrastinate worker (all queues, incl. periodic tasks) inside the API process lifespan so uvicorn owns signals and hot reload; `worker`/`scheduler` run standalone Procrastinate workers (scheduler = `maintenance` queue + admin DB access). |

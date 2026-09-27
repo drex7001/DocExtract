@@ -1,0 +1,21 @@
+DocExtract Enterprise Edition Licence
+=====================================
+
+*** PLACEHOLDER — REQUIRES LEGAL REVIEW BEFORE ANY RELEASE ***
+
+This file marks everything under the `ee/` directory as NOT licensed under the
+GNU Affero General Public License v3.0 that covers the rest of this repository.
+The final licence text must be written or reviewed by a lawyer; until then, no
+rights are granted in `ee/` beyond reading the source.
+
+Intended terms (for the lawyer drafting the final text; see ARCHITECTURE.md §19):
+
+- Source-available: the code may be read, modified and used for development
+  and testing.
+- Production use requires a valid DocExtract Enterprise licence key or a
+  DocExtract Cloud subscription.
+- No redistribution or sublicensing of the `ee/` code, modified or not, except
+  as the final licence permits.
+- Third-party components keep their own licences.
+
+Copyright (c) 2026 the DocExtract authors. All rights reserved.
