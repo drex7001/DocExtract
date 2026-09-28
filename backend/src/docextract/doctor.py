@@ -21,7 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from docextract.config import Settings, redact_url
 from docextract.db.engine import Database
 from docextract.db.migrate import current_revision, head_revision
+from docextract.email.backends import SMTPBackend
 from docextract.plugins import PluginRegistry
+from docextract.security.envelope import Keyring
+from docextract.security.rotation import key_status
 
 MIN_POSTGRES_VERSION = 160000
 
@@ -71,16 +74,9 @@ async def check_secrets(ctx: DoctorContext) -> CheckResult:
             "development secrets are in use on a non-localhost deployment",
             "Set DOCEXTRACT_SECRET_KEY and DOCEXTRACT_ENCRYPTION_MASTER_KEY to fresh values (openssl rand -hex 32).",
         )
-    if settings.encryption_master_key is None and settings.deployment_mode == "selfhost":
-        return CheckResult(
-            name,
-            Status.WARN,
-            "DOCEXTRACT_ENCRYPTION_MASTER_KEY is not set",
-            "Required once stored secrets are used (TOTP, webhook secrets, BYO keys): openssl rand -hex 32.",
-        )
     if settings.uses_dev_insecure_secrets:
         return CheckResult(name, Status.WARN, "development secrets in use (fine for local development only)")
-    return CheckResult(name, Status.OK, "secret key set")
+    return CheckResult(name, Status.OK, "secret key and encryption master key set")
 
 
 async def _probe_database(name: str, engine: AsyncEngine | None, url_setting: str, url: str | None) -> CheckResult:
@@ -167,14 +163,16 @@ async def check_app_role(ctx: DoctorContext) -> CheckResult:
     return CheckResult(name, Status.OK, "app role cannot bypass Row-Level Security")
 
 
+# Tenant tables (an `organization_id` column) and user-owned tables (a `user_id` column), plus the
+# two anchor tables themselves, must have RLS enabled and forced.
 TENANT_TABLES_WITHOUT_RLS_SQL = """
 SELECT c.relname
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public' AND c.relkind = 'r'
-  AND (c.relname = 'organizations'
+  AND (c.relname IN ('organizations', 'users')
        OR EXISTS (SELECT 1 FROM pg_attribute a
-                  WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped))
+                  WHERE a.attrelid = c.oid AND a.attname IN ('organization_id', 'user_id') AND NOT a.attisdropped))
   AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
 ORDER BY c.relname
 """
@@ -233,6 +231,54 @@ async def check_tesseract(ctx: DoctorContext) -> CheckResult:
     return CheckResult(name, Status.OK, f"Tesseract {match.group(1)}.{match.group(2)} with orientation data")
 
 
+async def check_encryption(ctx: DoctorContext) -> CheckResult:
+    name = "encryption"
+    if not ctx.passed("migrations") or ctx.admin_engine is None:
+        return _skip(name, "database not migrated")
+    status = await key_status(ctx.admin_engine, Keyring.from_settings(ctx.settings))
+    if status.unknown:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"{status.unknown} stored secret(s) were encrypted with a master key this instance doesn't have",
+            "Add the old key to DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS.",
+        )
+    if status.previous:
+        return CheckResult(
+            name,
+            Status.WARN,
+            f"{status.previous} stored secret(s) still use a previous master key",
+            "Run `docextract rotate-keys`, then remove the old key from DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS.",
+        )
+    return CheckResult(name, Status.OK, f"{status.current} stored secret(s), all under the current master key")
+
+
+async def check_email(ctx: DoctorContext) -> CheckResult:
+    name = "email"
+    settings = ctx.settings
+    if settings.email_backend == "console":
+        return CheckResult(
+            name,
+            Status.WARN,
+            "EMAIL_BACKEND=console: verification, reset and invitation emails are only written to the log",
+            "Set DOCEXTRACT_EMAIL_BACKEND=smtp and DOCEXTRACT_SMTP_* to deliver email.",
+        )
+    backend = SMTPBackend(settings, timeout_s=10)
+    try:
+        client = await asyncio.to_thread(backend.connect)
+        await asyncio.to_thread(client.quit)
+    except Exception as exc:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"cannot reach SMTP server {settings.smtp_host}:{settings.smtp_port}: {exc}",
+            "Check DOCEXTRACT_SMTP_HOST / PORT / SECURITY / USERNAME / PASSWORD.",
+        )
+    return CheckResult(
+        name, Status.OK, f"SMTP server {settings.smtp_host}:{settings.smtp_port} accepted the connection"
+    )
+
+
 BUILTIN_CHECKS: list[Check] = [
     check_secrets,
     check_database_app,
@@ -241,6 +287,8 @@ BUILTIN_CHECKS: list[Check] = [
     check_app_role,
     check_tenant_tables,
     check_queue_schema,
+    check_encryption,
+    check_email,
     check_tesseract,
 ]
 

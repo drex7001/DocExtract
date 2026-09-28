@@ -5,7 +5,6 @@ members = ["backend", "ee"]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "mypy>=2.3.1",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
@@ -55,6 +54,10 @@ warn_unreachable = true
 module = ["procrastinate.*"]
 follow_untyped_imports = true
 
+[[tool.mypy.overrides]]
+module = ["authlib.*"]  # ships no type information
+ignore_missing_imports = true
+
 [tool.pydantic-mypy]
 init_forbid_extra = true
 init_typed = true
@@ -74,6 +77,9 @@ filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
 [tool.coverage.run]
 source = ["backend/src/docextract", "ee/src/docextract_ee"]
 branch = true
+# SQLAlchemy's asyncio layer switches greenlets; without this, lines in frames that resume after a
+# switch are lost from the report.
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 show_missing = true

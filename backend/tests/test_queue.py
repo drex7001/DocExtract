@@ -62,3 +62,16 @@ def test_job_spec_mirrors_task_declaration() -> None:
     spec = job_for(heartbeat, timestamp=1)
     assert (spec.task_name, spec.queue, spec.queueing_lock) == ("system.heartbeat", "maintenance", "system.heartbeat")
     assert dict(spec.args) == {"timestamp": 1}
+
+
+async def test_queue_can_be_reopened_in_the_same_process(app_db: Database, admin_db: Database) -> None:
+    settings = make_settings()
+    for message in ("first", "second"):
+        async with app_db.sessionmaker() as session, session.begin():
+            job_id = await ProcrastinateJobQueue().defer_in_tx(session, job_for(ping, message=message))
+        await run_worker(
+            settings, name="test", queues=["maintenance"], concurrency=1, wait=False, install_signal_handlers=False
+        )
+        job = await _job(admin_db, job_id)
+        assert job is not None
+        assert job[1] == "succeeded"

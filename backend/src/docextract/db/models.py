@@ -1,5 +1,8 @@
 """Imports every model module so `Base.metadata` is complete (Alembic autogenerate/check, tests)."""
 
+from docextract import ratelimit as _ratelimit  # noqa: F401
+from docextract.audit import models as _audit  # noqa: F401
+from docextract.auth import models as _auth  # noqa: F401
 from docextract.db.base import Base
 from docextract.orgs import models as _orgs  # noqa: F401
 

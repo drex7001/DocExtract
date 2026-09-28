@@ -1,0 +1,138 @@
+"""FastAPI dependencies for the internal API: current user (session cookie), current organization
+(`X-DocExtract-Org` header, D-013/D-024) with a permission check, and per-IP rate limits.
+
+Dependencies do their own short transactions and return plain values; handlers open their own
+scoped transaction with `OrgContext.session()` / `scoped_session`.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends, Header, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from docextract.auth.permissions import Permission, Role, has_permission
+from docextract.auth.sessions import SESSION_COOKIE, AuthContext, resolve_session
+from docextract.config import Settings
+from docextract.db.engine import Database
+from docextract.db.rls import scoped_session
+from docextract.errors import APIError
+from docextract.orgs.models import Membership, Organization
+from docextract.ratelimit import RateLimiter, RateLimitResult
+
+ORG_HEADER = "X-DocExtract-Org"
+
+
+def app_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def app_db(request: Request) -> Database:
+    db: Database = request.app.state.db
+    return db
+
+
+def client_ip(request: Request) -> str | None:
+    # uvicorn resolves X-Forwarded-For from DOCEXTRACT_FORWARDED_ALLOW_IPS proxies into request.client.
+    return request.client.host if request.client else None
+
+
+def rate_limited(result: RateLimitResult) -> APIError:
+    return APIError(
+        429,
+        "rate_limited",
+        "Too many attempts. Try again later.",
+        headers={"Retry-After": str(max(result.reset_after_s, 1))},
+    )
+
+
+def ip_rate_limit(name: str, *, limit: int = 20, window_s: int = 60) -> Callable[[Request], Awaitable[None]]:
+    """Appendix A.3: 20 requests/min per IP for unauthenticated routes."""
+
+    async def dependency(request: Request) -> None:
+        limiter: RateLimiter = request.app.state.rate_limiter
+        result = await limiter.hit(f"ip:{name}:{client_ip(request) or 'unknown'}", limit=limit, window_s=window_s)
+        if not result.allowed:
+            raise rate_limited(result)
+
+    return dependency
+
+
+_UNRESOLVED = object()
+
+
+async def optional_user(request: Request) -> AuthContext | None:
+    cached = getattr(request.state, "auth", _UNRESOLVED)
+    if cached is not _UNRESOLVED:
+        return cached  # type: ignore[return-value]
+    token = request.cookies.get(SESSION_COOKIE)
+    auth = await resolve_session(app_db(request), token) if token else None
+    request.state.auth = auth
+    return auth
+
+
+async def current_user(auth: Annotated[AuthContext | None, Depends(optional_user)]) -> AuthContext:
+    if auth is None:
+        raise APIError(401, "not_authenticated", "Sign in to continue.")
+    return auth
+
+
+CurrentUser = Annotated[AuthContext, Depends(current_user)]
+
+
+@dataclass(frozen=True)
+class OrgContext:
+    org_id: uuid.UUID
+    slug: str
+    name: str
+    role: Role
+    auth: AuthContext
+    db: Database
+
+    @property
+    def user_id(self) -> uuid.UUID:
+        return self.auth.user.id
+
+    def can(self, permission: Permission) -> bool:
+        return has_permission(self.role, permission)
+
+    @asynccontextmanager
+    async def session(self) -> AsyncIterator[AsyncSession]:
+        """A transaction scoped to this organization and the signed-in user."""
+        async with scoped_session(self.db, org_id=self.org_id, user_id=self.user_id) as session:
+            yield session
+
+
+async def resolve_org(db: Database, auth: AuthContext, slug: str) -> OrgContext:
+    async with scoped_session(db, user_id=auth.user.id) as session:
+        row = (
+            await session.execute(
+                select(Organization.id, Organization.slug, Organization.name, Membership.role)
+                .join(Membership, Membership.organization_id == Organization.id)
+                .where(Organization.slug == slug.strip().lower(), Membership.user_id == auth.user.id)
+            )
+        ).one_or_none()
+    if row is None:  # not a member looks exactly like "doesn't exist" (§6.3)
+        raise APIError(404, "not_found", "Organization not found.")
+    return OrgContext(org_id=row.id, slug=row.slug, name=row.name, role=Role(row.role), auth=auth, db=db)
+
+
+def require_permission(permission: Permission) -> Callable[..., Awaitable[OrgContext]]:
+    async def dependency(
+        request: Request,
+        auth: CurrentUser,
+        org: Annotated[str, Header(alias=ORG_HEADER, description="Slug of the organization to act in.")],
+    ) -> OrgContext:
+        context = await resolve_org(app_db(request), auth, org)
+        if not context.can(permission):
+            raise APIError(403, "forbidden", "Your role in this organization does not allow this action.")
+        return context
+
+    return dependency

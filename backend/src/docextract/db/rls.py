@@ -3,6 +3,9 @@
 Policies compare `organization_id` with `app_current_org_id()`, which reads the transaction-local
 setting `app.org_id` (unset → NULL → no rows). `tenant_session` is the only way tenant data is
 touched: it opens a transaction and sets the org before yielding.
+
+User-owned rows (sessions, tokens, identities, a user's own memberships) use a second setting,
+`app.user_id` / `app_current_user_id()` (D-004); `scoped_session` sets either or both.
 """
 
 from __future__ import annotations
@@ -26,20 +29,44 @@ AS $$ SELECT NULLIF(current_setting('app.org_id', true), '')::uuid $$
 """
 
 
+CURRENT_USER_FUNCTION_SQL = """
+CREATE OR REPLACE FUNCTION app_current_user_id() RETURNS uuid
+LANGUAGE sql STABLE PARALLEL SAFE
+AS $$ SELECT NULLIF(current_setting('app.user_id', true), '')::uuid $$
+"""
+
+
 async def set_tenant(session: AsyncSession, org_id: uuid.UUID) -> None:
     """Scope the current transaction to `org_id` (equivalent to `SET LOCAL app.org_id`)."""
     await session.execute(text("SELECT set_config('app.org_id', :org_id, true)"), {"org_id": str(org_id)})
 
 
-@asynccontextmanager
-async def tenant_session(db: Database, org_id: uuid.UUID) -> AsyncIterator[AsyncSession]:
-    """One transaction scoped to one organization; commits on success, rolls back on error.
+async def set_user(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Scope the current transaction to `user_id` (equivalent to `SET LOCAL app.user_id`)."""
+    await session.execute(text("SELECT set_config('app.user_id', :user_id, true)"), {"user_id": str(user_id)})
 
-    Don't call `commit()` inside: the org setting is transaction-local, so a second transaction in
-    the same session would see no tenant rows at all (safe, but surprising).
+
+@asynccontextmanager
+async def scoped_session(
+    db: Database, *, org_id: uuid.UUID | None = None, user_id: uuid.UUID | None = None
+) -> AsyncIterator[AsyncSession]:
+    """One transaction with the given org and/or user scope; commits on success, rolls back on error.
+
+    Don't call `commit()` inside: the settings are transaction-local, so a second transaction in the
+    same session would see no scoped rows at all (safe, but surprising).
     """
     async with db.sessionmaker() as session, session.begin():
-        await set_tenant(session, org_id)
+        if org_id is not None:
+            await set_tenant(session, org_id)
+        if user_id is not None:
+            await set_user(session, user_id)
+        yield session
+
+
+@asynccontextmanager
+async def tenant_session(db: Database, org_id: uuid.UUID) -> AsyncIterator[AsyncSession]:
+    """One transaction scoped to one organization (see `scoped_session`)."""
+    async with scoped_session(db, org_id=org_id) as session:
         yield session
 
 
@@ -66,3 +93,15 @@ def tenant_rls_statements(
     else:
         statements.append(f"CREATE POLICY tenant_isolation ON {table} FOR ALL USING ({own}) WITH CHECK ({own})")
     return statements
+
+
+def user_rls_statements(table: str, *, user_column: str = "user_id") -> list[str]:
+    """SQL that enables and forces RLS on a table of rows owned by one user (`app.user_id`)."""
+    if not (_IDENTIFIER.match(table) and _IDENTIFIER.match(user_column)):
+        raise ValueError("table and column must be plain lower-case identifiers")
+    own = f"{user_column} = app_current_user_id()"
+    return [
+        f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
+        f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY",
+        f"CREATE POLICY user_isolation ON {table} FOR ALL USING ({own}) WITH CHECK ({own})",
+    ]

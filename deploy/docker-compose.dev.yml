@@ -12,6 +12,8 @@ x-dev-env: &dev-env
   DOCEXTRACT_EMAIL_BACKEND: smtp
   DOCEXTRACT_SMTP_HOST: mailpit
   DOCEXTRACT_SMTP_PORT: "1025"
+  DOCEXTRACT_SMTP_SECURITY: none  # Mailpit speaks plain SMTP
+  DOCEXTRACT_EMAIL_FROM: DocExtract <no-reply@localhost>
 
 services:
   postgres:

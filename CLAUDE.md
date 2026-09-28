@@ -108,7 +108,10 @@ Direct invocations:
 
 ```sh
 uv run pytest backend/tests -k rls -x          # subset of backend tests
-uv run docextract doctor                        # config / DB / migrations / RLS / Tesseract checks
+uv run docextract doctor                        # config / DB / migrations / RLS / encryption / email / Tesseract
+uv run docextract create-admin --email a@b.c --org-name Ops   # verified platform admin (+ org); password prompted
+docker compose exec app docextract create-admin --demo       # demo org, owner@example.com / password, live key
+uv run docextract rotate-keys [--dry-run]       # re-wrap stored secrets after changing ENCRYPTION_MASTER_KEY
 uv run ruff check . && uv run mypy              # lint + types (mypy config in pyproject.toml)
 cd frontend && npm run dev | npm test | npm run lint | npm run typecheck | npm run gen:api
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d   # self-host production stack
@@ -129,11 +132,22 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   (including variables interpolated into `llm.yaml`).
 - Core never imports `docextract_ee` (ruff `TID251` + `test_core_never_imports_ee`). `ee/` plugs in
   through `docextract.plugins` entry points calling `register(registry: PluginRegistry)`.
-- Tenant data is only touched inside `tenant_session(db, org_id)` (sets `app.org_id` with
-  `set_config(..., true)` in the transaction). The admin engine (BYPASSRLS role) is used only by
-  migrations, platform-admin analytics and scheduler cross-tenant tasks, and always explicitly.
+- Tenant data is only touched inside `tenant_session(db, org_id)` / `scoped_session(db, org_id=…,
+  user_id=…)` (sets `app.org_id` / `app.user_id` with `set_config(..., true)` in the transaction);
+  internal routes use `OrgContext.session()`. The admin engine (BYPASSRLS role) is used only by
+  migrations, `rotate-keys`, platform-admin analytics and scheduler cross-tenant tasks, explicitly.
 - Every tenant table has an `organization_id` column and calls `enable_tenant_rls()` in its
-  migration; `test_every_tenant_table_has_rls` and `docextract doctor` enforce it.
+  migration; user-owned tables (`user_id`) call `enable_user_rls()`; pre-auth lookups are
+  `create_lookup_function()` (SECURITY DEFINER, ids only). `test_every_tenant_table_has_rls` and
+  `docextract doctor` enforce RLS on both kinds.
+- Internal routes: session cookie auth (`CurrentUser`), org from `X-DocExtract-Org` via
+  `require_permission(Permission.X)` (matrix in `auth/permissions.py`, D-024); the CSRF dependency
+  sits on the whole internal router. Public `/v1` routes use `require_scope("…")` (API keys).
+- Secrets at rest: `Keyring.encrypt(value, context="<table>.<column>:<row id>")`; register the
+  column in `security/envelope.py` `ENCRYPTED_COLUMNS` so `rotate-keys` re-wraps it.
+- Emails: enqueue an `email` queue task that mints any link token itself; tokens go in the URL
+  fragment (`#token=`), never in job args, logs or query strings.
+- Time: call `docextract.clock.utcnow()` (tests freeze it).
 - IDs: UUIDv7 primary keys (`docextract.ids.uuid7`); public IDs are `<prefix>_<26 Crockford base32>`.
 - Money: `Decimal` only — never `float`. Parse JSON with `jsonutil.loads` (`parse_float=Decimal`);
   emit with `jsonutil.dumps` / `DecimalJSONResponse`. Endpoints returning money must return a
@@ -145,9 +159,14 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
 - Migrations are forward-only (no downgrade bodies); revision ids are zero-padded sequence numbers.
 - Model names and prices live only in `llm.yaml` / `pricing.yaml`.
 - Tests: pytest-asyncio auto mode; DB tests run against real Postgres with the real app role (RLS on).
+  Browser-like API tests use `tests/authutil.py` (`browser`, `signed_in`, `mailbox`, `freeze_clock`);
+  OIDC tests use the in-process provider in `tests/oidc_mock.py`.
 
 **TypeScript**
 - `strict`; ESLint + Prettier; API types come only from the generated client (`npm run gen:api`).
+  The client adds `X-CSRF-Token` itself; org-scoped calls pass `params: orgHeader(slug)`.
+- Signed-in pages live under `routes/_authed` (session guard); org pages under `/o/$slug`.
+  Component tests use `src/test/render.tsx` (`renderRoute`, `mockApi`).
 - Money arriving from the internal API is a decimal string (D-017); never convert it to `number`.
 
 ## Decisions log
@@ -179,3 +198,5 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-021 | **Open** (ask at the milestone): which plan gets BYO storage — §8.3 says Enterprise (Cloud), §14.2 says Scale (Q32); audit-log export and custom roles have no milestone — treated as deferred until confirmed (Q33); where KMS support lives (core optional extra vs `ee/`) (Q36). |
 | D-022 | M1 build choices (1/2): hatchling build backend for workspace members; `.python-version` = 3.12; Node 24 LTS in Docker/CI (local Node ≥ 22 works); Tailwind v4; Postgres 16 in CI/Compose (the minimum supported); base images pinned by digest; `all` role runs the Procrastinate worker (all queues, incl. periodic tasks) inside the API process lifespan so uvicorn owns signals and hot reload; `worker`/`scheduler` run standalone Procrastinate workers (scheduler = `maintenance` queue + admin DB access). |
 | D-023 | M1 build choices (2/2): **TypeScript 5.9** (typescript-eslint supports < 6.1 and openapi-typescript needs 5.x; TS 7 later); SQLAlchemy **2.1** (current 2.x line, same 2.0-style async API); FastAPI ≥ 0.141 keeps included routers nested, so OpenAPI export walks `fastapi.routing.iter_route_contexts`; Procrastinate's `with_connector` copy breaks periodic tasks, so `open_queue()` opens the one module-level app on its own psycopg pool; the SPA is Starlette's router *default* handler (real routes keep 405s, backend prefixes keep JSON 404s); dev Postgres published on 5433 to avoid local 5432 clashes; Dockerfile `APT_CHECK_DATE` build arg (default strict) for hosts with a skewed clock. |
+| D-024 | M2: **role → permission matrix approved as proposed** (source of truth `backend/src/docextract/auth/permissions.py`, mirrored in `docs-site/roles.md`); **signup is open on every instance** (no signup-mode setting); npm **`qrcode`** renders 2FA QR codes. Interpretations: login is blocked until the email is verified (accepting an invitation or an IdP-verified email counts); 10 single-use TOTP recovery codes; `ENCRYPTION_MASTER_KEY` is required; `docextract rotate-keys` re-wraps data keys, old keys listed in `DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS`; internal routes take the org slug in `X-DocExtract-Org`; email tokens travel in the URL fragment and are generated inside the email task (never stored in plaintext, never in job args); email goes through the `email` queue; the Postgres rate limiter is pulled into M2 for login throttling (M3 adds `/v1` limits + Valkey); user-level audit rows (no org) are insert-only for the app role; accepting an invitation requires the signed-in email to match; Microsoft's `email` claim counts as verified only with `xms_edov`; API keys belong to the org; a user with no org is sent to onboarding to create one (registration creates no org). |
+| D-025 | M2 build choices: Authlib provides the OIDC protocol pieces (PKCE, ID-token claim validation) and joserfc (Authlib's JOSE backend, BSD-3) verifies signatures; discovery/JWKS/token calls use httpx directly because Authlib 1.8 deprecates its plain-httpx client integration (moving to a new `httpx2` package); ID tokens accept asymmetric algorithms only. Password policy: 10–256 characters, no composition rules. TTLs: verification link 48 h, reset link 1 h, invitation 7 days, 2FA login step 5 min, OIDC state 10 min. Settings ignore empty env vars (`env_ignore_empty`) so Compose `${VAR:-}` placeholders mean unset. Procrastinate 3.10 keeps a closed external pool after `close_async`; `open_queue()` forgets it so the queue can reopen in one process. Coverage traces greenlets (`concurrency = ["greenlet", "thread"]`), otherwise SQLAlchemy asyncio code is under-reported. React Query 5.10x deprecates `ensureQueryData`/`fetchQuery`: route guards use `queryClient.query()`. ESLint allows throwing TanStack Router's `Redirect`/`NotFoundError`. |

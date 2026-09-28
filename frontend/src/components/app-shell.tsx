@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
   FileText,
   Inbox,
@@ -6,13 +7,16 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   Settings,
+  UserRound,
   Webhook,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { CurrentOrg } from "@/api/client";
+import { SignOutButton } from "@/components/sign-out-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { useMeta } from "@/hooks/use-meta";
+import { myOrgsQuery, useSession } from "@/hooks/use-session";
 
 // Sections of the dashboard (ARCHITECTURE.md Appendix D); each becomes a link as it ships (M6+).
 const upcoming = [
@@ -24,23 +28,71 @@ const upcoming = [
   { label: "Settings", icon: Settings },
 ];
 
-export function AppShell({ children }: { children: ReactNode }) {
+const NEW_ORG = "__new__";
+
+function OrgSwitcher({ current }: { current: string }) {
+  const orgs = useQuery(myOrgsQuery);
+  const navigate = useNavigate();
+  return (
+    <select
+      aria-label="Organization"
+      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+      value={current}
+      onChange={(event) => {
+        const slug = event.target.value;
+        void (slug === NEW_ORG
+          ? navigate({ to: "/onboarding" })
+          : navigate({ to: "/o/$slug", params: { slug } }));
+      }}
+    >
+      {(orgs.data ?? []).map((org) => (
+        <option key={org.slug} value={org.slug}>
+          {org.name}
+        </option>
+      ))}
+      {!orgs.data?.some((org) => org.slug === current) && (
+        <option value={current}>{current}</option>
+      )}
+      <option value={NEW_ORG}>+ New organization</option>
+    </select>
+  );
+}
+
+export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactNode }) {
   const meta = useMeta();
+  const session = useSession();
+  const user = session.data?.user;
 
   return (
     <div className="flex min-h-svh">
-      <aside className="hidden w-60 shrink-0 flex-col border-r bg-muted/30 md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col gap-3 border-r bg-muted/30 md:flex">
         <div className="flex h-14 items-center px-5 font-semibold tracking-tight">DocExtract</div>
+        {org && (
+          <div className="px-3">
+            <OrgSwitcher current={org.slug} />
+          </div>
+        )}
         <nav aria-label="Main" className="flex flex-col gap-1 px-3">
-          <Link
-            to="/"
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-            activeProps={{ className: "bg-accent font-medium" }}
-            activeOptions={{ exact: true }}
-          >
-            <LayoutDashboard className="size-4" aria-hidden />
-            Overview
-          </Link>
+          {org ? (
+            <Link
+              to="/o/$slug"
+              params={{ slug: org.slug }}
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+              activeProps={{ className: "bg-accent font-medium" }}
+              activeOptions={{ exact: true }}
+            >
+              <LayoutDashboard className="size-4" aria-hidden />
+              Overview
+            </Link>
+          ) : (
+            <Link
+              to="/"
+              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+            >
+              <LayoutDashboard className="size-4" aria-hidden />
+              Overview
+            </Link>
+          )}
           {upcoming.map(({ label, icon: Icon }) => (
             <span
               key={label}
@@ -64,9 +116,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {meta.data.edition} · v{meta.data.version}
               </Badge>
             )}
-            <Button asChild size="sm" variant="outline">
-              <Link to="/login">Sign in</Link>
-            </Button>
+            {user && (
+              <Link
+                to="/account"
+                className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                title={user.email}
+              >
+                <UserRound className="size-4" aria-hidden />
+                {user.name || user.email}
+              </Link>
+            )}
+            <SignOutButton />
           </div>
         </header>
         <main className="flex-1 p-6">{children}</main>

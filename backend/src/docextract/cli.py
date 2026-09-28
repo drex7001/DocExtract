@@ -83,7 +83,9 @@ def api(host: str, port: int, reload: bool) -> None:
 
 @main.command()
 @click.option("--concurrency", type=int, default=None, help="Parallel jobs (default: DOCEXTRACT_WORKER_CONCURRENCY).")
-@click.option("--queue", "queues", multiple=True, help="Queue to consume (repeatable; default: extract, webhooks).")
+@click.option(
+    "--queue", "queues", multiple=True, help="Queue to consume (repeatable; default: extract, webhooks, email)."
+)
 def worker(concurrency: int | None, queues: tuple[str, ...]) -> None:
     """Process extraction and webhook jobs."""
     from docextract.queue.app import WORKER_QUEUES
@@ -159,11 +161,114 @@ def doctor(as_json: bool) -> None:
 
 
 @main.command("create-admin")
-@click.option("--demo", is_flag=True, help="Also seed a demo organization, owner user and API key.")
-def create_admin(demo: bool) -> None:
-    """Create the first platform admin (implemented in M2)."""
-    click.echo("create-admin is implemented in milestone M2 (identity & orgs).", err=True)
-    sys.exit(2)
+@click.option("--email", help="Email of the platform admin to create.")
+@click.option("--name", default="Admin", show_default=True, help="Display name.")
+@click.option("--org-name", default=None, help="Also create an organization owned by the admin.")
+@click.option("--password-stdin", is_flag=True, help="Read the password from stdin instead of prompting.")
+@click.option("--demo", is_flag=True, help="Seed a demo organization, owner@example.com / password and an API key.")
+@click.option("--insecure-demo", is_flag=True, help="Allow --demo on a non-localhost DOCEXTRACT_PUBLIC_BASE_URL.")
+def create_admin(
+    email: str | None, name: str, org_name: str | None, password_stdin: bool, demo: bool, insecure_demo: bool
+) -> None:
+    """Create a platform admin (verified), or seed the local demo with --demo."""
+    from docextract.auth.bootstrap import BootstrapError, create_admin, demo_refusal, seed_demo
+    from docextract.auth.passwords import check_password_policy
+    from docextract.db.engine import app_database
+    from docextract.errors import APIError
+    from docextract.logs import configure_logging
+
+    settings = _load_settings()
+    configure_logging("WARNING", settings.log_format)
+    if demo:
+        refusal = demo_refusal(settings, insecure_demo=insecure_demo)
+        if refusal:
+            click.echo(refusal, err=True)
+            sys.exit(2)
+    elif not email:
+        click.echo("Pass --email (or --demo for local demo data).", err=True)
+        sys.exit(2)
+
+    password = ""
+    if not demo:
+        password = (
+            sys.stdin.readline().rstrip("\n")
+            if password_stdin
+            else click.prompt("Password", hide_input=True, confirmation_prompt=True)
+        )
+        try:
+            check_password_policy(password)
+        except APIError as exc:
+            click.echo(exc.message, err=True)
+            sys.exit(2)
+
+    async def run() -> None:
+        db = app_database(settings)
+        try:
+            if demo:
+                seed = await seed_demo(db)
+                assert seed.admin.organization is not None
+                org = seed.admin.organization
+                click.echo(f"Demo organization: {org.name}  ({settings.public_origin}/o/{org.slug})")
+                click.echo("Owner (also platform admin): owner@example.com / password")
+                click.echo(f"Live API key (shown once, store it now): {seed.api_key}")
+            else:
+                assert email is not None
+                admin = await create_admin(db, email=email, name=name, password=password, org_name=org_name)
+                click.echo(f"Platform admin created: {admin.email}")
+                if admin.organization is not None:
+                    click.echo(f"Organization: {admin.organization.name}  (/o/{admin.organization.slug})")
+        finally:
+            await db.dispose()
+
+    try:
+        asyncio.run(run())
+    except BootstrapError as exc:
+        click.echo(f"{exc}.", err=True)
+        sys.exit(1)
+    except APIError as exc:
+        click.echo(exc.message, err=True)
+        sys.exit(2)
+
+
+@main.command("rotate-keys")
+@click.option("--dry-run", is_flag=True, help="Only report how many stored secrets use which key.")
+def rotate_keys(dry_run: bool) -> None:
+    """Re-wrap stored secrets under the current DOCEXTRACT_ENCRYPTION_MASTER_KEY.
+
+    Rotation: put the old key in DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS, set a new master key, restart,
+    run this command, then remove the old key.
+    """
+    from docextract.db.engine import admin_database
+    from docextract.security.envelope import Keyring
+    from docextract.security.rotation import rewrap_all
+
+    settings = _load_settings()
+    try:
+        settings.require_admin_database_url()
+    except MissingSettingError as exc:
+        click.echo(str(exc), err=True)
+        sys.exit(2)
+
+    async def run() -> int:
+        db = admin_database(settings, use_pool=False)
+        try:
+            status = await rewrap_all(db.engine, Keyring.from_settings(settings), dry_run=dry_run)
+        finally:
+            await db.dispose()
+        for column, counts in status.by_column.items():
+            current, previous, unknown = counts["current"], counts["previous"], counts["unknown"]
+            click.echo(f"{column}: {current} current, {previous} previous key, {unknown} unknown key")
+        if status.unknown:
+            click.echo(
+                f"{status.unknown} value(s) use a key this instance doesn't have; add it to "
+                "DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS and run again.",
+                err=True,
+            )
+            return 1
+        click.echo("Dry run: nothing changed." if dry_run else "All stored secrets use the current master key.")
+        return 0
+
+    sys.exit(asyncio.run(run()))
 
 
 @main.command("eval")

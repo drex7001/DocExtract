@@ -8,4 +8,7 @@ Object.defineProperty(window, "scrollTo", { value: vi.fn(), writable: true });
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/");
 });

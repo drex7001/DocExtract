@@ -59,6 +59,7 @@ def _export_app() -> FastAPI:
     settings = Settings(
         database_url="postgresql+asyncpg://openapi@localhost/openapi",
         secret_key=SecretStr("openapi-export-placeholder-secret-key"),
+        encryption_master_key=SecretStr("openapi-export-placeholder-master-key"),
         log_level="WARNING",
     )
     return create_app(settings)

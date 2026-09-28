@@ -12,6 +12,7 @@ from procrastinate.app import WorkerOptions
 
 from docextract.config import Settings
 from docextract.queue.app import open_queue
+from docextract.queue.resources import worker_resources
 
 
 async def run_worker(
@@ -32,5 +33,5 @@ async def run_worker(
     }
     if queues is not None:  # omitted = every queue
         options["queues"] = list(queues)
-    async with open_queue(settings, max_pool_size=concurrency + 2) as app:
+    async with worker_resources(settings), open_queue(settings, max_pool_size=concurrency + 2) as app:
         await app.run_worker_async(**options)

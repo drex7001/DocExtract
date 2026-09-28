@@ -4,6 +4,7 @@ migrates it, docextract_app runs the tests with Row-Level Security enforced."""
 
 from __future__ import annotations
 
+import itertools
 import os
 import shutil
 import subprocess
@@ -35,6 +36,7 @@ APP_URL = os.environ.get(
     "DOCEXTRACT_TEST_APP_URL", f"postgresql+asyncpg://docextract_app:app@{_HOST}:{_PORT}/{TEST_DB}"
 )
 TEST_SECRET = "test-secret-key-0123456789abcdef0123456789"
+TEST_MASTER_KEY = "test-master-key-0123456789abcdef0123456789"
 
 HAS_TESSERACT = shutil.which("tesseract") is not None
 
@@ -46,6 +48,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "requires_tesseract" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """argon2id with production parameters costs ~0.1 s per hash; tests use a cheap profile."""
+    from argon2 import PasswordHasher
+
+    monkeypatch.setattr(
+        "docextract.auth.passwords._hasher", PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -64,6 +76,7 @@ def make_settings(**overrides: object) -> Settings:
         "database_url": APP_URL,
         "admin_database_url": ADMIN_URL,
         "secret_key": SecretStr(TEST_SECRET),
+        "encryption_master_key": SecretStr(TEST_MASTER_KEY),
         "log_level": "WARNING",
         "frontend_dist_dir": Path("/nonexistent-frontend-dist"),
     }
@@ -119,23 +132,36 @@ async def admin_db(migrated_database: str) -> AsyncIterator[Database]:
     await db.dispose()
 
 
+_client_ips = (f"10.{(n >> 16) & 255}.{(n >> 8) & 255}.{n & 255}" for n in itertools.count(1))
+
+
 @pytest.fixture
 async def make_client() -> AsyncIterator[object]:
-    """Factory: build an app from settings, run its lifespan, return an httpx client."""
-    stack: list[tuple[FastAPI, object, httpx.AsyncClient]] = []
+    """Factory: build an app from settings, run its lifespan, return an httpx client.
+
+    HTTPS base URL because session cookies are `Secure`; every client gets its own IP so per-IP rate
+    limits of different tests never collide. Pass `app` to share one app between clients (browsers).
+    """
+    stack: list[tuple[object | None, httpx.AsyncClient]] = []
+    started: dict[int, object] = {}
 
     async def factory(app_settings: Settings | None = None, app: FastAPI | None = None) -> httpx.AsyncClient:
         application = app or create_app(app_settings or make_settings())
-        lifespan = application.router.lifespan_context(application)
-        await lifespan.__aenter__()
-        client = httpx.AsyncClient(transport=httpx.ASGITransport(app=application), base_url="http://testserver")
-        stack.append((application, lifespan, client))
+        lifespan = None
+        if id(application) not in started:
+            lifespan = application.router.lifespan_context(application)
+            await lifespan.__aenter__()
+            started[id(application)] = lifespan
+        transport = httpx.ASGITransport(app=application, client=(next(_client_ips), 50000))
+        client = httpx.AsyncClient(transport=transport, base_url="https://testserver")
+        stack.append((lifespan, client))
         return client
 
     yield factory
-    for _application, lifespan, client in reversed(stack):
+    for lifespan, client in reversed(stack):
         await client.aclose()
-        await lifespan.__aexit__(None, None, None)  # type: ignore[attr-defined]
+        if lifespan is not None:
+            await lifespan.__aexit__(None, None, None)  # type: ignore[attr-defined]
 
 
 def unique_slug(prefix: str = "org") -> str:

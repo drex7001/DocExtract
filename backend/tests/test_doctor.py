@@ -78,7 +78,6 @@ async def test_plugin_checks_run_and_crashes_become_failures(migrated_database: 
 
 
 async def test_secrets_check() -> None:
-    assert (await check_secrets(_ctx())).status is Status.WARN  # no encryption master key yet
     ok = await check_secrets(_ctx(encryption_master_key=SecretStr("k" * 64)))
     assert ok.status is Status.OK
     dev = SecretStr("dev-insecure-" + "x" * 32)

@@ -76,19 +76,46 @@ including the ee-removed community job; React shell served by FastAPI in product
 Deferred out of M1 (by plan): oasdiff breaking-change gate (M3), doctor storage probe (M3), doctor
 LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
 
-### M2 Identity & orgs ⬜
+### M2 Identity & orgs ✅ (branch `m2-identity`, PR #2 stacked on #1 — CI green, awaiting merge)
 
-- ⬜ Role → permission matrix proposed and approved (D-013)
-- ⬜ Users: registration, argon2id, email verification, password reset, login throttling
-- ⬜ Sessions: server-side table, `__Host-` cookie `Secure; HttpOnly; SameSite=Lax`, idle 12 h / absolute 30 d, CSRF on state-changing internal routes
-- ⬜ TOTP 2FA (secret envelope-encrypted — envelope encryption + key rotation command land here)
-- ⬜ OIDC (Google, Microsoft, generic; instance-wide) via Authlib, tested with a mock provider
-- ⬜ Orgs, memberships, invitations (email via SMTP/console; Mailpit in dev), roles, permission dependency, org in URL
-- ⬜ API keys `dx_live_` / `dx_test_`: prefix + SHA-256, shown once, constant-time compare, scopes, `last_used_at` ≤ 1/min, revoke
-- ⬜ Audit log
-- ⬜ `SECURITY DEFINER` lookup functions + `app.user_id` policies (D-004)
-- ⬜ `create-admin` (+ `--demo` guard, D-013); login page wired
-- ⬜ Tests: RLS cross-tenant attempts per table, session cookie flags, CSRF on internal routes, key scopes/revocation
+Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
+
+- ✅ Role → permission matrix proposed and approved (D-024)
+- ✅ Envelope encryption (AES-256-GCM data key per record, wrapped by `ENCRYPTION_MASTER_KEY`), `docextract rotate-keys`,
+  doctor `encryption` check. *Proof: round-trip, tamper, wrong-context and rotation tests (`test_security`, `test_rotation`).*
+- ✅ Migration 0002: users, user_identities, user_tokens, sessions, memberships, invitations, api_keys, audit_log,
+  rate_limits; RLS everywhere (`app.org_id` + `app.user_id`); narrow `SECURITY DEFINER` lookups returning ids only (D-004).
+  *Proof: deliberately unscoped query per table sees only its own tenant/user; definer functions are id-only,
+  `search_path`-pinned, not executable by PUBLIC; models ↔ migrations check.*
+- ✅ Accounts: register, verify email, login/logout, forgot/reset/change password (argon2id), enumeration-safe responses,
+  login throttling (20/min per IP, 10 failures/15 min per email). *Proof: API tests incl. identical responses and 429s.*
+- ✅ Sessions: `__Host-dx_session` (`Secure; HttpOnly; SameSite=Lax`), token stored hashed, idle 12 h / absolute 30 d,
+  rotation on login, other sessions revoked on password change/reset, list/revoke own sessions.
+  *Proof: cookie-flag test, expiry tests with a controlled clock.*
+- ✅ CSRF: `X-CSRF-Token` (session-bound double submit) on every unsafe `/api/internal` route.
+  *Proof: test enumerates every internal route and asserts 403 without the token.*
+- ✅ TOTP 2FA: setup (QR), enable, login challenge, replay protection, 10 recovery codes, disable; secret encrypted.
+  *Proof: fixed-clock TOTP tests.*
+- ✅ OIDC (Google, Microsoft, generic; env-configured) via Authlib + joserfc: PKCE + state + nonce, identity linking rules.
+  *Proof: in-process mock provider (`test_oidc`, 25 tests) — happy path, bad state, bad nonce, wrong audience/azp/issuer,
+  expired token, forged signature, key rotation, unverified email, Microsoft multi-tenant + `xms_edov`, 2FA step.*
+- ✅ Orgs: create, list mine, rename/slug, `X-DocExtract-Org`, `require_permission` (onboarding UI with the frontend).
+  *Proof: every role × permission test; cross-org header → 404.*
+- ✅ Memberships + invitations: role changes, removal, leave, owner rules (last owner, admins can't touch owners),
+  invite/resend/revoke/accept (email match, 7-day expiry, accept-as-new-user). *Proof: API tests.*
+- ✅ API keys `dx_live_` / `dx_test_`: prefix + SHA-256, shown once, constant-time compare, scopes, `last_used_at`
+  ≤ 1/min, revoke; `/v1` auth dependency (401 `invalid_api_key`, 403 `key_revoked` / `insufficient_scope`). *Proof: tests.*
+- ✅ Audit log: org and user security events, list endpoint (owner/admin); append-only for the app role. *Proof: tests.*
+- ✅ Email: smtp / ses (= SMTP) / console backends, `email` queue tasks generate tokens at send time; Mailpit in dev.
+  *Proof: backend tests + worker round trip.*
+- ✅ CLI `create-admin` (+ `--demo`: demo org, `owner@example.com` / `password`, live key printed once; D-013 guard).
+  Built-in templates join the demo seed in M3/M4, plans in M8. *Proof: CLI tests; run in the dev stack.*
+- ✅ Frontend: login (password, 2FA step, OIDC buttons), register, verify email, forgot/reset password, accept invitation,
+  onboarding, `/o/$slug` routes + org switcher, account page (profile, password, 2FA, sessions), CSRF + org headers in
+  the generated client. *Proof: 27 Vitest tests over the real route tree (Playwright login flow in M6).*
+- ✅ OpenAPI specs regenerated; licences; docs (`docs-site/roles.md`, `docs-site/authentication.md`).
+- ✅ End-to-end on the dev stack (`docker compose up`): demo seed, doctor all green, register → Mailpit link → verify →
+  login → create org → invite → accept as new user → role checks → 2FA with recovery code → cross-org 404.
 
 ## Phase 2 — Extraction engine
 
@@ -201,3 +228,15 @@ LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
   community (ee/ deleted) 99 passed, frontend, supply chain, Docker image smoke, and
   `docker compose up` smoke. Next: M2 Identity & orgs (start by proposing the role→permission
   matrix, D-013).
+- 2026-09-28 — M2 backend (two power cuts, nothing lost — work is pushed after every slice): envelope
+  encryption, signed tokens, Postgres rate limiter; migration 0002 (identity tables, RLS on
+  `app.org_id` / `app.user_id`, id-only SECURITY DEFINER lookups); email queue + backends; accounts,
+  sessions, CSRF, TOTP; orgs, members, invitations, API keys, audit log. 247 backend tests pass.
+  Fixed an M1 latent bug: Procrastinate kept a closed external pool, so reopening the queue in one
+  process failed. Next: OIDC, CLI (`create-admin`, `rotate-keys`), doctor, frontend.
+- 2026-09-28 — M2 complete. OIDC (mock-provider tests), `create-admin` / `--demo`, `rotate-keys`,
+  doctor encryption + email checks, frontend auth/onboarding/org/account pages (27 Vitest tests).
+  Backend 282 passed (coverage 88 %, auth 92.4 % — coverage now traces greenlets), community 280,
+  audit clean. End-to-end on `docker compose up` via Mailpit. PR #2 (stacked on #1) CI green.
+  Merging was blocked by the session's permission policy; the maintainer merges #1 then #2.
+  Next: M3 Storage & ingest.
