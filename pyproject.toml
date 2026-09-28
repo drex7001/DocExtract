@@ -77,6 +77,9 @@ filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning"]
 [tool.coverage.run]
 source = ["backend/src/docextract", "ee/src/docextract_ee"]
 branch = true
+# SQLAlchemy's asyncio layer switches greenlets; without this, lines in frames that resume after a
+# switch are lost from the report.
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 show_missing = true
