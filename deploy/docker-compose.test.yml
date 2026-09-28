@@ -23,3 +23,29 @@ services:
       interval: 1s
       timeout: 3s
       retries: 60
+
+  # `make test-docker`: the backend suite inside the dev image (Tesseract included, nothing skipped).
+  tests:
+    profiles: ["docker"]
+    image: docextract:dev
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: dev
+      args:
+        APT_CHECK_DATE: ${DOCEXTRACT_APT_CHECK_DATE:-true}
+    user: "0"  # writes coverage/cache files next to the source
+    working_dir: /app
+    entrypoint: ["pytest", "-p", "no:cacheprovider"]
+    environment:
+      CI: "true"
+      DOCEXTRACT_TEST_PG_HOST: postgres-test
+      DOCEXTRACT_TEST_PG_PORT: "5432"
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../ee:/app/ee:ro
+      - ../deploy:/app/deploy:ro
+      - ../compose.yaml:/app/compose.yaml:ro
+    depends_on:
+      postgres-test:
+        condition: service_healthy

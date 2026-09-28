@@ -1,0 +1,10 @@
+# Development stack: `docker compose up` (or `make dev`) from a clean clone.
+#   = deploy/docker-compose.yml (the self-host production stack) + deploy/docker-compose.dev.yml
+# App http://localhost:8000 · SPA (Vite, hot reload) http://localhost:5173 · Mailpit http://localhost:8025
+# Host ports: DOCEXTRACT_DEV_APP_PORT, DOCEXTRACT_DEV_VITE_PORT, DOCEXTRACT_DEV_MAILPIT_PORT, DOCEXTRACT_DEV_PG_PORT.
+name: docextract-dev
+
+include:
+  - path:
+      - deploy/docker-compose.yml
+      - deploy/docker-compose.dev.yml
