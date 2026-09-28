@@ -32,6 +32,7 @@ class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
         CheckConstraint("input_route IS NULL OR input_route IN ('text', 'image', 'mixed')", name="input_route"),
         Index("ix_extractions_organization_id_id", "organization_id", "id"),
         Index("ix_extractions_organization_id_status_id", "organization_id", "status", "id"),
+        Index("ix_extractions_organization_id_created_at", "organization_id", "created_at"),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))

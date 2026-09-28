@@ -4,6 +4,158 @@
  */
 
 export interface paths {
+  "/v1/extractions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List extractions
+     * @description Newest first, cursor-paginated.
+     */
+    get: operations["listExtractions"];
+    put?: never;
+    /**
+     * Upload a document
+     * @description Upload a document as `multipart/form-data`. Returns `202` with the extraction id; poll
+     *     `GET /v1/extractions/{id}` (or use a webhook) for the result.
+     */
+    post: operations["createExtraction"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/extractions/{extraction_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get an extraction
+     * @description Status and result. While `queued` or `processing` the response carries `Retry-After: 3`.
+     */
+    get: operations["getExtraction"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete an extraction
+     * @description Delete the stored files and results now. The extraction then no longer exists for the API.
+     */
+    delete: operations["deleteExtraction"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/extractions/{extraction_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve an extraction
+     * @description Approve a `completed` or `needs_review` extraction, optionally with corrected `data`, which is
+     *     checked against the template and stored as the corrected result. Approving again without data
+     *     is a no-op.
+     */
+    post: operations["approveExtraction"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/extractions/{extraction_id}/pages/{page}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get a page image
+     * @description Redirects to the rendered page image. Pages are rendered by the processing pipeline.
+     */
+    get: operations["getExtractionPage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/templates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List templates
+     * @description Every template the organization can use: its own and the built-ins, latest published versions.
+     */
+    get: operations["listTemplates"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/templates/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get a template
+     * @description The definition and the compiled JSON Schema the extraction output matches.
+     */
+    get: operations["getTemplate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get usage
+     * @description Pages used this period, included pages and remaining credits (null when unlimited), and the
+     *     test-key pages used today.
+     */
+    get: operations["getUsage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/internal/meta": {
     parameters: {
       query?: never;
@@ -806,6 +958,20 @@ export interface components {
       /** Permissions */
       permissions: string[];
     };
+    /** DocumentInfo */
+    DocumentInfo: {
+      /**
+       * Type
+       * @description Document type of the template (e.g. `invoice`).
+       */
+      type: string | null;
+      /** Pages */
+      pages: number | null;
+      /** Input Route */
+      input_route: ("text" | "image" | "mixed") | null;
+      /** File Name */
+      file_name: string | null;
+    };
     /** Done */
     Done: {
       /**
@@ -819,6 +985,91 @@ export interface components {
     EmailIn: {
       /** Email */
       email: string;
+    };
+    /** ErrorBody */
+    ErrorBody: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+      /** Request Id */
+      request_id: string;
+    };
+    /** ErrorEnvelope */
+    ErrorEnvelope: {
+      error: components["schemas"]["ErrorBody"];
+    };
+    /** Extraction */
+    Extraction: {
+      /** Id */
+      id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "queued" | "processing" | "completed" | "needs_review" | "approved" | "failed";
+      template: components["schemas"]["TemplateRef"];
+      document: components["schemas"]["DocumentInfo"];
+      /**
+       * Data
+       * @description Corrected result if one exists, else the validated result; money as exact JSON numbers.
+       */
+      data: {
+        [key: string]: unknown;
+      } | null;
+      validation: components["schemas"]["Validation"] | null;
+      review: components["schemas"]["Review"];
+      /** Metadata */
+      metadata: {
+        [key: string]: unknown;
+      };
+      meta: components["schemas"]["ResultMeta"];
+      /** @description Present when `status` is `failed`. */
+      error?: components["schemas"]["JobError"] | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Completed At */
+      completed_at: string | null;
+      /** Approved At */
+      approved_at: string | null;
+    };
+    /** ExtractionCreated */
+    ExtractionCreated: {
+      /**
+       * Id
+       * @example ext_01JAB3XK9V0Q5W3N7T2H8R4M6P
+       */
+      id: string;
+      /**
+       * Status
+       * @constant
+       */
+      status: "queued";
+    };
+    /** ExtractionDeleted */
+    ExtractionDeleted: {
+      /** Id */
+      id: string;
+      /**
+       * Deleted
+       * @constant
+       */
+      deleted: true;
+    };
+    /** ExtractionList */
+    ExtractionList: {
+      /** Data */
+      data: components["schemas"]["Extraction"][];
+      /** Has More */
+      has_more: boolean;
+      /**
+       * Next Cursor
+       * @description Pass as `cursor` to get the next page.
+       */
+      next_cursor: string | null;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -862,6 +1113,23 @@ export interface components {
       expires_at: string;
       /** Account Exists */
       account_exists: boolean;
+    };
+    /** JobError */
+    JobError: {
+      /**
+       * Code
+       * @enum {string}
+       */
+      code:
+        | "pdf_encrypted"
+        | "pdf_corrupt"
+        | "too_many_pages"
+        | "image_unreadable"
+        | "not_a_document"
+        | "extraction_failed"
+        | "provider_unavailable";
+      /** Message */
+      message: string;
     };
     /** LoginIn */
     LoginIn: {
@@ -971,6 +1239,24 @@ export interface components {
       /** Password */
       password: string;
     };
+    /** ResultMeta */
+    ResultMeta: {
+      /** Provider */
+      provider: string | null;
+      /** Model */
+      model: string | null;
+      /** Fallback */
+      fallback: boolean | null;
+      /** Schema Version */
+      schema_version: string;
+    };
+    /** Review */
+    Review: {
+      /** Required */
+      required: boolean;
+      /** Reasons */
+      reasons: string[];
+    };
     /**
      * Role
      * @enum {string}
@@ -1002,6 +1288,61 @@ export interface components {
       user: components["schemas"]["UserOut"] | null;
       /** Csrf Token */
       csrf_token: string;
+    };
+    /** TemplateDetail */
+    TemplateDetail: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Version */
+      version: number;
+      /** Built In */
+      built_in: boolean;
+      /**
+       * Definition
+       * @description The template definition (Appendix B).
+       */
+      definition: {
+        [key: string]: unknown;
+      };
+      /**
+       * Schema
+       * @description The compiled portable JSON Schema the extraction must match.
+       */
+      schema: {
+        [key: string]: unknown;
+      };
+    };
+    /** TemplateList */
+    TemplateList: {
+      /** Data */
+      data: components["schemas"]["TemplateSummary"][];
+    };
+    /** TemplateRef */
+    TemplateRef: {
+      /**
+       * Key
+       * @description Template key, or `auto` until classification picks one.
+       */
+      key: string;
+      /** Version */
+      version: number | null;
+    };
+    /** TemplateSummary */
+    TemplateSummary: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Version */
+      version: number;
+      /** Built In */
+      built_in: boolean;
     };
     /** TokenIn */
     TokenIn: {
@@ -1052,6 +1393,40 @@ export interface components {
       /** Slug */
       slug?: string | null;
     };
+    /** Usage */
+    Usage: {
+      /**
+       * Period Start
+       * Format: date-time
+       */
+      period_start: string;
+      /**
+       * Period End
+       * Format: date-time
+       */
+      period_end: string;
+      /** Pages Used */
+      pages_used: number;
+      /**
+       * Pages Included
+       * @description Null when unlimited.
+       */
+      pages_included: number | null;
+      /**
+       * Credits Remaining
+       * @description Null when unlimited.
+       */
+      credits_remaining: number | null;
+      /** Unlimited */
+      unlimited: boolean;
+      /**
+       * Test Pages Today
+       * @description Pages uploaded with test keys today (UTC).
+       */
+      test_pages_today: number;
+      /** Test Pages Daily Limit */
+      test_pages_daily_limit: number;
+    };
     /** UserOut */
     UserOut: {
       /** Id */
@@ -1068,6 +1443,33 @@ export interface components {
       has_password: boolean;
       /** Is Platform Admin */
       is_platform_admin: boolean;
+    };
+    /** Validation */
+    Validation: {
+      /** Passed */
+      passed: boolean;
+      /** Checks */
+      checks: components["schemas"]["ValidationCheck"][];
+      /** Missing Required */
+      missing_required?: string[];
+    };
+    /** ValidationCheck */
+    ValidationCheck: {
+      /** Rule */
+      rule: string;
+      /** Passed */
+      passed: boolean;
+      /** Severity */
+      severity?: ("error" | "warning") | null;
+      /** Field */
+      field?: string | null;
+      /** Detail */
+      detail?: string | null;
+      /**
+       * Skipped
+       * @description True when the rule's inputs were null.
+       */
+      skipped?: boolean | null;
     };
     /** ValidationError */
     ValidationError: {
@@ -1091,6 +1493,687 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  listExtractions: {
+    parameters: {
+      query?: {
+        /** @description Only extractions in this status. */
+        status?:
+          ("queued" | "processing" | "completed" | "needs_review" | "approved" | "failed") | null;
+        /** @description Only this template key. */
+        template?: string | null;
+        /** @description ISO 8601; inclusive. */
+        created_after?: string | null;
+        /** @description ISO 8601; exclusive. */
+        created_before?: string | null;
+        limit?: number;
+        /** @description `next_cursor` of the previous page. */
+        cursor?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtractionList"];
+        };
+      };
+      /** @description `invalid_request`, `invalid_metadata`, `invalid_webhook_url` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  createExtraction: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Retry-safe uploads: the same key and file within 24 h returns the original response; the same key with a different file is 409 `idempotency_conflict`. */
+        "Idempotency-Key"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /**
+           * Format: binary
+           * @description PDF, JPEG, PNG, WEBP or HEIC; at most 20 MB and 10 pages. The type is detected from the content, not the file name.
+           */
+          file: string;
+          /** @description Template key, or `auto` to classify. Default: the organization's default template (initially `invoice`). */
+          template?: string;
+          /** @description Pin a published template version (requires `template`). */
+          template_version?: number;
+          /** @description A JSON object (at most 4096 bytes) returned with the result and in webhooks. */
+          metadata?: string;
+          /** @description https URL to notify for this extraction, signed with the default webhook endpoint's secret. */
+          webhook_url?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtractionCreated"];
+        };
+      };
+      /** @description `invalid_request`, `invalid_metadata`, `invalid_webhook_url` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `insufficient_credits` (Cloud) */
+      402: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `not_found`, `template_not_found` */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `idempotency_conflict` */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `file_too_large` */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `unsupported_file_type` */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `too_many_pages` */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `storage_unavailable` */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getExtraction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Extraction id (`ext_…`). */
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Extraction"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `not_found`, `template_not_found` */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  deleteExtraction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Extraction id (`ext_…`). */
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtractionDeleted"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `not_found`, `template_not_found` */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `storage_unavailable` */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  approveExtraction: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Extraction id (`ext_…`). */
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": {
+          /** @description Corrected data in the template's shape; validated before approval. */
+          data?: Record<string, never>;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Extraction"];
+        };
+      };
+      /** @description `invalid_request`, `invalid_metadata`, `invalid_webhook_url` */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `not_found`, `template_not_found` */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getExtractionPage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Extraction id (`ext_…`). */
+        extraction_id: string;
+        /** @description Page number, from 1. */
+        page: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Redirect to a short-lived signed URL of the page image (JPEG). */
+      302: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `not_found`, `template_not_found` */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  listTemplates: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateList"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getTemplate: {
+    parameters: {
+      query?: {
+        /** @description A published version; default the latest. */
+        version?: number | null;
+      };
+      header?: never;
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateDetail"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `not_found`, `template_not_found` */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  getUsage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Usage"];
+        };
+      };
+      /** @description `invalid_api_key` */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `key_revoked`, `insufficient_scope`, `feature_not_in_plan`, `test_key_limit_reached` */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `rate_limited` */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   getMeta: {
     parameters: {
       query?: never;

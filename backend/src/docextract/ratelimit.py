@@ -1,8 +1,9 @@
 """Rate limiting (ARCHITECTURE.md §17, Appendix A.3). Fixed-window counters in PostgreSQL by default.
 
-M2 uses it for login throttling and the per-IP limit on unauthenticated auth routes; M3 applies it to
-`/v1` (per org, per endpoint, `RateLimit-*` headers) and adds the optional Valkey backend.
-Counters hold no tenant data (keys are hashed identifiers), so the table has no RLS.
+Used for login throttling, the per-IP limit on unauthenticated routes and the `/v1` per-organization
+buckets (`docextract.api.limits`). `RATE_LIMIT_BACKEND=valkey` moves the counters to Valkey (redis-py,
+D-026) for deployments with many API processes. Counters hold no tenant data (keys are hashed
+identifiers or ids), so the table has no RLS.
 """
 
 from __future__ import annotations
@@ -12,12 +13,18 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
 
+import redis.asyncio as redis_asyncio
+from redis.exceptions import RedisError
 from sqlalchemy import String, delete, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from docextract import clock
+from docextract.config import Settings
 from docextract.db.base import Base
 from docextract.db.engine import Database
+from docextract.logs import get_logger
+
+log = get_logger("docextract.ratelimit")
 
 
 class RateLimitBucket(Base):
@@ -47,6 +54,8 @@ class RateLimiter(Protocol):
         ...
 
     async def reset(self, key: str) -> None: ...
+
+    async def close(self) -> None: ...
 
 
 def hashed_key(namespace: str, identifier: str) -> str:
@@ -111,6 +120,66 @@ class PostgresRateLimiter:
     async def reset(self, key: str) -> None:
         async with self._db.sessionmaker() as session, session.begin():
             await session.execute(delete(RateLimitBucket).where(RateLimitBucket.key == key))
+
+    async def close(self) -> None:
+        return None  # the database belongs to the app
+
+
+class ValkeyRateLimiter:
+    """Fixed-window counters in Valkey: one key per (identifier, window), INCRBY + EXPIRE in one
+    MULTI. When Valkey is unreachable the limiter fails open and logs an error: rate limits protect
+    capacity, and an optional cache must not take the API down with it."""
+
+    def __init__(self, url: str) -> None:
+        self._client: redis_asyncio.Redis = redis_asyncio.Redis.from_url(
+            url, socket_timeout=2, socket_connect_timeout=2, health_check_interval=30
+        )
+
+    @staticmethod
+    def _key(key: str, window_start: datetime) -> str:
+        return f"dx:rl:{key}:{int(window_start.timestamp())}"
+
+    async def hit(self, key: str, *, limit: int, window_s: int, cost: int = 1) -> RateLimitResult:
+        window_start, reset_after = _window(clock.utcnow(), window_s)
+        name = self._key(key, window_start)
+        try:
+            async with self._client.pipeline(transaction=True) as pipe:
+                pipe.incrby(name, cost)
+                pipe.expire(name, window_s + 5)
+                count, _ = await pipe.execute()
+        except (RedisError, OSError) as exc:
+            log.error("rate_limiter_unavailable", backend="valkey", error=str(exc))
+            return RateLimitResult(True, limit, limit, reset_after)
+        return RateLimitResult(int(count) <= limit, limit, max(limit - int(count), 0), reset_after)
+
+    async def peek(self, key: str, *, limit: int, window_s: int) -> RateLimitResult:
+        window_start, reset_after = _window(clock.utcnow(), window_s)
+        try:
+            raw = await self._client.get(self._key(key, window_start))
+        except (RedisError, OSError) as exc:
+            log.error("rate_limiter_unavailable", backend="valkey", error=str(exc))
+            return RateLimitResult(True, limit, limit, reset_after)
+        count = int(raw or 0)
+        return RateLimitResult(count < limit, limit, max(limit - count, 0), reset_after)
+
+    async def reset(self, key: str) -> None:
+        # The window size isn't passed here, so clear every live window of the key.
+        try:
+            names = [name async for name in self._client.scan_iter(match=f"dx:rl:{key}:*", count=100)]
+            if names:
+                await self._client.delete(*names)
+        except (RedisError, OSError) as exc:
+            log.error("rate_limiter_unavailable", backend="valkey", error=str(exc))
+
+    async def close(self) -> None:
+        await self._client.aclose()
+
+
+def rate_limiter_for(settings: Settings, db: Database) -> RateLimiter:
+    if settings.rate_limit_backend == "valkey":
+        assert settings.valkey_url is not None  # enforced by Settings validation
+        return ValkeyRateLimiter(settings.valkey_url.get_secret_value())
+    return PostgresRateLimiter(db)
 
 
 async def purge_expired(db: Database) -> int:

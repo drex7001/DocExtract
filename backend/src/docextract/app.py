@@ -11,8 +11,10 @@ from contextlib import asynccontextmanager, suppress
 from fastapi import FastAPI
 
 from docextract import __version__
-from docextract.api import health, internal, v1
+from docextract.api import docs, health, internal, v1
+from docextract.api.limits import RateLimitHeadersMiddleware
 from docextract.auth.oidc import OIDCClient
+from docextract.billing.credits import credits_for
 from docextract.config import Settings, get_settings
 from docextract.db.engine import app_database
 from docextract.errors import install_error_handlers
@@ -20,7 +22,7 @@ from docextract.logs import configure_logging, get_logger
 from docextract.middleware import RequestContextMiddleware, SecurityHeadersMiddleware, content_security_policy
 from docextract.plugins import load_plugins
 from docextract.queue.jobqueue import ProcrastinateJobQueue
-from docextract.ratelimit import PostgresRateLimiter
+from docextract.ratelimit import rate_limiter_for
 from docextract.responses import DecimalJSONResponse
 from docextract.security.envelope import Keyring
 from docextract.spa import SPAFallback
@@ -59,7 +61,7 @@ def _start_embedded_worker(settings: Settings) -> asyncio.Task[None]:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     app.state.db = app_database(settings)
-    app.state.rate_limiter = PostgresRateLimiter(app.state.db)
+    app.state.rate_limiter = rate_limiter_for(settings, app.state.db)
     worker = _start_embedded_worker(settings) if settings.embedded_worker else None
     log.info("startup", version=__version__, edition=app.state.plugins.edition, embedded_worker=worker is not None)
     try:
@@ -69,6 +71,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             worker.cancel()
             with suppress(asyncio.CancelledError):
                 await worker
+        await app.state.rate_limiter.close()
         await app.state.db.dispose()
         log.info("shutdown")
 
@@ -80,7 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="DocExtract API",
         version=__version__,
-        docs_url=None,  # Scalar at /docs arrives in M3, from the public spec only
+        docs_url=None,  # Scalar at /docs (api/docs.py), from the public spec only
         redoc_url=None,
         openapi_url=None,
         default_response_class=DecimalJSONResponse,
@@ -92,16 +95,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.job_queue = ProcrastinateJobQueue()
     app.state.oidc = OIDCClient()
     app.state.blob_store = open_blob_store(settings)
+    app.state.credits = credits_for(settings)
 
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(storage_routes.router)
+    app.include_router(docs.router)
     app.include_router(v1.router)
     app.include_router(internal.router)
     app.router.default = SPAFallback(settings.resolved_frontend_dist_dir)
 
     # Last added = outermost: security headers wrap the request-context middleware so even its
     # last-resort 500 response carries them.
+    app.add_middleware(RateLimitHeadersMiddleware, prefix=v1.PUBLIC_PREFIX)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         SecurityHeadersMiddleware,

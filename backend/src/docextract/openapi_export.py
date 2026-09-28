@@ -10,48 +10,17 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Any
 
 from fastapi import FastAPI
-from fastapi.openapi.utils import get_openapi
-from fastapi.routing import RouteContext, iter_route_contexts
 from pydantic import SecretStr
 
-from docextract.api.internal import INTERNAL_PREFIX
-from docextract.api.v1 import PUBLIC_PREFIX
+from docextract.api.spec import PUBLIC_API_VERSION, internal_spec, public_spec
 from docextract.app import create_app
 from docextract.config import Settings
 
-# API contract version (path-versioned, ARCHITECTURE.md §9), not the package version.
-PUBLIC_API_VERSION = "1"
+__all__ = ["PUBLIC_API_VERSION", "internal_spec", "main", "public_spec", "write_specs"]
+
 _REPO_DIR = Path(__file__).resolve().parents[3]
-
-
-def _routes(app: FastAPI, *prefixes: str) -> list[RouteContext]:
-    # FastAPI >= 0.14x keeps included routers nested; iter_route_contexts flattens them.
-    return [
-        route
-        for route in iter_route_contexts(app.routes)
-        if route.include_in_schema and (route.path or "").startswith(prefixes)
-    ]
-
-
-def public_spec(app: FastAPI) -> dict[str, Any]:
-    return get_openapi(
-        title="DocExtract API",
-        version=PUBLIC_API_VERSION,
-        description="Public REST API. Authenticate with an API key: `Authorization: Bearer dx_live_...`.",
-        routes=_routes(app, PUBLIC_PREFIX),
-    )
-
-
-def internal_spec(app: FastAPI) -> dict[str, Any]:
-    return get_openapi(
-        title="DocExtract internal dashboard API",
-        version=PUBLIC_API_VERSION,
-        description="Internal API used by the DocExtract dashboard. Not a public contract.",
-        routes=_routes(app, PUBLIC_PREFIX, INTERNAL_PREFIX),
-    )
 
 
 def _export_app() -> FastAPI:

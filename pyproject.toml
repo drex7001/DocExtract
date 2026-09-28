@@ -55,7 +55,7 @@ module = ["procrastinate.*"]
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-module = ["authlib.*"]  # ships no type information
+module = ["authlib.*", "pypdfium2.*"]  # ship no type information
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

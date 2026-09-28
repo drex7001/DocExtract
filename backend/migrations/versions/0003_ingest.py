@@ -149,6 +149,7 @@ def upgrade() -> None:
     )
     op.create_index("ix_extractions_organization_id_id", "extractions", ["organization_id", "id"])
     op.create_index("ix_extractions_organization_id_status_id", "extractions", ["organization_id", "status", "id"])
+    op.create_index("ix_extractions_organization_id_created_at", "extractions", ["organization_id", "created_at"])
 
     op.create_table(
         "extraction_results",

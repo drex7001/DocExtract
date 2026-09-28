@@ -107,6 +107,13 @@ class Settings(BaseSettings):
     oidc_generic_name: str = "Single sign-on"
     rate_limit_backend: Literal["postgres", "valkey"] = "postgres"
     valkey_url: SecretStr | None = None
+    # Public API limits per organization per minute (Appendix A.3; plan-adjustable from M8).
+    rate_limit_org_per_min: int = Field(default=120, ge=1)
+    rate_limit_uploads_per_min: int = Field(default=30, ge=1)
+    # GET /v1/extractions/{id} polling has its own, larger bucket (D-014).
+    rate_limit_poll_per_min: int = Field(default=600, ge=1)
+    # Requests without a valid API key, per client IP.
+    rate_limit_unauthenticated_per_min: int = Field(default=20, ge=1)
     llm_routing_file: Path | None = None
     telemetry_enabled: bool = False  # no-op until an endpoint is chosen (D-019)
     license_key: SecretStr | None = None
