@@ -1,0 +1,320 @@
+{
+  "description": "Shared test vectors for the rules engine (ARCHITECTURE.md §11). Every case runs its rule against `fields` and the case data (normalized first); `expect` lists the properties the resulting check must have. Used by backend/tests/test_rules.py and the eval harness.",
+  "fields": [
+    { "key": "doc_number", "type": "string" },
+    { "key": "issue_date", "type": "date" },
+    { "key": "due_date", "type": "date" },
+    { "key": "paid_at", "type": "datetime" },
+    { "key": "currency", "type": "currency" },
+    { "key": "currency_text", "type": "string" },
+    { "key": "cost_center", "type": "enum", "values": ["OPS", "SALES", "IT"] },
+    { "key": "count", "type": "integer" },
+    { "key": "verified", "type": "boolean" },
+    { "key": "po_number", "type": "string" },
+    { "key": "reference", "type": "string" },
+    {
+      "key": "vendor",
+      "type": "object",
+      "required": true,
+      "fields": [
+        { "key": "name", "type": "string", "required": true },
+        { "key": "tax_id", "type": "string" },
+        { "key": "country", "type": "string" }
+      ]
+    },
+    {
+      "key": "lines",
+      "type": "array",
+      "required": true,
+      "items": {
+        "type": "object",
+        "fields": [
+          { "key": "description", "type": "string", "required": true },
+          { "key": "quantity", "type": "number" },
+          { "key": "unit_price", "type": "money" },
+          { "key": "amount", "type": "money", "required": true }
+        ]
+      }
+    },
+    { "key": "tags", "type": "array", "items": { "type": "string" } },
+    { "key": "subtotal", "type": "money" },
+    { "key": "discount", "type": "money" },
+    { "key": "tax", "type": "money" },
+    { "key": "total", "type": "money", "required": true }
+  ],
+  "cases": [
+    {
+      "name": "sum_equals: line amounts add up to the subtotal",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal" },
+      "data": { "lines": [{ "amount": 125.00 }, { "amount": 15.00 }], "subtotal": 140.00 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "sum_equals: difference within the tolerance passes",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal", "tolerance": 0.02 },
+      "data": { "lines": [{ "amount": 10.005 }, { "amount": 20.005 }], "subtotal": 30.03 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "sum_equals: difference exactly at the tolerance passes (inclusive)",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal", "tolerance": 0.02 },
+      "data": { "lines": [{ "amount": 100.00 }], "subtotal": 100.02 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "sum_equals: one cent over the tolerance fails with the escalation detail",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal", "tolerance": 0.02 },
+      "data": { "lines": [{ "amount": 4000.00 }, { "amount": 250.00 }], "subtotal": 4520.00 },
+      "expect": { "passed": false, "severity": "error", "field": "subtotal", "detail": "lines amount values sum to 4250.00 but subtotal is 4520.00" }
+    },
+    {
+      "name": "sum_equals: floats would drift, Decimal does not",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal", "tolerance": 0 },
+      "data": { "lines": [{ "amount": 0.1 }, { "amount": 0.2 }], "subtotal": 0.3 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "sum_equals: empty array sums to zero",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal" },
+      "data": { "lines": [], "subtotal": 12.00 },
+      "expect": { "passed": false, "detail": "lines amount values sum to 0 but subtotal is 12.00" }
+    },
+    {
+      "name": "sum_equals: null target is skipped",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal" },
+      "data": { "lines": [{ "amount": 1 }], "subtotal": null },
+      "expect": { "passed": true, "skipped": true }
+    },
+    {
+      "name": "sum_equals: a null item value is skipped, not guessed",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal" },
+      "data": { "lines": [{ "amount": 1 }, { "amount": null }], "subtotal": 1 },
+      "expect": { "passed": true, "skipped": true, "detail": "not evaluated: lines[1].amount is null" }
+    },
+    {
+      "name": "sum_equals: warning severity is reported on failure",
+      "rule": { "id": "r", "type": "sum_equals", "array": "lines", "item_field": "amount", "target": "subtotal", "severity": "warning" },
+      "data": { "lines": [{ "amount": 1 }], "subtotal": 2 },
+      "expect": { "passed": false, "severity": "warning" }
+    },
+    {
+      "name": "add_equals: subtotal - discount + tax = total",
+      "rule": { "id": "r", "type": "add_equals", "operands": ["subtotal", "-discount", "tax"], "target": "total", "tolerance": 0.02 },
+      "data": { "subtotal": 140.00, "discount": 10.00, "tax": 26.00, "total": 156.00 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "add_equals: null operands count as zero (no tax, no discount)",
+      "rule": { "id": "r", "type": "add_equals", "operands": ["subtotal", "-discount", "tax"], "target": "total" },
+      "data": { "subtotal": 99.90, "discount": null, "tax": null, "total": 99.90 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "add_equals: mismatch names the expression",
+      "rule": { "id": "r", "type": "add_equals", "operands": ["subtotal", "-discount", "tax"], "target": "total", "tolerance": 0.02 },
+      "data": { "subtotal": 140.00, "discount": 0, "tax": 25.20, "total": 170.00 },
+      "expect": { "passed": false, "field": "total", "detail": "subtotal - discount + tax = 165.20 but total is 170.00" }
+    },
+    {
+      "name": "add_equals: negative amounts (credit notes) add up",
+      "rule": { "id": "r", "type": "add_equals", "operands": ["subtotal", "tax"], "target": "total" },
+      "data": { "subtotal": -50.00, "tax": -10.00, "total": -60.00 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "add_equals: every operand null is skipped",
+      "rule": { "id": "r", "type": "add_equals", "operands": ["subtotal", "tax"], "target": "total" },
+      "data": { "subtotal": null, "tax": null, "total": 10 },
+      "expect": { "passed": true, "skipped": true }
+    },
+    {
+      "name": "add_equals: null target is skipped",
+      "rule": { "id": "r", "type": "add_equals", "operands": ["subtotal", "tax"], "target": "total" },
+      "data": { "subtotal": 1, "tax": 2, "total": null },
+      "expect": { "passed": true, "skipped": true }
+    },
+    {
+      "name": "multiply_equals: quantity * unit_price = amount on every line",
+      "rule": { "id": "r", "type": "multiply_equals", "array": "lines", "factors": ["quantity", "unit_price"], "target": "amount", "tolerance": 0.02 },
+      "data": { "lines": [{ "quantity": 10, "unit_price": 12.50, "amount": 125.00 }, { "quantity": 3, "unit_price": 3.333, "amount": 10.00 }] },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "multiply_equals: lines without quantity or price are ignored",
+      "rule": { "id": "r", "type": "multiply_equals", "array": "lines", "factors": ["quantity", "unit_price"], "target": "amount" },
+      "data": { "lines": [{ "quantity": 2, "unit_price": 5, "amount": 10 }, { "quantity": null, "unit_price": null, "amount": 15.00 }] },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "multiply_equals: failing line is named",
+      "rule": { "id": "r", "type": "multiply_equals", "array": "lines", "factors": ["quantity", "unit_price"], "target": "amount" },
+      "data": { "lines": [{ "quantity": 2, "unit_price": 5, "amount": 10 }, { "quantity": 3, "unit_price": 4.00, "amount": 11.00 }] },
+      "expect": { "passed": false, "field": "lines[1].amount", "detail": "lines[1]: quantity * unit_price = 12.00 but amount is 11.00" }
+    },
+    {
+      "name": "multiply_equals: no evaluable line is skipped",
+      "rule": { "id": "r", "type": "multiply_equals", "array": "lines", "factors": ["quantity", "unit_price"], "target": "amount" },
+      "data": { "lines": [{ "quantity": null, "unit_price": 1, "amount": 1 }] },
+      "expect": { "passed": true, "skipped": true }
+    },
+    {
+      "name": "multiply_equals: top-level factors when no array is given",
+      "rule": { "id": "r", "type": "multiply_equals", "factors": ["subtotal", "count"], "target": "total" },
+      "data": { "subtotal": 2.50, "count": 4, "total": 10.00 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "date_order: due date after issue date",
+      "rule": { "id": "r", "type": "date_order", "earlier": "issue_date", "later": "due_date" },
+      "data": { "issue_date": "2026-09-14", "due_date": "2026-10-14" },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "date_order: the same day is allowed by default",
+      "rule": { "id": "r", "type": "date_order", "earlier": "issue_date", "later": "due_date" },
+      "data": { "issue_date": "2026-09-14", "due_date": "2026-09-14" },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "date_order: the same day fails when allow_equal is false",
+      "rule": { "id": "r", "type": "date_order", "earlier": "issue_date", "later": "due_date", "allow_equal": false },
+      "data": { "issue_date": "2026-09-14", "due_date": "2026-09-14" },
+      "expect": { "passed": false, "field": "due_date" }
+    },
+    {
+      "name": "date_order: due date before issue date fails",
+      "rule": { "id": "r", "type": "date_order", "earlier": "issue_date", "later": "due_date" },
+      "data": { "issue_date": "2026-09-14", "due_date": "2026-08-14" },
+      "expect": { "passed": false, "field": "due_date", "detail": "due_date (2026-08-14) is before issue_date (2026-09-14)" }
+    },
+    {
+      "name": "date_order: datetime compares by its date",
+      "rule": { "id": "r", "type": "date_order", "earlier": "issue_date", "later": "paid_at" },
+      "data": { "issue_date": "2026-09-14", "paid_at": "2026-09-15T08:00:00Z" },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "date_order: a missing date is skipped",
+      "rule": { "id": "r", "type": "date_order", "earlier": "issue_date", "later": "due_date" },
+      "data": { "issue_date": "2026-09-14", "due_date": null },
+      "expect": { "passed": true, "skipped": true }
+    },
+    {
+      "name": "date_order: an unparseable date is skipped (the format check reports it)",
+      "rule": { "id": "r", "type": "date_order", "earlier": "issue_date", "later": "due_date" },
+      "data": { "issue_date": "14/09/2026", "due_date": "2026-10-14" },
+      "expect": { "passed": true, "skipped": true }
+    },
+    {
+      "name": "regex: invoice number matches",
+      "rule": { "id": "r", "type": "regex", "field": "doc_number", "pattern": "^[A-Z0-9/-]{3,30}$", "severity": "warning" },
+      "data": { "doc_number": "INV-2026-0419" },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "regex: mismatch is a warning with the field",
+      "rule": { "id": "r", "type": "regex", "field": "vendor.tax_id", "pattern": "^\\d{9}-\\d{4}$", "severity": "warning" },
+      "data": { "vendor": { "name": "Acme", "tax_id": "12-34" } },
+      "expect": { "passed": false, "severity": "warning", "field": "vendor.tax_id", "detail": "does not match pattern" }
+    },
+    {
+      "name": "regex: null is skipped",
+      "rule": { "id": "r", "type": "regex", "field": "doc_number", "pattern": "^A" },
+      "data": { "doc_number": null },
+      "expect": { "passed": true, "skipped": true }
+    },
+    {
+      "name": "range: inside the bounds",
+      "rule": { "id": "r", "type": "range", "field": "total", "min": 0, "max": 10000 },
+      "data": { "total": 165.20 },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "range: below the minimum",
+      "rule": { "id": "r", "type": "range", "field": "total", "min": 0 },
+      "data": { "total": -0.01 },
+      "expect": { "passed": false, "field": "total", "detail": "total is -0.01, below the minimum 0" }
+    },
+    {
+      "name": "range: above the maximum",
+      "rule": { "id": "r", "type": "range", "field": "count", "max": 100 },
+      "data": { "count": 101 },
+      "expect": { "passed": false, "detail": "count is 101, above the maximum 100" }
+    },
+    {
+      "name": "required_if: tax id required when tax is charged",
+      "rule": { "id": "r", "type": "required_if", "field": "vendor.tax_id", "if_field": "tax" },
+      "data": { "vendor": { "name": "Acme", "tax_id": null }, "tax": 25.20 },
+      "expect": { "passed": false, "field": "vendor.tax_id", "detail": "vendor.tax_id is required when tax is present" }
+    },
+    {
+      "name": "required_if: not required when the condition field is null",
+      "rule": { "id": "r", "type": "required_if", "field": "vendor.tax_id", "if_field": "tax" },
+      "data": { "vendor": { "name": "Acme", "tax_id": null }, "tax": null },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "required_if: if_equals restricts the condition",
+      "rule": { "id": "r", "type": "required_if", "field": "po_number", "if_field": "cost_center", "if_equals": "IT" },
+      "data": { "cost_center": "SALES", "po_number": null },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "required_if: if_equals match with the field missing fails",
+      "rule": { "id": "r", "type": "required_if", "field": "po_number", "if_field": "cost_center", "if_equals": "IT" },
+      "data": { "cost_center": "it", "po_number": null },
+      "expect": { "passed": false, "field": "po_number" }
+    },
+    {
+      "name": "required_if: numeric if_equals compares as numbers",
+      "rule": { "id": "r", "type": "required_if", "field": "reference", "if_field": "count", "if_equals": 2 },
+      "data": { "count": 2, "reference": "R-1" },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "one_of_present: one present is enough",
+      "rule": { "id": "r", "type": "one_of_present", "fields": ["po_number", "reference"] },
+      "data": { "po_number": null, "reference": "REF-9" },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "one_of_present: all null fails",
+      "rule": { "id": "r", "type": "one_of_present", "fields": ["po_number", "reference"] },
+      "data": { "po_number": "   ", "reference": null },
+      "expect": { "passed": false, "field": "po_number", "detail": "one of po_number, reference is required" }
+    },
+    {
+      "name": "iso_currency: plain string field with a valid code",
+      "rule": { "id": "r", "type": "iso_currency", "field": "currency_text" },
+      "data": { "currency_text": "eur" },
+      "expect": { "passed": true }
+    },
+    {
+      "name": "iso_currency: symbol is not a code",
+      "rule": { "id": "r", "type": "iso_currency", "field": "currency_text" },
+      "data": { "currency_text": "$" },
+      "expect": { "passed": false, "field": "currency_text" }
+    },
+    {
+      "name": "iso_currency: null is skipped",
+      "rule": { "id": "r", "type": "iso_currency", "field": "currency_text" },
+      "data": { "currency_text": null },
+      "expect": { "passed": true, "skipped": true }
+    }
+  ],
+  "format_cases": [
+    { "name": "valid formats produce no format checks", "data": { "issue_date": "2026-02-28", "paid_at": "2026-02-28T10:00:00+01:00", "currency": "usd", "cost_center": "ops" }, "expect_failures": [] },
+    { "name": "impossible calendar date", "data": { "issue_date": "2026-02-30" }, "expect_failures": ["issue_date"] },
+    { "name": "day-first date is not ISO", "data": { "due_date": "30/09/2026" }, "expect_failures": ["due_date"] },
+    { "name": "datetime without a time", "data": { "paid_at": "2026-09-28" }, "expect_failures": ["paid_at"] },
+    { "name": "currency symbol instead of a code", "data": { "currency": "€" }, "expect_failures": ["currency"] },
+    { "name": "enum value outside the list", "data": { "cost_center": "HR" }, "expect_failures": ["cost_center"] }
+  ],
+  "missing_required_cases": [
+    { "name": "complete document", "data": { "vendor": { "name": "Acme" }, "lines": [{ "description": "A", "amount": 1 }], "total": 1 }, "expect_missing": [] },
+    { "name": "blank strings count as missing", "data": { "vendor": { "name": "  " }, "lines": [{ "description": "A", "amount": 1 }], "total": 1 }, "expect_missing": ["vendor.name"] },
+    { "name": "required object null", "data": { "vendor": null, "lines": [{ "description": "A", "amount": 1 }], "total": 1 }, "expect_missing": ["vendor"] },
+    { "name": "empty required array", "data": { "vendor": { "name": "Acme" }, "lines": [], "total": null }, "expect_missing": ["lines", "total"] },
+    { "name": "required item fields per line", "data": { "vendor": { "name": "Acme" }, "lines": [{ "description": "A", "amount": 1 }, { "description": null, "amount": null }], "total": 1 }, "expect_missing": ["lines[1].description", "lines[1].amount"] }
+  ]
+}

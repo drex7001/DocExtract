@@ -60,8 +60,9 @@ typecheck: ## Type checks (mypy strict, tsc)
 	uv run mypy
 	$(FRONTEND) npm run typecheck
 
-openapi: ## Regenerate openapi/*.json and the frontend API client
+openapi: ## Regenerate openapi/*.json, the template meta-schema and the frontend API client
 	uv run python -m docextract.openapi_export
+	uv run python -m docextract.templates.metaschema
 	$(FRONTEND) npm run gen:api
 
 migrate: ## Apply migrations to the dev database

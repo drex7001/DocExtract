@@ -24,6 +24,8 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 # backend/src/docextract -> backend (source checkout and the Docker image keep this layout)
 _BACKEND_DIR = _PACKAGE_DIR.parents[1]
 _REPO_DIR = _BACKEND_DIR.parent
+# Built-in template definitions + meta-schema + rule test vectors (upserted by `docextract migrate`).
+TEMPLATES_DIR = _REPO_DIR / "templates"
 
 
 def _normalize_asyncpg_url(url: str) -> str:
@@ -115,6 +117,7 @@ class Settings(BaseSettings):
     # Built SPA (frontend/dist). None = auto-detect <repo>/frontend/dist; API-only when absent.
     frontend_dist_dir: Path | None = None
     migrations_dir: Path = _BACKEND_DIR / "migrations"
+    templates_dir: Path = TEMPLATES_DIR
 
     worker_concurrency: int = Field(default=4, ge=1)
     shutdown_graceful_timeout_s: float = Field(default=120.0, gt=0)

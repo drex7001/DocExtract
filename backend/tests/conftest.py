@@ -22,7 +22,7 @@ from pydantic import SecretStr
 from docextract.app import create_app
 from docextract.config import Settings, get_settings
 from docextract.db.engine import Database
-from docextract.db.migrate import upgrade_to_head
+from docextract.db.migrate import migrate
 
 _HOST = os.environ.get("DOCEXTRACT_TEST_PG_HOST", "127.0.0.1")
 _PORT = os.environ.get("DOCEXTRACT_TEST_PG_PORT", "55432")
@@ -136,7 +136,7 @@ async def recreate_database(name: str) -> None:
 async def migrated_database() -> str:
     """A freshly created and migrated test database for the whole session."""
     await recreate_database(TEST_DB)
-    await upgrade_to_head(make_settings())
+    await migrate(make_settings())
     return TEST_DB
 
 
