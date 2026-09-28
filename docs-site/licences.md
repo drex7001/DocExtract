@@ -25,6 +25,12 @@ bundle GPL-2.0 x265; we use pi-heif, D-012), MinIO in the default Compose files.
 | `structlog` | MIT OR Apache-2.0 | Structured JSON logs |
 | `orjson` | (Apache-2.0 OR MIT) AND MPL-2.0 | Fast JSON with verbatim Decimals (`orjson.Fragment`); MPL-2.0 parts are file-level copyleft, used unmodified |
 | `click` | BSD-3-Clause | `docextract` CLI (already a uvicorn dependency) |
+| `argon2-cffi` | MIT | argon2id password hashing (D-009) |
+| `pyotp` | MIT | TOTP 2FA (D-009) |
+| `authlib` | BSD-3-Clause | OIDC client: authorization URL + PKCE, code exchange, ID-token claim validation |
+| `joserfc` | BSD-3-Clause | JWS/JWT verification of OIDC ID tokens (Authlib's own JOSE backend) |
+| `cryptography` | Apache-2.0 OR BSD-3-Clause | AES-256-GCM envelope encryption, HKDF (D-009) |
+| `httpx` | BSD-3-Clause | Outbound HTTP (OIDC discovery/token/JWKS; webhooks in M5) and the ASGI test client |
 
 ## Python — development (root `pyproject.toml`, group `dev`)
 
@@ -33,7 +39,6 @@ bundle GPL-2.0 x265; we use pi-heif, D-012), MinIO in the default Compose files.
 | `pytest` | MIT | Tests |
 | `pytest-asyncio` | Apache-2.0 | Async tests |
 | `pytest-cov` | MIT | Coverage |
-| `httpx` | BSD-3-Clause | ASGI test client (runtime use for webhooks from M5) |
 | `ruff` | MIT | Lint + format |
 | `mypy` | MIT | Type checking |
 | `watchfiles` | MIT | Hot reload in development |
@@ -54,6 +59,7 @@ Build/CI tools (not installed into the image): `hatchling` (MIT, build backend),
 | `clsx` | MIT | Class names |
 | `tailwind-merge` | MIT | Class conflict resolution |
 | `lucide-react` | ISC | Icons |
+| `qrcode` | MIT | 2FA enrolment QR code, rendered as SVG in the browser (D-024) |
 
 ## Frontend — development (`devDependencies`)
 
@@ -62,7 +68,7 @@ Build/CI tools (not installed into the image): `hatchling` (MIT, build backend),
 | `vite` | MIT | Dev server + build |
 | `@vitejs/plugin-react` | MIT | React support for Vite |
 | `typescript` | Apache-2.0 | Type checking (5.9: typescript-eslint and openapi-typescript do not support TS 7 yet) |
-| `@types/react`, `@types/react-dom`, `@types/node` | MIT | Type definitions |
+| `@types/react`, `@types/react-dom`, `@types/node`, `@types/qrcode` | MIT | Type definitions |
 | `@tanstack/router-plugin` | MIT | File-based route generation |
 | `tailwindcss`, `@tailwindcss/vite` | MIT | Styling |
 | `tw-animate-css` | MIT | shadcn/ui animations |
