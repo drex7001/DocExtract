@@ -1,0 +1,151 @@
+"""Shared fixtures. DB tests use a real PostgreSQL (deploy/docker-compose.test.yml locally, a service
+container in CI) with the production role split: superuser creates the database, docextract_admin
+migrates it, docextract_app runs the tests with Row-Level Security enforced."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+
+import asyncpg
+import httpx
+import pytest
+from fastapi import FastAPI
+from pydantic import SecretStr
+
+from docextract.app import create_app
+from docextract.config import Settings, get_settings
+from docextract.db.engine import Database
+from docextract.db.migrate import upgrade_to_head
+
+_HOST = os.environ.get("DOCEXTRACT_TEST_PG_HOST", "127.0.0.1")
+_PORT = os.environ.get("DOCEXTRACT_TEST_PG_PORT", "55432")
+TEST_DB = os.environ.get("DOCEXTRACT_TEST_DB", "docextract_test")
+SUPERUSER_DSN = os.environ.get(
+    "DOCEXTRACT_TEST_SUPERUSER_DSN", f"postgresql://postgres:postgres@{_HOST}:{_PORT}/postgres"
+)
+ADMIN_URL = os.environ.get(
+    "DOCEXTRACT_TEST_ADMIN_URL", f"postgresql+asyncpg://docextract_admin:admin@{_HOST}:{_PORT}/{TEST_DB}"
+)
+APP_URL = os.environ.get(
+    "DOCEXTRACT_TEST_APP_URL", f"postgresql+asyncpg://docextract_app:app@{_HOST}:{_PORT}/{TEST_DB}"
+)
+TEST_SECRET = "test-secret-key-0123456789abcdef0123456789"
+
+HAS_TESSERACT = shutil.which("tesseract") is not None
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if HAS_TESSERACT or os.environ.get("CI"):
+        return  # CI must run them: a missing binary there is a failure, not a skip
+    skip = pytest.mark.skip(reason="tesseract not installed (apt install tesseract-ocr tesseract-ocr-osd); runs in CI")
+    for item in items:
+        if "requires_tesseract" in item.keywords:
+            item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_settings_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Tests never read the developer's DOCEXTRACT_* environment by accident."""
+    for key in list(os.environ):
+        if key.startswith("DOCEXTRACT_") and not key.startswith("DOCEXTRACT_TEST_"):
+            monkeypatch.delenv(key)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def make_settings(**overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "database_url": APP_URL,
+        "admin_database_url": ADMIN_URL,
+        "secret_key": SecretStr(TEST_SECRET),
+        "log_level": "WARNING",
+        "frontend_dist_dir": Path("/nonexistent-frontend-dist"),
+    }
+    values.update(overrides)
+    return Settings(**values)  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return make_settings()
+
+
+async def _superuser_connection() -> asyncpg.Connection:
+    try:
+        return await asyncpg.connect(SUPERUSER_DSN, timeout=5)
+    except (OSError, asyncpg.PostgresError) as exc:
+        raise RuntimeError(
+            f"Test PostgreSQL is not reachable ({exc}). Start it with `make test-db` "
+            "(deploy/docker-compose.test.yml) or set DOCEXTRACT_TEST_* variables."
+        ) from exc
+
+
+async def recreate_database(name: str) -> None:
+    connection = await _superuser_connection()
+    try:
+        await connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        await connection.execute(f'CREATE DATABASE "{name}" OWNER docextract_admin')
+        await connection.execute(f'REVOKE ALL ON DATABASE "{name}" FROM PUBLIC')
+        await connection.execute(f'GRANT CONNECT, TEMPORARY ON DATABASE "{name}" TO docextract_app')
+    finally:
+        await connection.close()
+
+
+@pytest.fixture(scope="session")
+async def migrated_database() -> str:
+    """A freshly created and migrated test database for the whole session."""
+    await recreate_database(TEST_DB)
+    await upgrade_to_head(make_settings())
+    return TEST_DB
+
+
+@pytest.fixture(scope="session")
+async def app_db(migrated_database: str) -> AsyncIterator[Database]:
+    db = Database(APP_URL, pool_size=5, max_overflow=5)
+    yield db
+    await db.dispose()
+
+
+@pytest.fixture(scope="session")
+async def admin_db(migrated_database: str) -> AsyncIterator[Database]:
+    db = Database(ADMIN_URL, pool_size=2, max_overflow=2)
+    yield db
+    await db.dispose()
+
+
+@pytest.fixture
+async def make_client() -> AsyncIterator[object]:
+    """Factory: build an app from settings, run its lifespan, return an httpx client."""
+    stack: list[tuple[FastAPI, object, httpx.AsyncClient]] = []
+
+    async def factory(app_settings: Settings | None = None, app: FastAPI | None = None) -> httpx.AsyncClient:
+        application = app or create_app(app_settings or make_settings())
+        lifespan = application.router.lifespan_context(application)
+        await lifespan.__aenter__()
+        client = httpx.AsyncClient(transport=httpx.ASGITransport(app=application), base_url="http://testserver")
+        stack.append((application, lifespan, client))
+        return client
+
+    yield factory
+    for _application, lifespan, client in reversed(stack):
+        await client.aclose()
+        await lifespan.__aexit__(None, None, None)  # type: ignore[attr-defined]
+
+
+def unique_slug(prefix: str = "org") -> str:
+    return f"{prefix}-{uuid.uuid4().hex[:12]}"
+
+
+def run_cli(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    """Run the installed `docextract` console script in a subprocess (real entry point)."""
+    full_env = {
+        k: v for k, v in os.environ.items() if not k.startswith("DOCEXTRACT_") or k.startswith("DOCEXTRACT_TEST_")
+    }
+    full_env.update(env or {})
+    return subprocess.run(["docextract", *args], capture_output=True, text=True, env=full_env, timeout=120, check=False)
