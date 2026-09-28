@@ -15,12 +15,18 @@ def _orjson_serializer(obj: Any, **_: Any) -> str:
     return orjson.dumps(obj, default=str).decode()
 
 
+def _drop_color_message(_logger: Any, _method: str, event_dict: structlog.types.EventDict) -> structlog.types.EventDict:
+    event_dict.pop("color_message", None)  # uvicorn's ANSI duplicate of the message
+    return event_dict
+
+
 def configure_logging(level: str = "INFO", fmt: Literal["json", "console"] = "json") -> None:
     shared: list[structlog.types.Processor] = [
         structlog.contextvars.merge_contextvars,
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.stdlib.ExtraAdder(),
+        _drop_color_message,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
     ]
     structlog.configure(
