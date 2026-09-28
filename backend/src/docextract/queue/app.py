@@ -20,8 +20,9 @@ from docextract.config import Settings, psycopg_conninfo
 QUEUE_EXTRACT = "extract"
 QUEUE_WEBHOOKS = "webhooks"
 QUEUE_MAINTENANCE = "maintenance"
+QUEUE_EMAIL = "email"
 
-WORKER_QUEUES = (QUEUE_EXTRACT, QUEUE_WEBHOOKS)
+WORKER_QUEUES = (QUEUE_EXTRACT, QUEUE_WEBHOOKS, QUEUE_EMAIL)
 SCHEDULER_QUEUES = (QUEUE_MAINTENANCE,)
 
 procrastinate_app = procrastinate.App(
@@ -46,3 +47,13 @@ async def open_queue(settings: Settings, *, max_pool_size: int) -> AsyncIterator
             yield procrastinate_app
     finally:
         await pool.close()
+        _forget_external_pool(procrastinate_app.connector)
+
+
+def _forget_external_pool(connector: object) -> None:
+    """Procrastinate 3.10's `close_async` is a no-op for an externally provided pool and keeps the
+    reference, so a later `open_async(pool=new_pool)` would silently reuse the closed pool. Reset it so
+    the app can be reopened in the same process (tests; a restarted embedded worker)."""
+    if isinstance(connector, procrastinate.PsycopgConnector):
+        connector._async_pool = None
+        connector._pool_externally_set = False
