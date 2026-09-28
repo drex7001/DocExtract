@@ -1,0 +1,25 @@
+# Throwaway Postgres for the backend test suite (`make test-backend`). Data lives in tmpfs.
+# Tests create/drop their own database (docextract_test) as the superuser, then migrate it as
+# docextract_admin and exercise it as docextract_app — the same roles as production (D-003).
+name: docextract-test
+
+services:
+  postgres-test:
+    image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+      DOCEXTRACT_DB_APP_PASSWORD: app
+    ports:
+      - "127.0.0.1:${DOCEXTRACT_TEST_PG_PORT:-55432}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres && psql -h 127.0.0.1 -U postgres -tAc \"SELECT 1 FROM pg_roles WHERE rolname = 'docextract_app'\" | grep -q 1"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
