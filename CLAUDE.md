@@ -48,8 +48,10 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     errors.py                # APIError + Appendix A.2 error envelope handlers
     ids.py                   # UUIDv7 + Crockford-base32 public IDs
     jsonutil.py              # Decimal-safe JSON (loads parse_float=Decimal, dumps verbatim)
-    logging.py               # structlog JSON setup
-    middleware.py            # request id, security headers, access log
+    logs.py                  # structlog JSON setup (stdlib loggers routed through it)
+    middleware.py            # request id, security headers, access log (pure ASGI)
+    requestctx.py            # request-id context var
+    responses.py             # DecimalJSONResponse
     plugins.py               # docextract.plugins entry-point loader + PluginRegistry
     spa.py                   # serves the built SPA (frontend/dist) in production mode
     openapi_export.py        # writes openapi/public.json + openapi/internal.json
@@ -64,9 +66,12 @@ frontend/                    # React SPA (Vite); build output frontend/dist serv
 templates/                   # built-in template JSON + meta-schema + rule test vectors (M3/M4)
 openapi/                     # public.json (public API snapshot), internal.json (dashboard client)
 eval/                        # golden-set harness; eval/golden/ is gitignored
-deploy/                      # docker-compose.yml (self-host), docker-compose.dev.yml, postgres init, helm/, terraform/
+deploy/                      # docker-compose.yml (self-host), docker-compose.dev.yml (dev overlay),
+                             # docker-compose.test.yml (test Postgres + `tests`), postgres/init, .env.example, helm/, terraform/
 docs-site/                   # product docs (Markdown), licences.md
-scripts/                     # CI helpers (strip-ee.sh, check_licences.py, check_coverage.py)
+scripts/                     # strip-ee.sh, test-community.sh, check_licences.py, check_coverage.py,
+                             # smoke-image.sh, smoke-compose.sh (used by make targets and CI)
+.github/                     # workflows/ci.yml (SHA-pinned actions), dependabot.yml (3-day cooldown)
 compose.yaml                 # dev stack = deploy/docker-compose.yml + deploy/docker-compose.dev.yml
 Dockerfile                   # one image; targets: runtime (default), dev
 ```
@@ -77,21 +82,25 @@ Prerequisites: `uv` ≥ 0.11, Docker with Compose v2.20+, Node ≥ 22 (CI/Docker
 Python 3.12 is provisioned by `uv` automatically.
 
 ```sh
+make help             # list targets
 make setup            # uv sync --all-packages (Python 3.12 venv) + npm ci
 make dev              # docker compose up --build: Postgres, app (`all`, hot reload), Vite, Mailpit
                       #   app http://localhost:8000 · SPA (Vite) http://localhost:5173 · Mailpit http://localhost:8025
-                      #   host ports overridable: DOCEXTRACT_DEV_{APP,VITE,MAILPIT,PG}_PORT
+                      #   host ports: DOCEXTRACT_DEV_{APP,VITE,MAILPIT,PG}_PORT (Postgres defaults to 5433)
 make down             # docker compose down
 make test             # test-backend + test-frontend
-make test-backend     # starts the test Postgres (deploy/docker-compose.test.yml, port 55432) + pytest
-make test-community   # copies the repo, deletes ee/, runs the core suite (what CI's `community` job does)
+make test-db          # start the throwaway test Postgres (deploy/docker-compose.test.yml, 127.0.0.1:55432)
+make test-backend     # test-db + pytest (backend/tests, ee/tests)
+make test-community   # copy of the repo with ee/ deleted → core suite (what CI's `community` job does)
+make test-docker      # backend suite inside the dev image (Tesseract included, nothing skipped)
 make test-frontend    # vitest
+make coverage         # pytest --cov + scripts/check_coverage.py (80 % per package once it exists)
 make lint             # ruff check + ruff format --check + eslint + prettier --check
 make fmt              # ruff format + ruff check --fix + prettier --write
-make typecheck        # mypy (strict) + tsc --noEmit
+make typecheck        # mypy (strict) + tsc
 make openapi          # regenerate openapi/public.json, openapi/internal.json, frontend/src/api/schema.d.ts
 make migrate          # docextract migrate against the dev database
-make smoke            # compose smoke test: build, up --wait, curl health + SPA
+make smoke            # docker compose up from scratch, check API + Vite proxy, tear down
 make audit            # uv lock --check, pip-audit, npm audit --omit=dev, licence list check
 ```
 
@@ -106,7 +115,12 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d   # sel
 ```
 
 Tests needing the Tesseract binary are marked `requires_tesseract` and skip locally when it is
-missing (`sudo apt install tesseract-ocr tesseract-ocr-osd` to run them); CI always runs them.
+missing (`sudo apt install tesseract-ocr tesseract-ocr-osd`, or `make test-docker`); CI always runs them.
+
+Local quirks: on this workstation `psql` is a shim that runs inside another container (its
+`127.0.0.1` is not the host) — use Python/asyncpg or `docker exec` to reach the test database.
+If the host clock is wrong, apt in the image build fails with "Release file … not valid yet":
+build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK_DATE=false`.
 
 ## Conventions
 
@@ -163,4 +177,5 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-019 | Interpretations: §7 is the minimum column set (timestamps, token hashes, and the tables the spec mentions but §7 omits — `provider_health`, `org_credit_locks`, rate-limit and idempotency tables — are added); RLS uses `app_current_org_id()` = `NULLIF(current_setting('app.org_id', true), '')::uuid` so an unset org sees no rows; claim query is `WHERE id = :id AND (status='queued' OR (status='processing' AND started_at < now() - interval '15 minutes'))`; FastAPI's default 422 → 400 `invalid_request`; `meta.schema_version` is a constant response-format version; `TELEMETRY_ENABLED` is a no-op until an endpoint is chosen; model IDs/prices are looked up from provider docs in M4. |
 | D-020 | Risk mitigations: verify BYPASSRLS on managed Postgres in M11 (fallback: ownership bypass without FORCE on admin-only paths); process-wide lock around all pdfium calls; private-use/control chars count as non-printable in the text-layer check; SeaweedFS runs via a `docker run` step in CI; orphan-blob cleanup (pre-generated key, delete on failure, periodic sweep); `/tmp` is a writable tmpfs under the read-only root FS. |
 | D-021 | **Open** (ask at the milestone): which plan gets BYO storage — §8.3 says Enterprise (Cloud), §14.2 says Scale (Q32); audit-log export and custom roles have no milestone — treated as deferred until confirmed (Q33); where KMS support lives (core optional extra vs `ee/`) (Q36). |
-| D-022 | M1 build choices: hatchling build backend for workspace members; `.python-version` = 3.12; Node 24 LTS in Docker/CI (local Node ≥ 22 works); Tailwind v4; Postgres 16 in CI/Compose (the minimum supported); base images pinned by digest; `all` role runs the Procrastinate worker (all queues, incl. periodic tasks) inside the API process lifespan so uvicorn owns signals and hot reload; `worker`/`scheduler` run standalone Procrastinate workers (scheduler = `maintenance` queue + admin DB access). |
+| D-022 | M1 build choices (1/2): hatchling build backend for workspace members; `.python-version` = 3.12; Node 24 LTS in Docker/CI (local Node ≥ 22 works); Tailwind v4; Postgres 16 in CI/Compose (the minimum supported); base images pinned by digest; `all` role runs the Procrastinate worker (all queues, incl. periodic tasks) inside the API process lifespan so uvicorn owns signals and hot reload; `worker`/`scheduler` run standalone Procrastinate workers (scheduler = `maintenance` queue + admin DB access). |
+| D-023 | M1 build choices (2/2): **TypeScript 5.9** (typescript-eslint supports < 6.1 and openapi-typescript needs 5.x; TS 7 later); SQLAlchemy **2.1** (current 2.x line, same 2.0-style async API); FastAPI ≥ 0.141 keeps included routers nested, so OpenAPI export walks `fastapi.routing.iter_route_contexts`; Procrastinate's `with_connector` copy breaks periodic tasks, so `open_queue()` opens the one module-level app on its own psycopg pool; the SPA is Starlette's router *default* handler (real routes keep 405s, backend prefixes keep JSON 404s); dev Postgres published on 5433 to avoid local 5432 clashes; Dockerfile `APT_CHECK_DATE` build arg (default strict) for hosts with a skewed clock. |

@@ -55,21 +55,21 @@ including the ee-removed community job; React shell served by FastAPI in product
   (`create-admin`, `eval` are stubs until M2/M4). *Proof: `test_cli.py`.*
 - ✅ **doctor** — pluggable checks: config, DB (app + admin), migrations at head, RLS role sanity,
   tenant tables RLS, Procrastinate schema, Tesseract + OSD. *Proof: `test_doctor.py`.*
-- ⬜ **Frontend shell** — Vite + React + TS strict, TanStack Router + Query, Tailwind v4, shadcn/ui,
+- ✅ **Frontend shell** — Vite + React + TS strict, TanStack Router + Query, Tailwind v4, shadcn/ui,
   app shell, login page (UI only, D-007), generated client from `openapi/internal.json`.
   *Proof: ESLint, Prettier, `tsc`, Vitest.*
 - ✅ **SPA serving** — FastAPI serves `frontend/dist` with deep-link fallback and immutable asset
   caching; API 404s stay JSON. *Proof: `test_spa.py`.*
-- ⬜ **OpenAPI export** — `openapi/public.json` + `openapi/internal.json`, generated TS client.
+- ✅ **OpenAPI export** — `openapi/public.json` + `openapi/internal.json`, generated TS client.
   *Proof: CI drift check (`make openapi && git diff --exit-code`).*
-- ⬜ **Docker image** — multi-stage (Node → uv → python:3.12-slim), Tesseract + OSD, UID 10001,
+- ✅ **Docker image** — multi-stage (Node → uv → python:3.12-slim), Tesseract + OSD, UID 10001,
   read-only-root compatible, `EDITION=community` build arg. *Proof: CI `docker` job runs it with
   `--read-only --tmpfs /tmp`, `migrate`, `doctor`, `/healthz`, SPA, non-root assertion.*
-- ⬜ **Compose** — self-host file, dev overlay (hot reload, Vite, Mailpit), root `compose.yaml`,
+- ✅ **Compose** — self-host file, dev overlay (hot reload, Vite, Mailpit), root `compose.yaml`,
   Postgres init script creating both roles, test Postgres file. *Proof: `make smoke`; CI `compose` job.*
-- ⬜ **Makefile** — setup, dev, down, test(-backend/-frontend/-community/-docker), lint, fmt,
+- ✅ **Makefile** — setup, dev, down, test(-backend/-frontend/-community/-docker), lint, fmt,
   typecheck, openapi, migrate, smoke, audit. *Proof: CI calls the same targets.*
-- ⬜ **CI** — SHA-pinned actions: backend, community (ee deleted), frontend, docker, compose,
+- 🟡 **CI** — SHA-pinned actions: backend, community (ee deleted), frontend, docker, compose,
   supply chain (`uv lock --check`, pip-audit, `npm audit --omit=dev`, licence list, coverage
   gate per package); Dependabot with 3-day cooldown. *Proof: green run on the M1 PR.*
 
@@ -190,3 +190,10 @@ LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
   periodic heartbeat, graceful SIGTERM shutdown. Findings: FastAPI 0.141 nests included routers
   (spec export uses `iter_route_contexts`); Procrastinate `with_connector` breaks periodic tasks
   (queue opens the one app on its own psycopg pool instead).
+- 2026-09-28 — M1 frontend + packaging done: React shell (TanStack Router/Query, Tailwind v4,
+  shadcn/ui, generated openapi-fetch client; 7 Vitest tests), OpenAPI snapshots, Docker image
+  (UID 10001, read-only root FS, Tesseract; `scripts/smoke-image.sh` green: migrate, doctor all
+  checks OK, `all` serves API + SPA), dev stack via `docker compose up` (API, Vite proxy, Mailpit,
+  hot reload verified), Makefile, community build (ee/ deleted → 98 core tests pass), supply-chain
+  audit clean. `make test-docker`: 101 passed, nothing skipped. CI workflow written (SHA-pinned);
+  awaiting the first run on the M1 PR.
