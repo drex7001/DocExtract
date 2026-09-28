@@ -121,3 +121,24 @@ def test_url_helpers() -> None:
     assert psycopg_conninfo(url) == "postgresql://user:s3cret@db:5432/app?sslmode=require"
     assert "s3cret" not in redact_url(url)
     assert redact_url(url).startswith("postgresql+asyncpg://user:***@db")
+
+
+def test_empty_variables_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Compose passes `${VAR:-}` as "" for everything an operator didn't configure."""
+    _env(
+        monkeypatch,
+        DOCEXTRACT_OIDC_GOOGLE_CLIENT_ID="",
+        DOCEXTRACT_OIDC_GOOGLE_CLIENT_SECRET="",
+        DOCEXTRACT_SMTP_HOST="",
+        DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS="",
+    )
+    settings = get_settings()
+    assert settings.oidc_google_client_id is None
+    assert settings.smtp_host is None
+    assert settings.encryption_previous_keys is None
+
+    get_settings.cache_clear()
+    monkeypatch.setenv("DOCEXTRACT_ENCRYPTION_MASTER_KEY", "")
+    with pytest.raises(ValidationError) as excinfo:
+        get_settings()
+    assert "DOCEXTRACT_ENCRYPTION_MASTER_KEY: is required but not set" in format_settings_error(excinfo.value)

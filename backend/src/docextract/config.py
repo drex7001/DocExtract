@@ -55,7 +55,8 @@ def redact_url(url: str) -> str:
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", frozen=True)
+    # Empty variables count as unset: Compose passes `${VAR:-}` through as "" for anything not configured.
+    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", frozen=True, env_ignore_empty=True)
 
     deployment_mode: Literal["selfhost", "cloud"] = "selfhost"
 
