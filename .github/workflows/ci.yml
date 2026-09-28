@@ -1,0 +1,209 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.11.28"
+  NODE_VERSION: "24"
+  # Test Postgres (service container below): superuser creates the test database, the two
+  # DocExtract roles are created by deploy/postgres/init/01-roles.sh (D-003).
+  DOCEXTRACT_TEST_PG_HOST: 127.0.0.1
+  DOCEXTRACT_TEST_PG_PORT: "5432"
+
+jobs:
+  backend:
+    name: Backend (lint, types, tests, coverage, OpenAPI drift)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install Tesseract (orientation data)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-osd
+      - name: Create database roles
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+          DOCEXTRACT_DB_APP_PASSWORD: app
+        run: sh deploy/postgres/init/01-roles.sh
+      - run: uv sync --locked --all-packages
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Type-check (mypy strict)
+        run: uv run mypy
+      - name: Tests + coverage
+        run: uv run pytest --cov --cov-report=term --cov-report=json
+      - name: Per-package coverage gate (80 %)
+        run: uv run python scripts/check_coverage.py
+      - name: OpenAPI snapshot drift
+        run: |
+          uv run python -m docextract.openapi_export
+          git diff --exit-code openapi/ || { echo "::error::openapi/*.json is stale: run 'make openapi' and commit"; exit 1; }
+
+  community:
+    name: Community build (ee/ deleted)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+      - name: Install Tesseract (orientation data)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-osd
+      - name: Create database roles
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+          DOCEXTRACT_DB_APP_PASSWORD: app
+        run: sh deploy/postgres/init/01-roles.sh
+      - name: Delete ee/ and re-lock without it
+        run: sh scripts/strip-ee.sh
+      - run: uv sync --locked --all-packages
+      - name: Assert no ee package and no plugins
+        run: |
+          uv run python -c "
+          import importlib.util
+          from importlib.metadata import entry_points
+          assert importlib.util.find_spec('docextract_ee') is None
+          assert not list(entry_points(group='docextract.plugins'))
+          print('community build: no ee package, no plugins')"
+      - name: Core test suite
+        run: uv run pytest backend/tests
+
+  frontend:
+    name: Frontend (lint, types, tests, build, client drift)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Generated files drift (API client, route tree)
+        run: |
+          npm run gen:api
+          git diff --exit-code src/api/schema.d.ts src/routeTree.gen.ts \
+            || { echo "::error::generated frontend files are stale: run 'make openapi' / 'npm run build' and commit"; exit 1; }
+
+  supply-chain:
+    name: Supply chain (lockfiles, audits, licences)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: uv lock --check
+        run: uv lock --check
+      - name: pip-audit (hash-pinned export)
+        run: |
+          uv export --locked --all-packages --no-dev --no-emit-workspace --format requirements-txt \
+            --output-file "$RUNNER_TEMP/requirements.txt" --quiet
+          uvx pip-audit==2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+      - name: npm audit (production dependencies)
+        working-directory: frontend
+        run: npm audit --omit=dev
+      - name: Every direct dependency is in docs-site/licences.md
+        run: python3 scripts/check_licences.py
+
+  docker:
+    name: Docker image (read-only, non-root smoke test)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        run: docker buildx build --load -t docextract:ci .
+      - name: Create database roles and an empty database
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+          DOCEXTRACT_DB_APP_PASSWORD: app
+        run: |
+          sh deploy/postgres/init/01-roles.sh
+          psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE docextract_smoke OWNER docextract_admin"
+      - name: Smoke test (migrate, doctor, all role serving API + SPA)
+        env:
+          SMOKE_APP_URL: postgresql+asyncpg://docextract_app:app@127.0.0.1:5432/docextract_smoke
+          SMOKE_ADMIN_URL: postgresql+asyncpg://docextract_admin:admin@127.0.0.1:5432/docextract_smoke
+        run: bash scripts/smoke-image.sh docextract:ci
+
+  compose:
+    name: docker compose up from a clean clone
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Smoke test the dev stack
+        run: bash scripts/smoke-compose.sh
