@@ -81,31 +81,31 @@ LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
 Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
 
 - ✅ Role → permission matrix proposed and approved (D-024)
-- ⬜ Envelope encryption (AES-256-GCM data key per record, wrapped by `ENCRYPTION_MASTER_KEY`), `docextract rotate-keys`,
-  doctor `encryption` check. *Proof: round-trip, tamper, wrong-context and rotation tests.*
-- ⬜ Migration 0002: users, user_identities, user_tokens, sessions, memberships, invitations, api_keys, audit_log,
+- 🟡 Envelope encryption (AES-256-GCM data key per record, wrapped by `ENCRYPTION_MASTER_KEY`) ✅; `docextract rotate-keys`,
+  doctor `encryption` check ⬜. *Proof: round-trip, tamper, wrong-context and rotation tests.*
+- ✅ Migration 0002: users, user_identities, user_tokens, sessions, memberships, invitations, api_keys, audit_log,
   rate_limits; RLS everywhere (`app.org_id` + `app.user_id`); narrow `SECURITY DEFINER` lookups returning ids only (D-004).
   *Proof: deliberately unscoped query per table sees only its own tenant/user; definer functions are id-only,
   `search_path`-pinned, not executable by PUBLIC; models ↔ migrations check.*
-- ⬜ Accounts: register, verify email, login/logout, forgot/reset/change password (argon2id), enumeration-safe responses,
+- ✅ Accounts: register, verify email, login/logout, forgot/reset/change password (argon2id), enumeration-safe responses,
   login throttling (20/min per IP, 10 failures/15 min per email). *Proof: API tests incl. identical responses and 429s.*
-- ⬜ Sessions: `__Host-dx_session` (`Secure; HttpOnly; SameSite=Lax`), token stored hashed, idle 12 h / absolute 30 d,
+- ✅ Sessions: `__Host-dx_session` (`Secure; HttpOnly; SameSite=Lax`), token stored hashed, idle 12 h / absolute 30 d,
   rotation on login, other sessions revoked on password change/reset, list/revoke own sessions.
   *Proof: cookie-flag test, expiry tests with a controlled clock.*
-- ⬜ CSRF: `X-CSRF-Token` (session-bound double submit) on every unsafe `/api/internal` route.
+- ✅ CSRF: `X-CSRF-Token` (session-bound double submit) on every unsafe `/api/internal` route.
   *Proof: test enumerates every internal route and asserts 403 without the token.*
-- ⬜ TOTP 2FA: setup (QR), enable, login challenge, replay protection, 10 recovery codes, disable; secret encrypted.
+- ✅ TOTP 2FA: setup (QR), enable, login challenge, replay protection, 10 recovery codes, disable; secret encrypted.
   *Proof: fixed-clock TOTP tests.*
 - ⬜ OIDC (Google, Microsoft, generic; env-configured) via Authlib: PKCE + state + nonce, identity linking rules.
   *Proof: in-process mock provider — happy path, bad state, bad nonce, wrong audience, expired token, unverified email.*
-- ⬜ Orgs: create, list mine, rename/slug, `X-DocExtract-Org`, `require_permission`; onboarding for users without an org.
+- ✅ Orgs: create, list mine, rename/slug, `X-DocExtract-Org`, `require_permission` (onboarding UI with the frontend).
   *Proof: every role × permission test; cross-org header → 404.*
-- ⬜ Memberships + invitations: role changes, removal, leave, owner rules (last owner, admins can't touch owners),
+- ✅ Memberships + invitations: role changes, removal, leave, owner rules (last owner, admins can't touch owners),
   invite/resend/revoke/accept (email match, 7-day expiry, accept-as-new-user). *Proof: API tests.*
-- ⬜ API keys `dx_live_` / `dx_test_`: prefix + SHA-256, shown once, constant-time compare, scopes, `last_used_at`
+- ✅ API keys `dx_live_` / `dx_test_`: prefix + SHA-256, shown once, constant-time compare, scopes, `last_used_at`
   ≤ 1/min, revoke; `/v1` auth dependency (401 `invalid_api_key`, 403 `key_revoked` / `insufficient_scope`). *Proof: tests.*
-- ⬜ Audit log: org and user security events, list endpoint (owner/admin); append-only for the app role. *Proof: tests.*
-- ⬜ Email: smtp / ses (= SMTP) / console backends, `email` queue tasks generate tokens at send time; Mailpit in dev.
+- ✅ Audit log: org and user security events, list endpoint (owner/admin); append-only for the app role. *Proof: tests.*
+- ✅ Email: smtp / ses (= SMTP) / console backends, `email` queue tasks generate tokens at send time; Mailpit in dev.
   *Proof: backend tests + worker round trip.*
 - ⬜ CLI `create-admin` (+ `--demo`: demo org, `owner@example.com` / `password`, live key printed once; D-013 guard).
   Built-in templates join the demo seed in M3/M4, plans in M8. *Proof: CLI tests.*
@@ -225,3 +225,10 @@ Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
   community (ee/ deleted) 99 passed, frontend, supply chain, Docker image smoke, and
   `docker compose up` smoke. Next: M2 Identity & orgs (start by proposing the role→permission
   matrix, D-013).
+
+- 2026-09-28 — M2 backend (two power cuts, nothing lost — work is pushed after every slice): envelope
+  encryption, signed tokens, Postgres rate limiter; migration 0002 (identity tables, RLS on
+  `app.org_id` / `app.user_id`, id-only SECURITY DEFINER lookups); email queue + backends; accounts,
+  sessions, CSRF, TOTP; orgs, members, invitations, API keys, audit log. 247 backend tests pass.
+  Fixed an M1 latent bug: Procrastinate kept a closed external pool, so reopening the queue in one
+  process failed. Next: OIDC, CLI (`create-admin`, `rotate-keys`), doctor, frontend.
