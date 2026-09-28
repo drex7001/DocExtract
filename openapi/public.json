@@ -1,0 +1,9 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DocExtract API",
+    "description": "Public REST API. Authenticate with an API key: `Authorization: Bearer dx_live_...`.",
+    "version": "1"
+  },
+  "paths": {}
+}
