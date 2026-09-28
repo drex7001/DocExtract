@@ -10,9 +10,11 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from docextract import __version__
-from docextract.auth import account_routes
+from docextract.audit import routes as audit_routes
+from docextract.auth import account_routes, api_key_routes
 from docextract.auth import routes as auth_routes
 from docextract.auth.csrf import csrf_protect
+from docextract.orgs import routes as org_routes
 from docextract.plugins import Edition, PluginRegistry
 
 INTERNAL_PREFIX = "/api/internal"
@@ -43,3 +45,6 @@ async def get_meta(request: Request) -> MetaResponse:
 
 router.include_router(auth_routes.router)
 router.include_router(account_routes.router)
+router.include_router(org_routes.router)
+router.include_router(api_key_routes.router)
+router.include_router(audit_routes.router)
