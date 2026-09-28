@@ -67,7 +67,10 @@ class Settings(BaseSettings):
     db_max_overflow: int = Field(default=10, ge=0)
 
     secret_key: SecretStr
-    encryption_master_key: SecretStr | None = None
+    # Envelope encryption of stored secrets (§17). Rotation: move the old value into
+    # ENCRYPTION_PREVIOUS_KEYS (comma-separated), set a new one, run `docextract rotate-keys` (D-024).
+    encryption_master_key: SecretStr
+    encryption_previous_keys: SecretStr | None = None
 
     public_base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:8000")
     forwarded_allow_ips: str = "127.0.0.1"
@@ -76,7 +79,25 @@ class Settings(BaseSettings):
     storage_options_json: dict[str, str] = Field(default_factory=dict)
 
     billing_provider: Literal["none", "paddle"] = "none"
+    # `ses` is Amazon SES through its SMTP endpoint (D-018); `console` logs messages (development).
     email_backend: Literal["smtp", "ses", "console"] = "console"
+    email_from: str | None = None  # default: DocExtract <no-reply@PUBLIC_BASE_URL host>
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+
+    # Instance-wide OIDC login providers (D-013); a provider is enabled when its client id is set.
+    oidc_google_client_id: str | None = None
+    oidc_google_client_secret: SecretStr | None = None
+    oidc_microsoft_client_id: str | None = None
+    oidc_microsoft_client_secret: SecretStr | None = None
+    oidc_microsoft_tenant: str = "common"
+    oidc_generic_issuer: str | None = None
+    oidc_generic_client_id: str | None = None
+    oidc_generic_client_secret: SecretStr | None = None
+    oidc_generic_name: str = "Single sign-on"
     rate_limit_backend: Literal["postgres", "valkey"] = "postgres"
     valkey_url: SecretStr | None = None
     llm_routing_file: Path | None = None
@@ -100,11 +121,18 @@ class Settings(BaseSettings):
     def _asyncpg_url(cls, value: str | None) -> str | None:
         return None if value is None else _normalize_asyncpg_url(value)
 
-    @field_validator("secret_key")
+    @field_validator("secret_key", "encryption_master_key")
     @classmethod
     def _secret_key_length(cls, value: SecretStr) -> SecretStr:
         if len(value.get_secret_value()) < 32:
             raise ValueError("must be at least 32 characters (generate one with `openssl rand -hex 32`)")
+        return value
+
+    @field_validator("encryption_previous_keys")
+    @classmethod
+    def _previous_keys_length(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and any(len(key.strip()) < 32 for key in value.get_secret_value().split(",")):
+            raise ValueError("every comma-separated key must be at least 32 characters")
         return value
 
     @field_validator("public_base_url")
@@ -128,12 +156,30 @@ class Settings(BaseSettings):
                     raise ValueError(f"{ENV_PREFIX}{name.upper()} is a development value; not allowed in cloud mode")
         if self.rate_limit_backend == "valkey" and self.valkey_url is None:
             raise ValueError(f"{ENV_PREFIX}VALKEY_URL is required when {ENV_PREFIX}RATE_LIMIT_BACKEND=valkey")
+        if self.email_backend in ("smtp", "ses") and not self.smtp_host:
+            raise ValueError(f"{ENV_PREFIX}SMTP_HOST is required when {ENV_PREFIX}EMAIL_BACKEND={self.email_backend}")
+        for provider in ("google", "microsoft", "generic"):
+            has_id = getattr(self, f"oidc_{provider}_client_id") is not None
+            has_secret = getattr(self, f"oidc_{provider}_client_secret") is not None
+            if has_id != has_secret:
+                name = f"{ENV_PREFIX}OIDC_{provider.upper()}"
+                raise ValueError(f"{name}_CLIENT_ID and {name}_CLIENT_SECRET must be set together")
+        if self.oidc_generic_client_id is not None and not self.oidc_generic_issuer:
+            raise ValueError(f"{ENV_PREFIX}OIDC_GENERIC_ISSUER is required for the generic OIDC provider")
         return self
 
     @property
     def uses_dev_insecure_secrets(self) -> bool:
         secrets = (self.secret_key, self.encryption_master_key)
         return any(s is not None and s.get_secret_value().startswith(DEV_INSECURE_PREFIX) for s in secrets)
+
+    @property
+    def public_origin(self) -> str:
+        return str(self.public_base_url).rstrip("/")
+
+    @property
+    def resolved_email_from(self) -> str:
+        return self.email_from or f"DocExtract <no-reply@{self.public_base_url.host or 'localhost'}>"
 
     @property
     def is_localhost(self) -> bool:

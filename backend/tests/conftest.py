@@ -35,6 +35,7 @@ APP_URL = os.environ.get(
     "DOCEXTRACT_TEST_APP_URL", f"postgresql+asyncpg://docextract_app:app@{_HOST}:{_PORT}/{TEST_DB}"
 )
 TEST_SECRET = "test-secret-key-0123456789abcdef0123456789"
+TEST_MASTER_KEY = "test-master-key-0123456789abcdef0123456789"
 
 HAS_TESSERACT = shutil.which("tesseract") is not None
 
@@ -64,6 +65,7 @@ def make_settings(**overrides: object) -> Settings:
         "database_url": APP_URL,
         "admin_database_url": ADMIN_URL,
         "secret_key": SecretStr(TEST_SECRET),
+        "encryption_master_key": SecretStr(TEST_MASTER_KEY),
         "log_level": "WARNING",
         "frontend_dist_dir": Path("/nonexistent-frontend-dist"),
     }
