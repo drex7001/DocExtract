@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+from pydantic import SecretStr
+
+from docextract import doctor
+from docextract.doctor import Status, check_secrets, check_tesseract, render_text, run_doctor
+from docextract.plugins import PluginRegistry, load_plugins
+
+from .conftest import ADMIN_URL, TEST_DB, make_settings, recreate_database
+
+
+def _ctx(**overrides: object) -> doctor.DoctorContext:
+    settings = make_settings(**overrides)
+    return doctor.DoctorContext(settings=settings, registry=PluginRegistry(settings=settings))
+
+
+def _by_name(results: list[doctor.CheckResult]) -> dict[str, doctor.CheckResult]:
+    return {result.name: result for result in results}
+
+
+async def test_healthy_database_passes_database_checks(migrated_database: str) -> None:
+    settings = make_settings()
+    results = _by_name(await run_doctor(settings, load_plugins(settings)))
+    for name in ("database.app", "database.admin", "migrations", "rls.app_role", "rls.tenant_tables", "queue"):
+        assert results[name].status is Status.OK, results[name]
+    assert "docextract_app" in results["database.app"].message
+
+
+async def test_unreachable_database_fails_with_hint_and_skips_dependents() -> None:
+    settings = make_settings(
+        database_url="postgresql+asyncpg://x:y@127.0.0.1:1/none",
+        admin_database_url="postgresql+asyncpg://x:y@127.0.0.1:1/none",
+    )
+    results = _by_name(await run_doctor(settings, PluginRegistry(settings=settings)))
+    assert results["database.app"].status is Status.FAIL
+    assert results["database.app"].hint is not None
+    assert "DOCEXTRACT_DATABASE_URL" in results["database.app"].hint
+    assert "y@" not in results["database.app"].message  # password redacted
+    assert results["migrations"].status is Status.SKIP
+    assert results["rls.app_role"].status is Status.SKIP
+
+
+async def test_admin_role_as_app_role_is_rejected(migrated_database: str) -> None:
+    settings = make_settings(database_url=ADMIN_URL)  # misconfiguration: RLS would not apply
+    results = _by_name(await run_doctor(settings, PluginRegistry(settings=settings)))
+    assert results["rls.app_role"].status is Status.FAIL
+    assert "BYPASSRLS" in results["rls.app_role"].message
+
+
+async def test_unmigrated_database_fails_migration_check(migrated_database: str) -> None:
+    empty_db = f"{TEST_DB}_empty"
+    await recreate_database(empty_db)
+    settings = make_settings(admin_database_url=ADMIN_URL.replace(TEST_DB, empty_db))
+    results = _by_name(await run_doctor(settings, PluginRegistry(settings=settings)))
+    assert results["migrations"].status is Status.FAIL
+    assert results["migrations"].hint == "Run `docextract migrate`."
+
+
+async def test_plugin_checks_run_and_crashes_become_failures(migrated_database: str) -> None:
+    settings = make_settings()
+    registry = PluginRegistry(settings=settings)
+
+    async def plugin_check(ctx: doctor.DoctorContext) -> doctor.CheckResult:
+        return doctor.CheckResult("plugin.custom", Status.OK, "fine")
+
+    async def crashing_check(ctx: doctor.DoctorContext) -> doctor.CheckResult:
+        raise RuntimeError("boom")
+
+    registry.add_doctor_check(plugin_check)
+    registry.add_doctor_check(crashing_check)
+    results = _by_name(await run_doctor(settings, registry))
+    assert results["plugin.custom"].status is Status.OK
+    assert results["crashing_check"].status is Status.FAIL
+
+
+async def test_secrets_check() -> None:
+    assert (await check_secrets(_ctx())).status is Status.WARN  # no encryption master key yet
+    ok = await check_secrets(_ctx(encryption_master_key=SecretStr("k" * 64)))
+    assert ok.status is Status.OK
+    dev = SecretStr("dev-insecure-" + "x" * 32)
+    assert (await check_secrets(_ctx(secret_key=dev, encryption_master_key=dev))).status is Status.WARN
+    exposed = await check_secrets(_ctx(secret_key=dev, public_base_url="https://dx.example.com"))
+    assert exposed.status is Status.FAIL
+
+
+async def test_tesseract_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: None)
+    result = await check_tesseract(_ctx())
+    assert result.status is Status.FAIL
+    assert result.hint is not None
+    assert "tesseract-ocr-osd" in result.hint
+
+
+@pytest.mark.parametrize(
+    ("version", "langs", "status"),
+    [
+        ("tesseract 5.3.4\n leptonica-1.84", "List of available languages (2):\neng\nosd\n", Status.OK),
+        ("tesseract 5.3.4", "List of available languages (1):\neng\n", Status.FAIL),
+        ("tesseract 3.05.02", "osd\n", Status.FAIL),
+    ],
+)
+async def test_tesseract_versions_and_osd(
+    monkeypatch: pytest.MonkeyPatch, version: str, langs: str, status: Status
+) -> None:
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/tesseract")
+    monkeypatch.setattr(doctor, "_run", lambda args: version if args[-1] == "--version" else langs)
+    assert (await check_tesseract(_ctx())).status is status
+
+
+async def test_tesseract_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(args: list[str]) -> str:
+        raise subprocess.CalledProcessError(1, args)
+
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: "/usr/bin/tesseract")
+    monkeypatch.setattr(doctor, "_run", fail)
+    assert (await check_tesseract(_ctx())).status is Status.FAIL
+
+
+@pytest.mark.requires_tesseract
+async def test_real_tesseract_has_orientation_data() -> None:
+    assert (await check_tesseract(_ctx())).status is Status.OK
+
+
+def test_render_text() -> None:
+    text = render_text(
+        [
+            doctor.CheckResult("database.app", Status.OK, "connected"),
+            doctor.CheckResult("tesseract", Status.FAIL, "missing", "install it"),
+        ]
+    )
+    assert "✓ database.app" in text
+    assert "✗ tesseract" in text
+    assert "→ install it" in text
+    assert text.endswith("1 failed, 0 warning(s)")
+    assert Path  # keep import used for type hints in parametrized helpers
