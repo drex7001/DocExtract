@@ -12,6 +12,7 @@ from fastapi import FastAPI
 
 from docextract import __version__
 from docextract.api import health, internal, v1
+from docextract.auth.oidc import OIDCClient
 from docextract.config import Settings, get_settings
 from docextract.db.engine import app_database
 from docextract.errors import install_error_handlers
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.plugins = load_plugins(settings)
     app.state.keyring = Keyring.from_settings(settings)
     app.state.job_queue = ProcrastinateJobQueue()
+    app.state.oidc = OIDCClient()
 
     install_error_handlers(app)
     app.include_router(health.router)

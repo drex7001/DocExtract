@@ -74,7 +74,7 @@ def _queue(request: Request) -> JobQueue:
     return queue
 
 
-def _mfa_signer(settings: Settings) -> Signer:
+def mfa_signer(settings: Settings) -> Signer:
     return Signer(settings.secret_key.get_secret_value(), "login-mfa")
 
 
@@ -232,7 +232,7 @@ async def login(body: LoginIn, request: Request, response: Response, db: Db, set
         raise APIError(403, "email_not_verified", "Confirm your email address first. Check your inbox for the link.")
 
     if user.totp_enabled_at is not None:
-        ticket = _mfa_signer(settings).sign({"uid": str(user.id), "rehash": needs_rehash}, MFA_TTL)
+        ticket = mfa_signer(settings).sign({"uid": str(user.id), "rehash": needs_rehash}, MFA_TTL)
         set_short_cookie(response, MFA_COOKIE, ticket, MFA_TTL)
         return LoginResult(status="totp_required")
 
@@ -258,7 +258,7 @@ async def login_totp(
     """Second step of a login for accounts with 2FA: a TOTP code or a one-time recovery code."""
     ticket = request.cookies.get(MFA_COOKIE)
     try:
-        claims = _mfa_signer(settings).unsign(ticket or "")
+        claims = mfa_signer(settings).unsign(ticket or "")
         user_id = uuid.UUID(str(claims["uid"]))
     except (BadSignatureError, KeyError, ValueError):
         raise APIError(
