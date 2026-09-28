@@ -76,7 +76,7 @@ including the ee-removed community job; React shell served by FastAPI in product
 Deferred out of M1 (by plan): oasdiff breaking-change gate (M3), doctor storage probe (M3), doctor
 LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
 
-### M2 Identity & orgs 🟡 (branch `m2-identity`, stacked on `m1-foundation`)
+### M2 Identity & orgs ✅ (branch `m2-identity`, PR #2 stacked on #1 — CI green, awaiting merge)
 
 Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
 
@@ -228,10 +228,15 @@ Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
   community (ee/ deleted) 99 passed, frontend, supply chain, Docker image smoke, and
   `docker compose up` smoke. Next: M2 Identity & orgs (start by proposing the role→permission
   matrix, D-013).
-
 - 2026-09-28 — M2 backend (two power cuts, nothing lost — work is pushed after every slice): envelope
   encryption, signed tokens, Postgres rate limiter; migration 0002 (identity tables, RLS on
   `app.org_id` / `app.user_id`, id-only SECURITY DEFINER lookups); email queue + backends; accounts,
   sessions, CSRF, TOTP; orgs, members, invitations, API keys, audit log. 247 backend tests pass.
   Fixed an M1 latent bug: Procrastinate kept a closed external pool, so reopening the queue in one
   process failed. Next: OIDC, CLI (`create-admin`, `rotate-keys`), doctor, frontend.
+- 2026-09-28 — M2 complete. OIDC (mock-provider tests), `create-admin` / `--demo`, `rotate-keys`,
+  doctor encryption + email checks, frontend auth/onboarding/org/account pages (27 Vitest tests).
+  Backend 282 passed (coverage 88 %, auth 92.4 % — coverage now traces greenlets), community 280,
+  audit clean. End-to-end on `docker compose up` via Mailpit. PR #2 (stacked on #1) CI green.
+  Merging was blocked by the session's permission policy; the maintainer merges #1 then #2.
+  Next: M3 Storage & ingest.
