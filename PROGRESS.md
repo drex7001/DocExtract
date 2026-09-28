@@ -11,7 +11,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 
 | Phase | Goal | Milestones | Status |
 |---|---|---|---|
-| **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation · M2 Identity & orgs | 🟡 |
+| **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs | 🟡 |
 | **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest · M4 Pipeline & LLM router · M5 Webhooks | ⬜ |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core · M7 Templates UI | ⬜ |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) · M9 Dashboards | ⬜ |
@@ -21,7 +21,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 
 ## Phase 1 — Platform foundation
 
-### M1 Foundation 🟡 (branch `m1-foundation`)
+### M1 Foundation ✅ (branch `m1-foundation`, PR #1 — awaiting merge)
 
 Exit: repo matches §4; `make test` green; `docker compose up` works from a clean clone; CI green
 including the ee-removed community job; React shell served by FastAPI in production mode.
@@ -69,7 +69,7 @@ including the ee-removed community job; React shell served by FastAPI in product
   Postgres init script creating both roles, test Postgres file. *Proof: `make smoke`; CI `compose` job.*
 - ✅ **Makefile** — setup, dev, down, test(-backend/-frontend/-community/-docker), lint, fmt,
   typecheck, openapi, migrate, smoke, audit. *Proof: CI calls the same targets.*
-- 🟡 **CI** — SHA-pinned actions: backend, community (ee deleted), frontend, docker, compose,
+- ✅ **CI** — SHA-pinned actions: backend, community (ee deleted), frontend, docker, compose,
   supply chain (`uv lock --check`, pip-audit, `npm audit --omit=dev`, licence list, coverage
   gate per package); Dependabot with 3-day cooldown. *Proof: green run on the M1 PR.*
 
@@ -197,3 +197,7 @@ LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
   hot reload verified), Makefile, community build (ee/ deleted → 98 core tests pass), supply-chain
   audit clean. `make test-docker`: 101 passed, nothing skipped. CI workflow written (SHA-pinned);
   awaiting the first run on the M1 PR.
+- 2026-09-28 — M1 complete. PR #1 CI green on first run: backend 101 passed (Tesseract test ran),
+  community (ee/ deleted) 99 passed, frontend, supply chain, Docker image smoke, and
+  `docker compose up` smoke. Next: M2 Identity & orgs (start by proposing the role→permission
+  matrix, D-013).
