@@ -1,8 +1,50 @@
-import createClient from "openapi-fetch";
+import createClient, { type Middleware } from "openapi-fetch";
 
 import type { components, paths } from "./schema";
 
 export type Meta = components["schemas"]["MetaResponse"];
+export type User = components["schemas"]["UserOut"];
+export type SessionState = components["schemas"]["SessionState"];
+export type Org = components["schemas"]["OrgOut"];
+export type CurrentOrg = components["schemas"]["CurrentOrgOut"];
+export type Role = components["schemas"]["Role"];
+
+export const CSRF_COOKIE = "__Host-dx_csrf";
+export const ORG_HEADER = "X-DocExtract-Org";
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+let lastKnownCsrfToken: string | null = null;
+
+/** Remember the token from a session response (used if the cookie can't be read). */
+export function rememberCsrfToken(token: string) {
+  lastKnownCsrfToken = token;
+}
+
+export function readCookie(name: string): string | null {
+  for (const part of document.cookie.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) {
+      return decodeURIComponent(rest.join("="));
+    }
+  }
+  return null;
+}
+
+/**
+ * CSRF (ARCHITECTURE.md §6.1): every state-changing internal call echoes the `__Host-dx_csrf`
+ * cookie in `X-CSRF-Token`. The server binds it to the session, so it rotates on sign-in.
+ */
+export const csrfMiddleware: Middleware = {
+  onRequest({ request }) {
+    if (UNSAFE_METHODS.has(request.method)) {
+      const token = readCookie(CSRF_COOKIE) ?? lastKnownCsrfToken;
+      if (token) {
+        request.headers.set("X-CSRF-Token", token);
+      }
+    }
+    return request;
+  },
+};
 
 /**
  * Typed client for the internal dashboard API, generated from openapi/internal.json (`npm run
@@ -14,6 +56,7 @@ export const api = createClient<paths>({
   fetch: (request) => globalThis.fetch(request),
   credentials: "same-origin",
 });
+api.use(csrfMiddleware);
 
 export class ApiError extends Error {
   constructor(
@@ -41,4 +84,9 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
     envelope.error?.code ?? "internal_error",
     envelope.error?.message ?? `Request failed with status ${result.response.status}`,
   );
+}
+
+/** The `X-DocExtract-Org` header for org-scoped internal routes (D-013). */
+export function orgHeader(slug: string) {
+  return { header: { [ORG_HEADER]: slug } };
 }
