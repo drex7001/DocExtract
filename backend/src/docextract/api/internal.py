@@ -1,19 +1,23 @@
 """Internal dashboard API (`/api/internal`). Excluded from the public spec; exported to
-`openapi/internal.json` for the generated frontend client (D-008). Session auth + CSRF arrive in M2."""
+`openapi/internal.json` for the generated frontend client (D-008). Session-cookie auth; every
+state-changing route requires the CSRF token (router-level dependency, inherited by sub-routers)."""
 
 from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from docextract import __version__
+from docextract.auth import account_routes
+from docextract.auth import routes as auth_routes
+from docextract.auth.csrf import csrf_protect
 from docextract.plugins import Edition, PluginRegistry
 
 INTERNAL_PREFIX = "/api/internal"
 
-router = APIRouter(prefix=INTERNAL_PREFIX, tags=["internal"])
+router = APIRouter(prefix=INTERNAL_PREFIX, tags=["internal"], dependencies=[Depends(csrf_protect)])
 
 
 class MetaResponse(BaseModel):
@@ -35,3 +39,7 @@ async def get_meta(request: Request) -> MetaResponse:
         deployment_mode=registry.settings.deployment_mode,
         plugins=registry.loaded,
     )
+
+
+router.include_router(auth_routes.router)
+router.include_router(account_routes.router)

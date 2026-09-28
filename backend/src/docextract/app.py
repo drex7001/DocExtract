@@ -18,7 +18,10 @@ from docextract.errors import install_error_handlers
 from docextract.logs import configure_logging, get_logger
 from docextract.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from docextract.plugins import load_plugins
+from docextract.queue.jobqueue import ProcrastinateJobQueue
+from docextract.ratelimit import PostgresRateLimiter
 from docextract.responses import DecimalJSONResponse
+from docextract.security.envelope import Keyring
 from docextract.spa import SPAFallback
 
 log = get_logger("docextract.app")
@@ -53,6 +56,7 @@ def _start_embedded_worker(settings: Settings) -> asyncio.Task[None]:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     app.state.db = app_database(settings)
+    app.state.rate_limiter = PostgresRateLimiter(app.state.db)
     worker = _start_embedded_worker(settings) if settings.embedded_worker else None
     log.info("startup", version=__version__, edition=app.state.plugins.edition, embedded_worker=worker is not None)
     try:
@@ -81,6 +85,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.plugins = load_plugins(settings)
+    app.state.keyring = Keyring.from_settings(settings)
+    app.state.job_queue = ProcrastinateJobQueue()
 
     install_error_handlers(app)
     app.include_router(health.router)
