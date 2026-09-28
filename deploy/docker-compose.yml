@@ -4,7 +4,9 @@
 #   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
 #
 # Put a TLS proxy in front (a Caddy profile arrives in M10): DOCEXTRACT_PUBLIC_BASE_URL must be
-# https:// unless it is localhost. Storage defaults to the `appdata` volume (file:///data).
+# https:// unless it is localhost. Storage defaults to the `appdata` volume (file:///data); add
+# deploy/docker-compose.s3.yml for S3-compatible storage (SeaweedFS), or point DOCEXTRACT_STORAGE_URL at
+# your own S3 / GCS / Azure bucket.
 # Missing secrets fail fast: Postgres refuses an empty password and the app names the variable.
 name: docextract
 
@@ -27,6 +29,10 @@ x-app: &app
     DOCEXTRACT_ENCRYPTION_MASTER_KEY: ${DOCEXTRACT_ENCRYPTION_MASTER_KEY:-}
     DOCEXTRACT_PUBLIC_BASE_URL: ${DOCEXTRACT_PUBLIC_BASE_URL:-http://localhost:8000}
     DOCEXTRACT_STORAGE_URL: ${DOCEXTRACT_STORAGE_URL:-file:///data}
+    DOCEXTRACT_STORAGE_OPTIONS_JSON: ${DOCEXTRACT_STORAGE_OPTIONS_JSON:-}
+    DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT: ${DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT:-}
+    DOCEXTRACT_RATE_LIMIT_BACKEND: ${DOCEXTRACT_RATE_LIMIT_BACKEND:-postgres}
+    DOCEXTRACT_VALKEY_URL: ${DOCEXTRACT_VALKEY_URL:-}
     DOCEXTRACT_FORWARDED_ALLOW_IPS: ${DOCEXTRACT_FORWARDED_ALLOW_IPS:-127.0.0.1}
     DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS: ${DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS:-}
     DOCEXTRACT_EMAIL_BACKEND: ${DOCEXTRACT_EMAIL_BACKEND:-console}
