@@ -24,10 +24,10 @@ down: ## Stop the dev stack
 
 test: test-backend test-frontend ## Run backend and frontend tests
 
-test-db: ## Start the throwaway test Postgres (port 55432)
-	$(COMPOSE_TEST) up -d --wait postgres-test
+test-db: ## Start the throwaway test services: Postgres 55432, SeaweedFS S3 58333, Valkey 56379
+	$(COMPOSE_TEST) up -d --wait postgres-test s3-test valkey-test
 
-test-db-down: ## Remove the test Postgres
+test-db-down: ## Remove the test services
 	$(COMPOSE_TEST) down -v
 
 test-backend: test-db ## Backend tests (pytest) against the test Postgres

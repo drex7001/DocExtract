@@ -17,13 +17,15 @@ from docextract.config import Settings, get_settings
 from docextract.db.engine import app_database
 from docextract.errors import install_error_handlers
 from docextract.logs import configure_logging, get_logger
-from docextract.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
+from docextract.middleware import RequestContextMiddleware, SecurityHeadersMiddleware, content_security_policy
 from docextract.plugins import load_plugins
 from docextract.queue.jobqueue import ProcrastinateJobQueue
 from docextract.ratelimit import PostgresRateLimiter
 from docextract.responses import DecimalJSONResponse
 from docextract.security.envelope import Keyring
 from docextract.spa import SPAFallback
+from docextract.storage import open_blob_store, storage_image_origins
+from docextract.storage import routes as storage_routes
 
 log = get_logger("docextract.app")
 
@@ -89,9 +91,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.keyring = Keyring.from_settings(settings)
     app.state.job_queue = ProcrastinateJobQueue()
     app.state.oidc = OIDCClient()
+    app.state.blob_store = open_blob_store(settings)
 
     install_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(storage_routes.router)
     app.include_router(v1.router)
     app.include_router(internal.router)
     app.router.default = SPAFallback(settings.resolved_frontend_dist_dir)
@@ -99,5 +103,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Last added = outermost: security headers wrap the request-context middleware so even its
     # last-resort 500 response carries them.
     app.add_middleware(RequestContextMiddleware)
-    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.public_base_url.scheme == "https")
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts=settings.public_base_url.scheme == "https",
+        csp=content_security_policy(storage_image_origins(settings)),
+    )
     return app

@@ -23,7 +23,7 @@ async def healthz() -> Response:
 
 @router.get("/readyz")
 async def readyz(request: Request) -> Response:
-    """Readiness: dependencies needed to serve traffic are reachable (storage joins in M3)."""
+    """Readiness: the database and object storage are reachable (ARCHITECTURE.md §18)."""
     checks: dict[str, str] = {}
     try:
         async with asyncio.timeout(3):
@@ -33,6 +33,13 @@ async def readyz(request: Request) -> Response:
     except Exception as exc:  # any failure means "not ready"; details go to the log, not the client
         log.warning("readiness_check_failed", check="database", error=str(exc))
         checks["database"] = "unavailable"
+    try:
+        async with asyncio.timeout(3):
+            await request.app.state.blob_store.ping()
+        checks["storage"] = "ok"
+    except Exception as exc:
+        log.warning("readiness_check_failed", check="storage", error=str(exc))
+        checks["storage"] = "unavailable"
     ready = all(value == "ok" for value in checks.values())
     return DecimalJSONResponse(
         {"status": "ok" if ready else "unavailable", "checks": checks}, status_code=200 if ready else 503

@@ -6,6 +6,7 @@ Pure ASGI (not BaseHTTPMiddleware) so streaming uploads and responses pass throu
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 
 import structlog
 from starlette.datastructures import MutableHeaders
@@ -21,21 +22,27 @@ log = get_logger("docextract.http")
 
 _QUIET_PATHS = frozenset({"/healthz", "/readyz"})
 
-CONTENT_SECURITY_POLICY = "; ".join(
-    [
-        "default-src 'self'",
-        "script-src 'self'",
-        # Radix UI (shadcn) injects <style> elements at runtime; scripts stay strict.
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob:",
-        "font-src 'self' data:",
-        "connect-src 'self'",
-        "object-src 'none'",
-        "base-uri 'none'",
-        "form-action 'self'",
-        "frame-ancestors 'none'",
-    ]
-)
+
+def content_security_policy(extra_img_src: Sequence[str] = ()) -> str:
+    """The SPA's CSP. `extra_img_src`: object-storage origins that signed page images come from."""
+    return "; ".join(
+        [
+            "default-src 'self'",
+            "script-src 'self'",
+            # Radix UI (shadcn) injects <style> elements at runtime; scripts stay strict.
+            "style-src 'self' 'unsafe-inline'",
+            " ".join(["img-src 'self' data: blob:", *extra_img_src]),
+            "font-src 'self' data:",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+    )
+
+
+CONTENT_SECURITY_POLICY = content_security_policy()
 
 
 class RequestContextMiddleware:
@@ -89,10 +96,10 @@ class RequestContextMiddleware:
 class SecurityHeadersMiddleware:
     """Adds baseline security headers (ARCHITECTURE.md §17) to every HTTP response."""
 
-    def __init__(self, app: ASGIApp, *, hsts: bool) -> None:
+    def __init__(self, app: ASGIApp, *, hsts: bool, csp: str = CONTENT_SECURITY_POLICY) -> None:
         self.app = app
         self.headers = {
-            "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+            "Content-Security-Policy": csp,
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
             "Referrer-Policy": "strict-origin-when-cross-origin",

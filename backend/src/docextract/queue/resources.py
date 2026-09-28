@@ -1,4 +1,5 @@
-"""Per-process resources for task code: settings, the app-role database, the email backend.
+"""Per-process resources for task code: settings, the app-role database, the email backend, the
+platform blob store.
 
 Opened by `run_worker` for the lifetime of a worker (including the embedded worker of `docextract
 all`). Task functions call `resources()`; tests open `worker_resources()` themselves.
@@ -14,6 +15,7 @@ from docextract.config import Settings
 from docextract.db.engine import Database, app_database
 from docextract.email.backends import EmailBackend, backend_for
 from docextract.security.envelope import Keyring
+from docextract.storage import BlobStore, open_blob_store
 
 
 @dataclass
@@ -22,6 +24,7 @@ class WorkerResources:
     db: Database
     email: EmailBackend
     keyring: Keyring
+    blob_store: BlobStore
 
 
 _current: WorkerResources | None = None
@@ -44,6 +47,7 @@ async def worker_resources(
         db=db or app_database(settings),
         email=email or backend_for(settings),
         keyring=Keyring.from_settings(settings),
+        blob_store=open_blob_store(settings),
     )
     previous, _current = _current, opened
     try:

@@ -8,6 +8,7 @@ import itertools
 import os
 import shutil
 import subprocess
+import tempfile
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -35,10 +36,30 @@ ADMIN_URL = os.environ.get(
 APP_URL = os.environ.get(
     "DOCEXTRACT_TEST_APP_URL", f"postgresql+asyncpg://docextract_app:app@{_HOST}:{_PORT}/{TEST_DB}"
 )
+# SeaweedFS (S3) and Valkey from deploy/docker-compose.test.yml (`make test-db`).
+S3_ENDPOINT = os.environ.get("DOCEXTRACT_TEST_S3_ENDPOINT", "http://127.0.0.1:58333")
+S3_BUCKET = "docextract-test"
+S3_OPTIONS = {
+    "endpoint": S3_ENDPOINT,
+    "region": "us-east-1",
+    "access_key_id": "docextract-test",
+    "secret_access_key": "docextract-test-secret",
+    "allow_http": "true",
+}
+VALKEY_URL = os.environ.get("DOCEXTRACT_TEST_VALKEY_URL", "redis://127.0.0.1:56379/0")
+# Local BlobStore root for every app built by make_settings (the default file:///data isn't writable here).
+TEST_STORAGE_DIR = Path(tempfile.mkdtemp(prefix="docextract-test-storage-"))
 TEST_SECRET = "test-secret-key-0123456789abcdef0123456789"
 TEST_MASTER_KEY = "test-master-key-0123456789abcdef0123456789"
 
 HAS_TESSERACT = shutil.which("tesseract") is not None
+
+
+def require_service(name: str, reason: str) -> None:
+    """Skip locally when a test service (SeaweedFS, Valkey) isn't running; in CI it's a failure."""
+    if os.environ.get("CI"):
+        pytest.fail(f"{name} is required in CI but unreachable: {reason}")
+    pytest.skip(f"{name} not reachable ({reason}); start it with `make test-db`")
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -79,6 +100,7 @@ def make_settings(**overrides: object) -> Settings:
         "encryption_master_key": SecretStr(TEST_MASTER_KEY),
         "log_level": "WARNING",
         "frontend_dist_dir": Path("/nonexistent-frontend-dist"),
+        "storage_url": f"file://{TEST_STORAGE_DIR}",
     }
     values.update(overrides)
     return Settings(**values)  # type: ignore[arg-type]

@@ -76,8 +76,12 @@ class Settings(BaseSettings):
     public_base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:8000")
     forwarded_allow_ips: str = "127.0.0.1"
 
+    # file:///path | s3://bucket/prefix | gs://bucket/prefix | az://container/prefix (ARCHITECTURE.md §8.2)
     storage_url: str = "file:///data"
+    # obstore configuration + HTTP client options, e.g. {"endpoint": "https://…", "region": "auto"}.
     storage_options_json: dict[str, str] = Field(default_factory=dict)
+    # Endpoint browsers reach for presigned URLs when it differs from the one the API uses (D-014).
+    storage_public_endpoint: str | None = None
 
     billing_provider: Literal["none", "paddle"] = "none"
     # `ses` is Amazon SES through its SMTP endpoint (D-018); `console` logs messages (development).
@@ -121,6 +125,48 @@ class Settings(BaseSettings):
     @classmethod
     def _asyncpg_url(cls, value: str | None) -> str | None:
         return None if value is None else _normalize_asyncpg_url(value)
+
+    @field_validator("storage_url")
+    @classmethod
+    def _storage_url(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if parts.scheme == "file":
+            if parts.netloc not in ("", "localhost") or not parts.path.startswith("/") or parts.path == "/":
+                raise ValueError("file:// storage needs an absolute directory, e.g. file:///data")
+            return value
+        if parts.scheme in ("s3", "gs", "az"):
+            if not parts.netloc:
+                raise ValueError(f"{parts.scheme}:// storage needs a bucket, e.g. {parts.scheme}://my-bucket/prefix")
+            if parts.query or parts.fragment or "@" in parts.netloc:
+                raise ValueError("put credentials and options in DOCEXTRACT_STORAGE_OPTIONS_JSON, not in the URL")
+            return value
+        raise ValueError("must be file:///path, s3://bucket/prefix, gs://bucket/prefix or az://container/prefix")
+
+    @field_validator("storage_options_json", mode="before")
+    @classmethod
+    def _storage_options_as_strings(cls, value: object) -> object:
+        # Accept JSON booleans and numbers ({"allow_http": true}); obstore takes every option as a string.
+        if not isinstance(value, dict):
+            return value
+        converted: dict[str, str] = {}
+        for key, item in value.items():
+            if isinstance(item, bool):
+                converted[str(key)] = "true" if item else "false"
+            elif isinstance(item, (str, int, float)):
+                converted[str(key)] = str(item)
+            else:
+                raise ValueError(f"option {key!r} must be a string, number or boolean")
+        return converted
+
+    @field_validator("storage_public_endpoint")
+    @classmethod
+    def _http_endpoint(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError("must be an http(s):// URL, e.g. http://localhost:8333")
+        return value.rstrip("/")
 
     @field_validator("secret_key", "encryption_master_key")
     @classmethod

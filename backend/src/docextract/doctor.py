@@ -2,7 +2,7 @@
 (ARCHITECTURE.md §5 — the most important command for self-hosters).
 
 Checks are async callables returning a `CheckResult`. Later milestones and plugins add their own
-(storage probe M3, LLM pings M4) via `PluginRegistry.add_doctor_check`.
+(LLM pings M4) via `PluginRegistry.add_doctor_check`.
 """
 
 from __future__ import annotations
@@ -279,6 +279,35 @@ async def check_email(ctx: DoctorContext) -> CheckResult:
     )
 
 
+async def check_storage(ctx: DoctorContext) -> CheckResult:
+    """Write, read back and delete a probe object (ARCHITECTURE.md §5)."""
+    from docextract.storage import open_blob_store
+    from docextract.storage.base import StorageError
+
+    name = "storage"
+    try:
+        store = open_blob_store(ctx.settings)
+    except Exception as exc:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"cannot configure storage: {exc}",
+            "Check DOCEXTRACT_STORAGE_URL and DOCEXTRACT_STORAGE_OPTIONS_JSON (docs-site/storage.md).",
+        )
+    try:
+        async with asyncio.timeout(30):
+            await store.healthcheck()
+    except (StorageError, TimeoutError) as exc:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"{store.description}: write/read/delete probe failed: {exc or 'timed out'}",
+            "Check that the bucket or directory exists and the credentials allow put, get, list and delete "
+            "(file:// needs a directory writable by UID 10001).",
+        )
+    return CheckResult(name, Status.OK, f"{store.description} is writable (probe written, read back, deleted)")
+
+
 BUILTIN_CHECKS: list[Check] = [
     check_secrets,
     check_database_app,
@@ -287,6 +316,7 @@ BUILTIN_CHECKS: list[Check] = [
     check_app_role,
     check_tenant_tables,
     check_queue_schema,
+    check_storage,
     check_encryption,
     check_email,
     check_tesseract,
