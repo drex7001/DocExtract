@@ -48,7 +48,7 @@ x-app: &app
 
 services:
   postgres:
-    image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+    image: postgres:18-bookworm@sha256:3725f4e2499eef5134592b3b4ab79a543ed7f8e533b05b5b637af926630f6650
     restart: unless-stopped
     environment:
       POSTGRES_DB: docextract
