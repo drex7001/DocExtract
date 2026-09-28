@@ -24,10 +24,10 @@ Progress is tracked in `PROGRESS.md` (whole roadmap, phased). Update it whenever
 
 | Area | Choice |
 |---|---|
-| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.0 async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI) |
-| Later milestones | obstore, pypdfium2, Pillow, pi-heif (not pillow-heif — D-012), pytesseract, Authlib, argon2-cffi, pyotp, cryptography, httpx, PyYAML, OpenTelemetry, official `openai` / `anthropic` / `google-genai` SDKs |
+| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.x async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI), Authlib + joserfc, argon2-cffi, pyotp, cryptography, httpx, obstore (S3/GCS/Azure), pypdfium2, python-multipart (streaming uploads, D-026), redis-py (Valkey rate limits, D-026) |
+| Later milestones | Pillow, pi-heif (not pillow-heif — D-012), pytesseract, PyYAML, OpenTelemetry, official `openai` / `anthropic` / `google-genai` SDKs |
 | Frontend | React + TypeScript (`strict`), Vite, TanStack Router + Query, Tailwind v4, shadcn/ui, Recharts (M6+), `openapi-typescript` + `openapi-fetch` generated client |
-| Infra | PostgreSQL 16+ (data + queue + rate limits + breaker state), BlobStore (local / S3 / GCS / Azure), Mailpit (dev only), SeaweedFS (optional S3 profile) |
+| Infra | PostgreSQL 16+ (data + queue + rate limits + breaker state), BlobStore (local / S3 / GCS / Azure), Valkey (optional rate-limit backend), Mailpit (dev only), SeaweedFS (optional S3 profile + S3 test suite) |
 | Tooling | ruff, mypy (strict on `src/`), pytest + pytest-asyncio, ESLint, Prettier, Vitest, Playwright (M6) |
 
 **Forbidden dependencies**: PyMuPDF/fitz, LiteLLM or any LLM meta-router, MinIO in default Compose
@@ -55,23 +55,32 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     plugins.py               # docextract.plugins entry-point loader + PluginRegistry
     spa.py                   # serves the built SPA (frontend/dist) in production mode
     openapi_export.py        # writes openapi/public.json + openapi/internal.json
-    api/                     # routers: v1 (public), internal (dashboard), health
+    pdf.py                   # PDFium access behind the process-wide lock (page count; rendering in M4)
+    api/                     # routers: v1 (public), internal (dashboard), health, docs (Scalar /docs,
+                             #   /v1/openapi.json), spec.py (public/internal specs), limits.py (/v1 rate limits)
     db/                      # engine/session, Base, RLS helpers, migration helpers
     queue/                   # Procrastinate app, JobQueue (defer_in_tx), tasks, runners
-    auth/ orgs/ extractions/ templates/ pipeline/ llm/ storage/ webhooks/ billing/ analytics/ email/
+    storage/                 # BlobStore protocol, local_store (+ /files routes), obstore_store, keys (§8.3)
+    extractions/             # /v1/extractions routes, streaming upload, multipart reader, sniffing, service
+    templates/               # definition model, compiler (portable schema), rules engine, built-ins, /v1/templates
+    billing/                 # credits hook (NoopCredits; ledger in M8), /v1/usage
+    static/scalar/           # vendored Scalar bundle (scripts/vendor-scalar.sh)
+    auth/ orgs/ pipeline/ llm/ webhooks/ analytics/ email/
   migrations/                # Alembic (forward-only; revision ids 0001, 0002, …)
   tests/
 ee/                          # uv workspace member: package `docextract_ee` (LICENSE-EE)
 frontend/                    # React SPA (Vite); build output frontend/dist served by FastAPI
-templates/                   # built-in template JSON + meta-schema + rule test vectors (M3/M4)
+templates/                   # builtin/<key>.json, template.schema.json (meta-schema), rule_tests.json (vectors)
 openapi/                     # public.json (public API snapshot), internal.json (dashboard client)
 eval/                        # golden-set harness; eval/golden/ is gitignored
 deploy/                      # docker-compose.yml (self-host), docker-compose.dev.yml (dev overlay),
-                             # docker-compose.test.yml (test Postgres + `tests`), postgres/init, .env.example, helm/, terraform/
+                             # docker-compose.s3.yml (SeaweedFS overlay for either), docker-compose.test.yml
+                             # (test Postgres + SeaweedFS + Valkey + `tests`), postgres/init, .env.example, helm/, terraform/
 docs-site/                   # product docs (Markdown), licences.md
 scripts/                     # strip-ee.sh, test-community.sh, check_licences.py, check_coverage.py,
-                             # smoke-image.sh, smoke-compose.sh (used by make targets and CI)
-.github/                     # workflows/ci.yml (SHA-pinned actions), dependabot.yml (3-day cooldown)
+                             # smoke-image.sh, smoke-compose.sh, vendor-scalar.sh (used by make targets and CI)
+.github/                     # workflows/ci.yml, workflows/api-contract.yml (oasdiff; SHA-pinned actions),
+                             # dependabot.yml (3-day cooldown)
 compose.yaml                 # dev stack = deploy/docker-compose.yml + deploy/docker-compose.dev.yml
 Dockerfile                   # one image; targets: runtime (default), dev
 ```
@@ -89,7 +98,7 @@ make dev              # docker compose up --build: Postgres, app (`all`, hot rel
                       #   host ports: DOCEXTRACT_DEV_{APP,VITE,MAILPIT,PG}_PORT (Postgres defaults to 5433)
 make down             # docker compose down
 make test             # test-backend + test-frontend
-make test-db          # start the throwaway test Postgres (deploy/docker-compose.test.yml, 127.0.0.1:55432)
+make test-db          # test services (deploy/docker-compose.test.yml): Postgres 55432, SeaweedFS S3 58333, Valkey 56379
 make test-backend     # test-db + pytest (backend/tests, ee/tests)
 make test-community   # copy of the repo with ee/ deleted → core suite (what CI's `community` job does)
 make test-docker      # backend suite inside the dev image (Tesseract included, nothing skipped)
@@ -98,7 +107,8 @@ make coverage         # pytest --cov + scripts/check_coverage.py (80 % per packa
 make lint             # ruff check + ruff format --check + eslint + prettier --check
 make fmt              # ruff format + ruff check --fix + prettier --write
 make typecheck        # mypy (strict) + tsc
-make openapi          # regenerate openapi/public.json, openapi/internal.json, frontend/src/api/schema.d.ts
+make openapi          # regenerate openapi/*.json, templates/template.schema.json, frontend/src/api/schema.d.ts
+make api-diff         # oasdiff breaking-change check of openapi/public.json vs origin/master (as CI does)
 make migrate          # docextract migrate against the dev database
 make smoke            # docker compose up from scratch, check API + Vite proxy, tear down
 make audit            # uv lock --check, pip-audit, npm audit --omit=dev, licence list check
@@ -115,13 +125,22 @@ uv run docextract rotate-keys [--dry-run]       # re-wrap stored secrets after c
 uv run ruff check . && uv run mypy              # lint + types (mypy config in pyproject.toml)
 cd frontend && npm run dev | npm test | npm run lint | npm run typecheck | npm run gen:api
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d   # self-host production stack
+docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up          # dev stack on SeaweedFS (export
+                                                # DOCEXTRACT_S3_ACCESS_KEY_ID / _SECRET_ACCESS_KEY first)
+curl -H "Authorization: Bearer $KEY" -F file=@x.pdf http://localhost:8000/v1/extractions   # upload
+bash scripts/vendor-scalar.sh                   # re-vendor the pinned Scalar bundle (bump VERSION + INTEGRITY)
 ```
 
 Tests needing the Tesseract binary are marked `requires_tesseract` and skip locally when it is
-missing (`sudo apt install tesseract-ocr tesseract-ocr-osd`, or `make test-docker`); CI always runs them.
+missing (`sudo apt install tesseract-ocr tesseract-ocr-osd` / `brew install tesseract`, or `make test-docker`);
+the S3 (SeaweedFS) and Valkey tests skip locally when `make test-db` isn't running (`require_service`).
+CI always runs all of them.
 
-Local quirks: on this workstation `psql` is a shim that runs inside another container (its
-`127.0.0.1` is not the host) — use Python/asyncpg or `docker exec` to reach the test database.
+Local quirks: on this workstation (macOS arm64 since 2026-09-29) `psql`/`node` are lerd shims and `psql`
+runs inside another container (its `127.0.0.1` is not the host) — use Python/asyncpg or `docker exec` to
+reach the test database. `uv`/`tesseract` come from Homebrew (`/opt/homebrew/bin`), the Docker CLI from
+`~/.docker/bin`. Host port 8025 is taken (gvproxy): run the dev stack / `make smoke` with
+`DOCEXTRACT_DEV_MAILPIT_PORT=18025`. System `python3` is 3.9 — use `uv run python`.
 If the host clock is wrong, apt in the image build fails with "Release file … not valid yet":
 build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK_DATE=false`.
 
@@ -142,7 +161,14 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   `docextract doctor` enforce RLS on both kinds.
 - Internal routes: session cookie auth (`CurrentUser`), org from `X-DocExtract-Org` via
   `require_permission(Permission.X)` (matrix in `auth/permissions.py`, D-024); the CSRF dependency
-  sits on the whole internal router. Public `/v1` routes use `require_scope("…")` (API keys).
+  sits on the whole internal router. Public `/v1` routes use `require_scope("…", bucket=…)` (API key +
+  per-org rate-limit bucket `default`/`upload`/`poll`; `RateLimit-*` headers come from middleware).
+- `/v1` handlers that return data build the body themselves and return `DecimalJSONResponse` (money in
+  `data` is exact); the Pydantic models in `extractions/schemas.py` only document the contract. The
+  public contract is `openapi/public.json`: additive changes only (CI `api-contract`, `make api-diff`).
+- Storage: only through `BlobStore` (`app.state.blob_store`, `resources().blob_store`); keys from
+  `storage/keys.py`; originals get `content_disposition="attachment"`; storage failures are
+  `StorageUnavailableError` → 503 `storage_unavailable`. PDFium only through `docextract.pdf` (lock).
 - Secrets at rest: `Keyring.encrypt(value, context="<table>.<column>:<row id>")`; register the
   column in `security/envelope.py` `ENCRYPTED_COLUMNS` so `rotate-keys` re-wraps it.
 - Emails: enqueue an `email` queue task that mints any link token itself; tokens go in the URL
@@ -201,3 +227,4 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-024 | M2: **role → permission matrix approved as proposed** (source of truth `backend/src/docextract/auth/permissions.py`, mirrored in `docs-site/roles.md`); **signup is open on every instance** (no signup-mode setting); npm **`qrcode`** renders 2FA QR codes. Interpretations: login is blocked until the email is verified (accepting an invitation or an IdP-verified email counts); 10 single-use TOTP recovery codes; `ENCRYPTION_MASTER_KEY` is required; `docextract rotate-keys` re-wraps data keys, old keys listed in `DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS`; internal routes take the org slug in `X-DocExtract-Org`; email tokens travel in the URL fragment and are generated inside the email task (never stored in plaintext, never in job args); email goes through the `email` queue; the Postgres rate limiter is pulled into M2 for login throttling (M3 adds `/v1` limits + Valkey); user-level audit rows (no org) are insert-only for the app role; accepting an invitation requires the signed-in email to match; Microsoft's `email` claim counts as verified only with `xms_edov`; API keys belong to the org; a user with no org is sent to onboarding to create one (registration creates no org). |
 | D-025 | M2 build choices: Authlib provides the OIDC protocol pieces (PKCE, ID-token claim validation) and joserfc (Authlib's JOSE backend, BSD-3) verifies signatures; discovery/JWKS/token calls use httpx directly because Authlib 1.8 deprecates its plain-httpx client integration (moving to a new `httpx2` package); ID tokens accept asymmetric algorithms only. Password policy: 10–256 characters, no composition rules. TTLs: verification link 48 h, reset link 1 h, invitation 7 days, 2FA login step 5 min, OIDC state 10 min. Settings ignore empty env vars (`env_ignore_empty`) so Compose `${VAR:-}` placeholders mean unset. Procrastinate 3.10 keeps a closed external pool after `close_async`; `open_queue()` forgets it so the queue can reopen in one process. Coverage traces greenlets (`concurrency = ["greenlet", "thread"]`), otherwise SQLAlchemy asyncio code is under-reported. React Query 5.10x deprecates `ensureQueryData`/`fetchQuery`: route guards use `queryClient.query()`. ESLint allows throwing TanStack Router's `Redirect`/`NotFoundError`. |
 | D-026 | M3 (approved 2026-09-29): **python-multipart** (Apache-2.0, pure Python push parser) replaces `streaming-form-data` for streaming uploads — the latter ships no Linux arm64 wheels (arm64 Docker hosts, Graviton); **redis-py** (`redis`, MIT) is the client for the optional Valkey rate-limit backend; the template compiler makes **every field nullable** in the portable schema (`required` is enforced by validation → `missing_required`, never by forcing the model to invent a value); an upload without `template` uses the org's `default_template` processing setting, which starts as the built-in `invoice` (`auto` only when requested). Interpretations: `DELETE /v1/extractions/{id}` purges files + results and keeps a metadata tombstone (usage, audit), 404 afterwards; `GET /v1/extractions/{id}` bucket 600/min per org, uploads 30/min, other `/v1` calls 120/min, unauthenticated 20/min per IP; `webhook_url` is refused with `invalid_webhook_url` until M5 (no default endpoint can exist yet, D-016); only the `invoice` built-in ships in M3 (the other three in M7). |
+| D-027 | M3 build choices: the Scalar bundle (4.3 MB, MIT) is committed in `static/scalar/`, pinned by npm SHA-512 in `scripts/vendor-scalar.sh` (the npm package has no LICENSE file; the MIT text comes from the repo); `/docs` runs under the SPA's CSP (Scalar's default fonts are blocked and fall back to system fonts). SeaweedFS runs as `weed mini -bucket=…` with its identity from `AWS_ACCESS_KEY_ID/SECRET` (no config file); `docker-compose.s3.yml` requires them (`${VAR:?}`). Ambient cloud credentials use the platforms' standard `AWS_*`/`GOOGLE_*`/`AZURE_*` variables (read by obstore) — the one exception to D-002; everything DocExtract reads is `DOCEXTRACT_*`. The Valkey limiter fails open (logged). Built-ins live in `templates/builtin/<key>.json`; the built-in with `is_default` is the platform default template. Validation: `passed` is false when any check fails or a required field is null; rules with null inputs are `skipped` (passed); null `add_equals` operands count as 0; format problems are checks with rule `format`; an approval with corrected data is stored even when rules fail (the human decides). `extractions.template_key` = the requested key or `auto` (classification updates it in M4); the test-key cap counts `created_at` under a per-org advisory lock. Idempotency compares the file SHA-256; an expired key is freed inside the insert transaction; a SECURITY DEFINER function purges expired keys. Findings: JSONB does not keep object key order; SQLAlchemy 2.1 wants `postgresql.distinct_on`; obstore raises the builtin `FileNotFoundError`; python-multipart can parse several parts per chunk, so part headers are snapshotted per event; `strip-ee.sh` uses `sed -i.bak` (BSD sed). FastAPI's default 422 responses are stripped from the public spec (D-019). |
