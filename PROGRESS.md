@@ -26,39 +26,39 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 Exit: repo matches §4; `make test` green; `docker compose up` works from a clean clone; CI green
 including the ee-removed community job; React shell served by FastAPI in production mode.
 
-- ⬜ **Docs & skeleton** — `CLAUDE.md` (stack, layout, commands, conventions, decisions log),
+- ✅ **Docs & skeleton** — `CLAUDE.md` (stack, layout, commands, conventions, decisions log),
   `PROGRESS.md`, `LICENSE` (verbatim AGPL-3.0), `LICENSE-EE` placeholder (requires legal review),
   `.gitignore` (`.env`, `eval/golden/`, data), §4 directories. *Proof: review.*
-- ⬜ **uv workspace** — root workspace (`backend`, `ee`), `docextract` console script, `ee` entry
+- ✅ **uv workspace** — root workspace (`backend`, `ee`), `docextract` console script, `ee` entry
   point, `plugins.py` loader, ruff ban on `docextract_ee` imports in core.
   *Proof: `uv lock --check`; `test_plugins.py`; `test_core_never_imports_ee`.*
-- ⬜ **Settings** — one `Settings` object, `DOCEXTRACT_` prefix, fail-fast validation (secret
+- ✅ **Settings** — one `Settings` object, `DOCEXTRACT_` prefix, fail-fast validation (secret
   length, HTTPS base URL except localhost, dev-insecure keys refused in cloud mode).
   *Proof: `test_config.py`.*
-- ⬜ **App factory** — `/v1` + `/api/internal` routers (internal excluded from the public spec),
+- ✅ **App factory** — `/v1` + `/api/internal` routers (internal excluded from the public spec),
   `X-Request-Id` on every response, Appendix A.2 error envelope, structlog JSON logs, security
   headers (CSP, HSTS, nosniff, frame-ancestors), `/healthz`, `/readyz`, `/api/internal/meta`.
   *Proof: `test_app.py`.*
-- ⬜ **Decimal-safe JSON** — orjson response class + JSONB codec with `parse_float=Decimal`.
+- ✅ **Decimal-safe JSON** — orjson response class + JSONB codec with `parse_float=Decimal`.
   *Proof: `test_json.py` (`12.50` byte-exact through HTTP → JSONB → HTTP; NaN rejected).*
-- ⬜ **Database layer** — async engine (asyncpg), UUIDv7 PKs, public-ID codec, `tenant_session`,
+- ✅ **Database layer** — async engine (asyncpg), UUIDv7 PKs, public-ID codec, `tenant_session`,
   explicit admin session. *Proof: `test_ids.py`, `test_db.py`.*
-- ⬜ **Alembic baseline + RLS** — role grants, `app_current_org_id()`, `enable_tenant_rls()` helper,
+- ✅ **Alembic baseline + RLS** — role grants, `app_current_org_id()`, `enable_tenant_rls()` helper,
   `organizations` with RLS, vendored Procrastinate schema.
   *Proof: `test_migrations.py` (upgrade head, no model drift); `test_rls.py` (unscoped query sees
   only its own org; unset org sees nothing; app role has no BYPASSRLS and owns nothing; every
   tenant table has RLS enabled + forced).*
-- ⬜ **Job queue** — Procrastinate app, `JobQueue.defer_in_tx`, heartbeat periodic task, worker /
+- ✅ **Job queue** — Procrastinate app, `JobQueue.defer_in_tx`, heartbeat periodic task, worker /
   scheduler runners, graceful shutdown. *Proof: `test_queue.py` (rollback → no job; commit → a real
   worker runs it).*
-- ⬜ **CLI** — `api | worker | scheduler | all | migrate | create-admin | doctor | eval`
+- ✅ **CLI** — `api | worker | scheduler | all | migrate | create-admin | doctor | eval`
   (`create-admin`, `eval` are stubs until M2/M4). *Proof: `test_cli.py`.*
-- ⬜ **doctor** — pluggable checks: config, DB (app + admin), migrations at head, RLS role sanity,
+- ✅ **doctor** — pluggable checks: config, DB (app + admin), migrations at head, RLS role sanity,
   tenant tables RLS, Procrastinate schema, Tesseract + OSD. *Proof: `test_doctor.py`.*
 - ⬜ **Frontend shell** — Vite + React + TS strict, TanStack Router + Query, Tailwind v4, shadcn/ui,
   app shell, login page (UI only, D-007), generated client from `openapi/internal.json`.
   *Proof: ESLint, Prettier, `tsc`, Vitest.*
-- ⬜ **SPA serving** — FastAPI serves `frontend/dist` with deep-link fallback and immutable asset
+- ✅ **SPA serving** — FastAPI serves `frontend/dist` with deep-link fallback and immutable asset
   caching; API 404s stay JSON. *Proof: `test_spa.py`.*
 - ⬜ **OpenAPI export** — `openapi/public.json` + `openapi/internal.json`, generated TS client.
   *Proof: CI drift check (`make openapi && git diff --exit-code`).*
@@ -183,3 +183,10 @@ LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
 
 - 2026-09-28 — Kickoff review of ARCHITECTURE.md; all proposals accepted (D-001…D-020, open items
   in D-021). M1 started on branch `m1-foundation`.
+- 2026-09-28 — M1 backend done: settings, app factory, error envelope, Decimal JSON, UUIDv7/public
+  IDs, DB + RLS + Alembic baseline, Procrastinate queue (transactional enqueue verified with a real
+  worker), CLI roles, doctor, SPA serving, ee plugin boundary. 100 tests pass (1 Tesseract test
+  skipped locally, runs in CI). Verified `docextract all` end to end: HTTP, embedded worker,
+  periodic heartbeat, graceful SIGTERM shutdown. Findings: FastAPI 0.141 nests included routers
+  (spec export uses `iter_route_contexts`); Procrastinate `with_connector` breaks periodic tasks
+  (queue opens the one app on its own psycopg pool instead).
