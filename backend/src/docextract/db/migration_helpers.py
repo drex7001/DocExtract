@@ -8,7 +8,7 @@ from pathlib import Path
 from alembic import op
 from sqlalchemy.util import await_only
 
-from docextract.db.rls import tenant_rls_statements
+from docextract.db.rls import tenant_rls_statements, user_rls_statements
 
 _ROLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
 
@@ -34,3 +34,20 @@ def execute_sql_script(path: Path) -> None:
 def enable_tenant_rls(table: str, *, org_column: str = "organization_id", shared_null_rows: bool = False) -> None:
     for statement in tenant_rls_statements(table, org_column=org_column, shared_null_rows=shared_null_rows):
         op.execute(statement)
+
+
+def enable_user_rls(table: str, *, user_column: str = "user_id") -> None:
+    for statement in user_rls_statements(table, user_column=user_column):
+        op.execute(statement)
+
+
+def create_lookup_function(signature: str, returns: str, body: str) -> None:
+    """A narrow pre-authentication lookup (D-004): SECURITY DEFINER (runs as the table owner, so it
+    sees past RLS), search_path pinned, executable only by the app role. Return ids only."""
+    role = app_role()
+    op.execute(
+        f"CREATE FUNCTION {signature} RETURNS {returns} LANGUAGE sql STABLE SECURITY DEFINER "
+        f"SET search_path = pg_catalog, public AS $$ {body} $$"
+    )
+    op.execute(f"REVOKE ALL ON FUNCTION {signature} FROM PUBLIC")
+    op.execute(f'GRANT EXECUTE ON FUNCTION {signature} TO "{role}"')
