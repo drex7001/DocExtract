@@ -81,8 +81,8 @@ LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
 Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
 
 - ✅ Role → permission matrix proposed and approved (D-024)
-- 🟡 Envelope encryption (AES-256-GCM data key per record, wrapped by `ENCRYPTION_MASTER_KEY`) ✅; `docextract rotate-keys`,
-  doctor `encryption` check ⬜. *Proof: round-trip, tamper, wrong-context and rotation tests.*
+- ✅ Envelope encryption (AES-256-GCM data key per record, wrapped by `ENCRYPTION_MASTER_KEY`), `docextract rotate-keys`,
+  doctor `encryption` check. *Proof: round-trip, tamper, wrong-context and rotation tests (`test_security`, `test_rotation`).*
 - ✅ Migration 0002: users, user_identities, user_tokens, sessions, memberships, invitations, api_keys, audit_log,
   rate_limits; RLS everywhere (`app.org_id` + `app.user_id`); narrow `SECURITY DEFINER` lookups returning ids only (D-004).
   *Proof: deliberately unscoped query per table sees only its own tenant/user; definer functions are id-only,
@@ -96,8 +96,9 @@ Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
   *Proof: test enumerates every internal route and asserts 403 without the token.*
 - ✅ TOTP 2FA: setup (QR), enable, login challenge, replay protection, 10 recovery codes, disable; secret encrypted.
   *Proof: fixed-clock TOTP tests.*
-- ⬜ OIDC (Google, Microsoft, generic; env-configured) via Authlib: PKCE + state + nonce, identity linking rules.
-  *Proof: in-process mock provider — happy path, bad state, bad nonce, wrong audience, expired token, unverified email.*
+- ✅ OIDC (Google, Microsoft, generic; env-configured) via Authlib + joserfc: PKCE + state + nonce, identity linking rules.
+  *Proof: in-process mock provider (`test_oidc`, 25 tests) — happy path, bad state, bad nonce, wrong audience/azp/issuer,
+  expired token, forged signature, key rotation, unverified email, Microsoft multi-tenant + `xms_edov`, 2FA step.*
 - ✅ Orgs: create, list mine, rename/slug, `X-DocExtract-Org`, `require_permission` (onboarding UI with the frontend).
   *Proof: every role × permission test; cross-org header → 404.*
 - ✅ Memberships + invitations: role changes, removal, leave, owner rules (last owner, admins can't touch owners),
@@ -107,12 +108,14 @@ Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
 - ✅ Audit log: org and user security events, list endpoint (owner/admin); append-only for the app role. *Proof: tests.*
 - ✅ Email: smtp / ses (= SMTP) / console backends, `email` queue tasks generate tokens at send time; Mailpit in dev.
   *Proof: backend tests + worker round trip.*
-- ⬜ CLI `create-admin` (+ `--demo`: demo org, `owner@example.com` / `password`, live key printed once; D-013 guard).
-  Built-in templates join the demo seed in M3/M4, plans in M8. *Proof: CLI tests.*
-- ⬜ Frontend: login (password, 2FA step, OIDC buttons), register, verify email, forgot/reset password, accept invitation,
+- ✅ CLI `create-admin` (+ `--demo`: demo org, `owner@example.com` / `password`, live key printed once; D-013 guard).
+  Built-in templates join the demo seed in M3/M4, plans in M8. *Proof: CLI tests; run in the dev stack.*
+- ✅ Frontend: login (password, 2FA step, OIDC buttons), register, verify email, forgot/reset password, accept invitation,
   onboarding, `/o/$slug` routes + org switcher, account page (profile, password, 2FA, sessions), CSRF + org headers in
-  the generated client. *Proof: Vitest (Playwright login flow in M6).*
-- ⬜ OpenAPI specs regenerated; licences; docs (`docs-site/roles.md`, auth configuration).
+  the generated client. *Proof: 27 Vitest tests over the real route tree (Playwright login flow in M6).*
+- ✅ OpenAPI specs regenerated; licences; docs (`docs-site/roles.md`, `docs-site/authentication.md`).
+- ✅ End-to-end on the dev stack (`docker compose up`): demo seed, doctor all green, register → Mailpit link → verify →
+  login → create org → invite → accept as new user → role checks → 2FA with recovery code → cross-org 404.
 
 ## Phase 2 — Extraction engine
 
