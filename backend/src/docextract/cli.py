@@ -83,7 +83,9 @@ def api(host: str, port: int, reload: bool) -> None:
 
 @main.command()
 @click.option("--concurrency", type=int, default=None, help="Parallel jobs (default: DOCEXTRACT_WORKER_CONCURRENCY).")
-@click.option("--queue", "queues", multiple=True, help="Queue to consume (repeatable; default: extract, webhooks).")
+@click.option(
+    "--queue", "queues", multiple=True, help="Queue to consume (repeatable; default: extract, webhooks, email)."
+)
 def worker(concurrency: int | None, queues: tuple[str, ...]) -> None:
     """Process extraction and webhook jobs."""
     from docextract.queue.app import WORKER_QUEUES
