@@ -1,0 +1,78 @@
+# DocExtract developer commands. `make help` lists them. See CLAUDE.md → Commands.
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+COMPOSE_TEST := docker compose -f deploy/docker-compose.test.yml
+FRONTEND := cd frontend &&
+PIP_AUDIT := uvx pip-audit==2.10.1
+
+.PHONY: help setup dev down test test-db test-db-down test-backend test-frontend test-community \
+        test-docker coverage lint fmt typecheck openapi migrate smoke smoke-image audit
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+setup: ## Install Python (uv, Python 3.12) and frontend dependencies
+	uv sync --all-packages
+	$(FRONTEND) npm ci
+
+dev: ## Start the dev stack: Postgres, app (all, hot reload), Vite, Mailpit
+	docker compose up --build
+
+down: ## Stop the dev stack
+	docker compose down
+
+test: test-backend test-frontend ## Run backend and frontend tests
+
+test-db: ## Start the throwaway test Postgres (port 55432)
+	$(COMPOSE_TEST) up -d --wait postgres-test
+
+test-db-down: ## Remove the test Postgres
+	$(COMPOSE_TEST) down -v
+
+test-backend: test-db ## Backend tests (pytest) against the test Postgres
+	uv run pytest
+
+test-frontend: ## Frontend tests (vitest)
+	$(FRONTEND) npm test
+
+test-community: test-db ## Core tests on a copy of the repo with ee/ deleted
+	sh scripts/test-community.sh
+
+test-docker: ## Backend tests inside the dev image (Tesseract included)
+	$(COMPOSE_TEST) --profile docker run --rm --build tests
+
+coverage: test-db ## Backend tests with coverage + the per-package 80% gate
+	uv run pytest --cov --cov-report=term --cov-report=json
+	uv run python scripts/check_coverage.py
+
+lint: ## Lint and format checks (ruff, eslint, prettier)
+	uv run ruff check .
+	uv run ruff format --check .
+	$(FRONTEND) npm run lint && npm run format:check
+
+fmt: ## Auto-format (ruff, prettier)
+	uv run ruff format .
+	uv run ruff check --fix .
+	$(FRONTEND) npm run format
+
+typecheck: ## Type checks (mypy strict, tsc)
+	uv run mypy
+	$(FRONTEND) npm run typecheck
+
+openapi: ## Regenerate openapi/*.json and the frontend API client
+	uv run python -m docextract.openapi_export
+	$(FRONTEND) npm run gen:api
+
+migrate: ## Apply migrations to the dev database
+	docker compose run --rm migrate
+
+smoke: ## docker compose up from scratch, check API + Vite, tear down
+	bash scripts/smoke-compose.sh
+
+audit: ## Supply chain: lockfile, pip-audit, npm audit, licence list
+	uv lock --check
+	uv export --locked --all-packages --no-dev --no-emit-workspace --format requirements-txt --output-file /tmp/docextract-requirements.txt --quiet
+	$(PIP_AUDIT) --strict --disable-pip --require-hashes -r /tmp/docextract-requirements.txt
+	$(FRONTEND) npm audit --omit=dev
+	uv run python scripts/check_licences.py

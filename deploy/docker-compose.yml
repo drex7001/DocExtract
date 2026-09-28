@@ -1,0 +1,80 @@
+# Self-hosted production stack: PostgreSQL + DocExtract in `all` mode (api + worker + scheduler).
+#
+#   cp deploy/.env.example deploy/.env        # then fill in every secret
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+#
+# Put a TLS proxy in front (a Caddy profile arrives in M10): DOCEXTRACT_PUBLIC_BASE_URL must be
+# https:// unless it is localhost. Storage defaults to the `appdata` volume (file:///data).
+# Missing secrets fail fast: Postgres refuses an empty password and the app names the variable.
+name: docextract
+
+x-app: &app
+  image: ${DOCEXTRACT_IMAGE:-docextract:local}
+  build:
+    context: ..
+    dockerfile: Dockerfile
+    target: runtime
+    args:
+      APT_CHECK_DATE: ${DOCEXTRACT_APT_CHECK_DATE:-true}  # false only on hosts with a wrong clock
+  read_only: true
+  tmpfs:
+    - /tmp
+  environment: &app-env
+    DOCEXTRACT_DEPLOYMENT_MODE: selfhost
+    DOCEXTRACT_DATABASE_URL: postgresql+asyncpg://docextract_app:${DOCEXTRACT_DB_APP_PASSWORD:-}@postgres:5432/docextract
+    DOCEXTRACT_ADMIN_DATABASE_URL: postgresql+asyncpg://docextract_admin:${DOCEXTRACT_DB_ADMIN_PASSWORD:-}@postgres:5432/docextract
+    DOCEXTRACT_SECRET_KEY: ${DOCEXTRACT_SECRET_KEY:-}
+    DOCEXTRACT_ENCRYPTION_MASTER_KEY: ${DOCEXTRACT_ENCRYPTION_MASTER_KEY:-}
+    DOCEXTRACT_PUBLIC_BASE_URL: ${DOCEXTRACT_PUBLIC_BASE_URL:-http://localhost:8000}
+    DOCEXTRACT_STORAGE_URL: ${DOCEXTRACT_STORAGE_URL:-file:///data}
+    DOCEXTRACT_FORWARDED_ALLOW_IPS: ${DOCEXTRACT_FORWARDED_ALLOW_IPS:-127.0.0.1}
+
+services:
+  postgres:
+    image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: docextract
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DOCEXTRACT_POSTGRES_PASSWORD:-}
+      DOCEXTRACT_DB_ADMIN_PASSWORD: ${DOCEXTRACT_DB_ADMIN_PASSWORD:-}
+      DOCEXTRACT_DB_APP_PASSWORD: ${DOCEXTRACT_DB_APP_PASSWORD:-}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d docextract"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    command: ["all"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${DOCEXTRACT_HTTP_PORT:-8000}:8000"
+    volumes:
+      - appdata:/data
+    stop_grace_period: 130s  # workers finish in-flight jobs for up to 120 s (ARCHITECTURE.md §12)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  pgdata:
+  appdata:

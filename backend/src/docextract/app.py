@@ -1,0 +1,95 @@
+"""FastAPI application factory (`uvicorn docextract.app:create_app --factory`)."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import signal
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import FastAPI
+
+from docextract import __version__
+from docextract.api import health, internal, v1
+from docextract.config import Settings, get_settings
+from docextract.db.engine import app_database
+from docextract.errors import install_error_handlers
+from docextract.logs import configure_logging, get_logger
+from docextract.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
+from docextract.plugins import load_plugins
+from docextract.responses import DecimalJSONResponse
+from docextract.spa import SPAFallback
+
+log = get_logger("docextract.app")
+
+
+def _start_embedded_worker(settings: Settings) -> asyncio.Task[None]:
+    from docextract.queue.runner import run_worker
+
+    task = asyncio.create_task(
+        run_worker(
+            settings,
+            name="all",
+            queues=None,  # the `all` role serves every queue, including scheduler work
+            concurrency=settings.worker_concurrency,
+            install_signal_handlers=False,  # uvicorn owns signals; lifespan shutdown cancels us
+        ),
+        name="embedded-worker",
+    )
+
+    def _on_done(finished: asyncio.Task[None]) -> None:
+        if finished.cancelled():
+            return
+        # The worker must never stop on its own; fail fast so the container restarts.
+        log.critical("embedded_worker_stopped", error=repr(finished.exception()))
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    task.add_done_callback(_on_done)
+    return task
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings: Settings = app.state.settings
+    app.state.db = app_database(settings)
+    worker = _start_embedded_worker(settings) if settings.embedded_worker else None
+    log.info("startup", version=__version__, edition=app.state.plugins.edition, embedded_worker=worker is not None)
+    try:
+        yield
+    finally:
+        if worker is not None:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
+        await app.state.db.dispose()
+        log.info("shutdown")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level, settings.log_format)
+
+    app = FastAPI(
+        title="DocExtract API",
+        version=__version__,
+        docs_url=None,  # Scalar at /docs arrives in M3, from the public spec only
+        redoc_url=None,
+        openapi_url=None,
+        default_response_class=DecimalJSONResponse,
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    app.state.plugins = load_plugins(settings)
+
+    install_error_handlers(app)
+    app.include_router(health.router)
+    app.include_router(v1.router)
+    app.include_router(internal.router)
+    app.router.default = SPAFallback(settings.resolved_frontend_dist_dir)
+
+    # Last added = outermost: security headers wrap the request-context middleware so even its
+    # last-resort 500 response carries them.
+    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.public_base_url.scheme == "https")
+    return app

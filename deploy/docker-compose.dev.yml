@@ -1,0 +1,79 @@
+# Development overlay — used by the root compose.yaml (`docker compose up` / `make dev`).
+# Adds hot reload (source bind-mounted into the `dev` image), the Vite dev server and Mailpit.
+# The secrets below are intentionally public development values ("dev-insecure-" prefix): cloud
+# mode refuses them and `docextract doctor` fails them on any non-localhost base URL.
+x-dev-env: &dev-env
+  DOCEXTRACT_DATABASE_URL: postgresql+asyncpg://docextract_app:app@postgres:5432/docextract
+  DOCEXTRACT_ADMIN_DATABASE_URL: postgresql+asyncpg://docextract_admin:admin@postgres:5432/docextract
+  DOCEXTRACT_SECRET_KEY: dev-insecure-secret-key-0000000000000000000000
+  DOCEXTRACT_ENCRYPTION_MASTER_KEY: dev-insecure-master-key-00000000000000000000
+  DOCEXTRACT_PUBLIC_BASE_URL: http://localhost:${DOCEXTRACT_DEV_VITE_PORT:-5173}
+  DOCEXTRACT_LOG_FORMAT: console
+  DOCEXTRACT_EMAIL_BACKEND: smtp
+  DOCEXTRACT_SMTP_HOST: mailpit
+  DOCEXTRACT_SMTP_PORT: "1025"
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: postgres
+      DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+      DOCEXTRACT_DB_APP_PASSWORD: app
+    ports:
+      - "127.0.0.1:${DOCEXTRACT_DEV_PG_PORT:-5433}:5432"
+
+  migrate:
+    image: docextract:dev
+    build:
+      target: dev
+    command: ["migrate"]
+    environment: *dev-env
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../ee:/app/ee:ro
+
+  app:
+    image: docextract:dev
+    build:
+      target: dev
+    command: ["all", "--reload"]
+    environment: *dev-env
+    ports: !override
+      - "${DOCEXTRACT_DEV_APP_PORT:-8000}:8000"
+    volumes:
+      - ../backend:/app/backend:ro
+      - ../ee:/app/ee:ro
+      - ../templates:/app/templates:ro
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  frontend:
+    image: node:24-bookworm-slim@sha256:0e0ff40c39bc087845bfb27465a0df4ea419520094bc35842ff83dd8cbe6f9b6
+    working_dir: /app/frontend
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && exec npm run dev -- --host 0.0.0.0"]
+    environment:
+      VITE_API_PROXY_TARGET: http://app:8000
+    volumes:
+      - ../frontend:/app/frontend
+      - ../openapi:/app/openapi:ro
+      - frontend_node_modules:/app/frontend/node_modules
+    ports:
+      - "${DOCEXTRACT_DEV_VITE_PORT:-5173}:5173"
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 120s
+
+  mailpit:
+    image: axllent/mailpit:v1.31.3@sha256:ed9b00c609e77e99c79b93f1178255ebc271868920f2c69a8d166bd5634ed10d
+    ports:
+      - "127.0.0.1:${DOCEXTRACT_DEV_MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  frontend_node_modules:

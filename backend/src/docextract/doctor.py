@@ -1,0 +1,284 @@
+"""`docextract doctor`: validate configuration and dependencies, fail fast with actionable messages
+(ARCHITECTURE.md §5 — the most important command for self-hosters).
+
+Checks are async callables returning a `CheckResult`. Later milestones and plugins add their own
+(storage probe M3, LLM pings M4) via `PluginRegistry.add_doctor_check`.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import shutil
+import subprocess
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict, dataclass, field
+from enum import StrEnum
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from docextract.config import Settings, redact_url
+from docextract.db.engine import Database
+from docextract.db.migrate import current_revision, head_revision
+from docextract.plugins import PluginRegistry
+
+MIN_POSTGRES_VERSION = 160000
+
+
+class Status(StrEnum):
+    OK = "ok"
+    WARN = "warn"
+    FAIL = "fail"
+    SKIP = "skip"
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    name: str
+    status: Status
+    message: str
+    hint: str | None = None
+
+
+@dataclass
+class DoctorContext:
+    settings: Settings
+    registry: PluginRegistry
+    app_engine: AsyncEngine | None = None
+    admin_engine: AsyncEngine | None = None
+    results: dict[str, CheckResult] = field(default_factory=dict)
+
+    def passed(self, name: str) -> bool:
+        result = self.results.get(name)
+        return result is not None and result.status in (Status.OK, Status.WARN)
+
+
+Check = Callable[[DoctorContext], Awaitable[CheckResult]]
+
+
+def _skip(name: str, because: str) -> CheckResult:
+    return CheckResult(name, Status.SKIP, f"skipped: {because}")
+
+
+async def check_secrets(ctx: DoctorContext) -> CheckResult:
+    name = "secrets"
+    settings = ctx.settings
+    if settings.uses_dev_insecure_secrets and not settings.is_localhost:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            "development secrets are in use on a non-localhost deployment",
+            "Set DOCEXTRACT_SECRET_KEY and DOCEXTRACT_ENCRYPTION_MASTER_KEY to fresh values (openssl rand -hex 32).",
+        )
+    if settings.encryption_master_key is None and settings.deployment_mode == "selfhost":
+        return CheckResult(
+            name,
+            Status.WARN,
+            "DOCEXTRACT_ENCRYPTION_MASTER_KEY is not set",
+            "Required once stored secrets are used (TOTP, webhook secrets, BYO keys): openssl rand -hex 32.",
+        )
+    if settings.uses_dev_insecure_secrets:
+        return CheckResult(name, Status.WARN, "development secrets in use (fine for local development only)")
+    return CheckResult(name, Status.OK, "secret key set")
+
+
+async def _probe_database(name: str, engine: AsyncEngine | None, url_setting: str, url: str | None) -> CheckResult:
+    if engine is None or url is None:
+        return CheckResult(
+            name, Status.FAIL, f"{url_setting} is not set", f"Set {url_setting} (see deploy/.env.example)."
+        )
+    try:
+        async with asyncio.timeout(10):
+            async with engine.connect() as connection:
+                row = (
+                    await connection.execute(text("SELECT current_setting('server_version_num')::int, current_user"))
+                ).one()
+    except Exception as exc:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"cannot connect to {redact_url(url)}: {exc}",
+            f"Check {url_setting}, that PostgreSQL is running and reachable, and the role's password.",
+        )
+    version_num, user = int(row[0]), str(row[1])
+    if version_num < MIN_POSTGRES_VERSION:
+        return CheckResult(
+            name, Status.FAIL, f"PostgreSQL {version_num} is too old", "PostgreSQL 16 or newer is required."
+        )
+    return CheckResult(
+        name, Status.OK, f"connected as {user} (PostgreSQL {version_num // 10000}.{version_num % 10000})"
+    )
+
+
+async def check_database_app(ctx: DoctorContext) -> CheckResult:
+    return await _probe_database("database.app", ctx.app_engine, "DOCEXTRACT_DATABASE_URL", ctx.settings.database_url)
+
+
+async def check_database_admin(ctx: DoctorContext) -> CheckResult:
+    return await _probe_database(
+        "database.admin", ctx.admin_engine, "DOCEXTRACT_ADMIN_DATABASE_URL", ctx.settings.admin_database_url
+    )
+
+
+async def check_migrations(ctx: DoctorContext) -> CheckResult:
+    name = "migrations"
+    if not ctx.passed("database.admin") or ctx.admin_engine is None:
+        return _skip(name, "admin database connection failed")
+    head = head_revision(ctx.settings)
+    async with ctx.admin_engine.connect() as connection:
+        current = await connection.run_sync(current_revision)
+    if current == head:
+        return CheckResult(name, Status.OK, f"database at head ({head})")
+    return CheckResult(
+        name, Status.FAIL, f"database at {current or 'no revision'}, code expects {head}", "Run `docextract migrate`."
+    )
+
+
+async def check_app_role(ctx: DoctorContext) -> CheckResult:
+    name = "rls.app_role"
+    if not ctx.passed("database.app") or ctx.app_engine is None:
+        return _skip(name, "app database connection failed")
+    async with ctx.app_engine.connect() as connection:
+        row = (
+            await connection.execute(
+                text(
+                    "SELECT r.rolsuper, r.rolbypassrls,"
+                    " (SELECT count(*) FROM pg_tables t WHERE t.schemaname = 'public' AND t.tableowner = current_user)"
+                    " FROM pg_roles r WHERE r.rolname = current_user"
+                )
+            )
+        ).one()
+    problems = []
+    if row[0]:
+        problems.append("is a superuser")
+    if row[1]:
+        problems.append("has BYPASSRLS")
+    if row[2]:
+        problems.append(f"owns {row[2]} table(s)")
+    if problems:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"the app role {', '.join(problems)}, so Row-Level Security would not apply",
+            "DOCEXTRACT_DATABASE_URL must use a separate, non-owner role without BYPASSRLS "
+            "(docextract_app; see deploy/postgres/init/01-roles.sh).",
+        )
+    return CheckResult(name, Status.OK, "app role cannot bypass Row-Level Security")
+
+
+TENANT_TABLES_WITHOUT_RLS_SQL = """
+SELECT c.relname
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind = 'r'
+  AND (c.relname = 'organizations'
+       OR EXISTS (SELECT 1 FROM pg_attribute a
+                  WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped))
+  AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
+ORDER BY c.relname
+"""
+
+
+async def check_tenant_tables(ctx: DoctorContext) -> CheckResult:
+    name = "rls.tenant_tables"
+    if not ctx.passed("database.admin") or ctx.admin_engine is None:
+        return _skip(name, "admin database connection failed")
+    async with ctx.admin_engine.connect() as connection:
+        missing: list[str] = list((await connection.execute(text(TENANT_TABLES_WITHOUT_RLS_SQL))).scalars())
+    if missing:
+        return CheckResult(
+            name, Status.FAIL, f"tenant tables without enforced RLS: {', '.join(missing)}", "Run `docextract migrate`."
+        )
+    return CheckResult(name, Status.OK, "every tenant table has Row-Level Security enabled and forced")
+
+
+async def check_queue_schema(ctx: DoctorContext) -> CheckResult:
+    name = "queue"
+    if not ctx.passed("database.app") or ctx.app_engine is None:
+        return _skip(name, "app database connection failed")
+    async with ctx.app_engine.connect() as connection:
+        present = (
+            await connection.execute(text("SELECT to_regclass('public.procrastinate_jobs') IS NOT NULL"))
+        ).scalar()
+    if not present:
+        return CheckResult(name, Status.FAIL, "job queue tables are missing", "Run `docextract migrate`.")
+    return CheckResult(name, Status.OK, "job queue schema present")
+
+
+_TESSERACT_VERSION = re.compile(r"tesseract\s+v?(\d+)\.(\d+)")
+
+
+def _run(args: list[str]) -> str:
+    completed = subprocess.run(args, capture_output=True, text=True, timeout=15, check=True)  # noqa: S603
+    return completed.stdout + completed.stderr
+
+
+async def check_tesseract(ctx: DoctorContext) -> CheckResult:
+    name = "tesseract"
+    hint = "Install Tesseract with orientation data (Debian/Ubuntu: apt install tesseract-ocr tesseract-ocr-osd)."
+    binary = shutil.which("tesseract")
+    if binary is None:
+        return CheckResult(name, Status.FAIL, "tesseract binary not found on PATH", hint)
+    try:
+        version_output = await asyncio.to_thread(_run, [binary, "--version"])
+        langs_output = await asyncio.to_thread(_run, [binary, "--list-langs"])
+    except (OSError, subprocess.SubprocessError) as exc:
+        return CheckResult(name, Status.FAIL, f"tesseract failed to run: {exc}", hint)
+    match = _TESSERACT_VERSION.search(version_output)
+    if match is None or int(match.group(1)) < 4:
+        return CheckResult(name, Status.FAIL, "Tesseract 4 or newer is required", hint)
+    if "osd" not in langs_output.split():
+        return CheckResult(name, Status.FAIL, "Tesseract orientation data (osd) is missing", hint)
+    return CheckResult(name, Status.OK, f"Tesseract {match.group(1)}.{match.group(2)} with orientation data")
+
+
+BUILTIN_CHECKS: list[Check] = [
+    check_secrets,
+    check_database_app,
+    check_database_admin,
+    check_migrations,
+    check_app_role,
+    check_tenant_tables,
+    check_queue_schema,
+    check_tesseract,
+]
+
+
+async def run_doctor(settings: Settings, registry: PluginRegistry) -> list[CheckResult]:
+    app_db = Database(settings.database_url, use_pool=False)
+    admin_db = Database(settings.admin_database_url, use_pool=False) if settings.admin_database_url else None
+    ctx = DoctorContext(settings, registry, app_db.engine, admin_db.engine if admin_db else None)
+    try:
+        for check in [*BUILTIN_CHECKS, *registry.doctor_checks]:
+            try:
+                result = await check(ctx)
+            except Exception as exc:  # a crashing check is a failed check, never a crashed doctor
+                result = CheckResult(getattr(check, "__name__", "check"), Status.FAIL, f"check crashed: {exc!r}")
+            ctx.results[result.name] = result
+    finally:
+        await app_db.dispose()
+        if admin_db is not None:
+            await admin_db.dispose()
+    return list(ctx.results.values())
+
+
+_MARKS = {Status.OK: "✓", Status.WARN: "!", Status.FAIL: "✗", Status.SKIP: "-"}
+
+
+def render_text(results: list[CheckResult]) -> str:
+    width = max((len(r.name) for r in results), default=0)
+    lines = []
+    for result in results:
+        lines.append(f"  {_MARKS[result.status]} {result.name.ljust(width)}  {result.message}")
+        if result.hint and result.status in (Status.FAIL, Status.WARN):
+            lines.append(f"    {' ' * width}  → {result.hint}")
+    failed = sum(r.status is Status.FAIL for r in results)
+    warned = sum(r.status is Status.WARN for r in results)
+    lines.append("")
+    lines.append(f"{failed} failed, {warned} warning(s)" if failed or warned else "All checks passed.")
+    return "\n".join(lines)
+
+
+def as_dicts(results: list[CheckResult]) -> list[dict[str, str | None]]:
+    return [{**asdict(result), "status": result.status.value} for result in results]

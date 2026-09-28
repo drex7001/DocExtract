@@ -1,0 +1,82 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DocExtract internal dashboard API",
+    "description": "Internal API used by the DocExtract dashboard. Not a public contract.",
+    "version": "1"
+  },
+  "paths": {
+    "/api/internal/meta": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Get Meta",
+        "operationId": "getMeta",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "MetaResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "const": "DocExtract",
+            "title": "Name",
+            "default": "DocExtract"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "edition": {
+            "type": "string",
+            "enum": [
+              "community",
+              "enterprise",
+              "cloud"
+            ],
+            "title": "Edition"
+          },
+          "deployment_mode": {
+            "type": "string",
+            "enum": [
+              "selfhost",
+              "cloud"
+            ],
+            "title": "Deployment Mode"
+          },
+          "plugins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Plugins"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "edition",
+          "deployment_mode",
+          "plugins"
+        ],
+        "title": "MetaResponse",
+        "description": "Instance facts the SPA needs before login (edition badge, banners)."
+      }
+    }
+  }
+}
