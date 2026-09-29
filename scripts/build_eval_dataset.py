@@ -87,6 +87,7 @@ def build() -> None:
     }
     for name, (data, title, labels, lines, totals, note) in cases.items():
         case = GOLDEN / name; case.mkdir(exist_ok=True); shutil.copyfile(INVOICE_TEMPLATE, case / "template.json"); save(case / "expected.json", data)
+        save(case / "source.json", {"source":"synthetic deterministic PDF fixture", "focus": name, "expected_outcome":"validated extraction" if name not in {"06-required-fields-missing", "07-total-mismatch-review", "08-due-date-before-issue"} else "validation or review required"})
         document(case / "document.pdf", title, labels, lines, totals, note, pages=2 if name == "04-multi-page-line-items" else 1)
     save(GOLDEN / "manifest.json", {"dataset":"DocExtract golden set", "version":1, "synthetic_cases":list(cases), "note":"Real receipt cases are installed by scripts/fetch_eval_receipts.sh."})
 
