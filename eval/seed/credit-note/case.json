@@ -1,0 +1,5 @@
+{
+  "description": "Credit note with negative amounts, extracted with the invoice template.",
+  "template": "invoice",
+  "input_route": "text"
+}

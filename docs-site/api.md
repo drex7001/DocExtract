@@ -48,8 +48,30 @@ curl https://docextract.example.com/v1/extractions/ext_01JAB3XK9V0Q5W3N7T2H8R4M6
 ```
 
 While the status is `queued` or `processing`, the response carries `Retry-After: 3`: poll no faster than
-that (or use webhooks). Final statuses: `completed`, `needs_review` (a human should look: see
+that (or use webhooks). If every LLM provider is down, the document waits in `queued` (nothing is lost) and
+`Retry-After` becomes `30`. Final statuses: `completed`, `needs_review` (a human should look: see
 `review.reasons`), `approved`, `failed` (see `error.code`).
+
+Processing takes a few seconds per page: pages are rendered, born-digital PDFs are read from their text layer,
+scans and photos are straightened (EXIF orientation, rotation detection) and sent as images, and the model's
+answer is checked against the template's rules. `document.input_route` says how: `text`, `image` or `mixed`.
+`meta.provider` / `meta.model` name the model that produced `data`, and `meta.fallback` is `true` when it
+wasn't the first choice.
+
+`review.reasons`: `validation_failed` (an `error` rule failed), `missing_required` (a required field is null),
+`review_always` (your organization reviews everything).
+
+| `error.code` of a `failed` extraction | Meaning |
+|---|---|
+| `pdf_encrypted` | The PDF is password-protected |
+| `pdf_corrupt` | The PDF can't be read |
+| `too_many_pages` | More than 10 pages |
+| `image_unreadable` | The image can't be decoded, or is larger than 60 megapixels |
+| `not_a_document` | `template=auto` found no matching template (when your organization chose that behaviour) |
+| `extraction_failed` | No model returned a usable answer, or the per-document cost cap was reached first |
+| `provider_unavailable` | No LLM provider was reachable for 24 hours |
+
+Failed extractions are never charged.
 
 `data` follows the template's schema. **Money is exact**: amounts are JSON numbers written exactly as
 they appear on the document (`12.50` stays `12.50`). Parse them as decimals (Python
@@ -62,7 +84,7 @@ they appear on the document (`12.50` stays `12.50`). Parse them as decimals (Pyt
 | `GET /v1/extractions` | Newest first; `limit` (≤ 100), `cursor` (the previous page's `next_cursor`), filters `status`, `template`, `created_after`, `created_before`. |
 | `POST /v1/extractions/{id}/approve` | Approve a `completed` or `needs_review` extraction, optionally with corrected `{"data": {…}}` (validated against the template; stored as the corrected result). |
 | `DELETE /v1/extractions/{id}` | Delete the stored file and results now. |
-| `GET /v1/extractions/{id}/pages/{n}` | Redirect to a short-lived image of page `n`. |
+| `GET /v1/extractions/{id}/pages/{n}` | `302` to a five-minute URL of page `n` as a JPEG (long edge at most 2,000 px), once processing has rendered it; `404` before that. |
 | `GET /v1/templates`, `GET /v1/templates/{key}` | Available templates; the detail includes the JSON Schema the result matches. |
 | `GET /v1/usage` | Pages used this period, what's included and remaining, test-key pages today. |
 

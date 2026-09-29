@@ -1,0 +1,5 @@
+{
+  "description": "Born-digital PDF with a clean text layer (text route).",
+  "template": "invoice",
+  "input_route": "text"
+}

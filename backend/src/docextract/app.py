@@ -20,6 +20,8 @@ from docextract.db.engine import app_database
 from docextract.errors import install_error_handlers
 from docextract.logs import configure_logging, get_logger
 from docextract.middleware import RequestContextMiddleware, SecurityHeadersMiddleware, content_security_policy
+from docextract.observability.metrics import start_metrics_server
+from docextract.observability.tracing import configure_tracing, shutdown_tracing
 from docextract.plugins import load_plugins
 from docextract.queue.jobqueue import ProcrastinateJobQueue
 from docextract.ratelimit import rate_limiter_for
@@ -62,6 +64,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     app.state.db = app_database(settings)
     app.state.rate_limiter = rate_limiter_for(settings, app.state.db)
+    configure_tracing(settings, role="all" if settings.embedded_worker else "api")
+    start_metrics_server(settings.metrics_port, settings.metrics_host)
     worker = _start_embedded_worker(settings) if settings.embedded_worker else None
     log.info("startup", version=__version__, edition=app.state.plugins.edition, embedded_worker=worker is not None)
     try:
@@ -73,6 +77,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 await worker
         await app.state.rate_limiter.close()
         await app.state.db.dispose()
+        shutdown_tracing()
         log.info("shutdown")
 
 

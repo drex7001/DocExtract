@@ -150,6 +150,26 @@ class LocalBlobStore:
         except OSError as exc:
             raise StorageUnavailableError(f"cannot delete under {self.root}: {exc}") from exc
 
+    async def list_folders(self, prefix: str = "") -> list[str]:
+        if prefix:
+            validate_prefix(prefix)
+
+        def scan() -> list[str]:
+            directory = self.root / prefix.rstrip("/") if prefix else self.root
+            if not directory.is_dir():
+                return []
+            with os.scandir(directory) as entries:
+                return sorted(
+                    f"{prefix}{entry.name}/"
+                    for entry in entries
+                    if entry.is_dir(follow_symlinks=False) and not entry.name.startswith(".")
+                )
+
+        try:
+            return await asyncio.to_thread(scan)
+        except OSError as exc:
+            raise StorageUnavailableError(f"cannot list {self.root}: {exc}") from exc
+
     async def signed_get_url(self, key: str, ttl_s: int = DEFAULT_SIGNED_URL_TTL_S) -> str:
         validate_key(key)
         token = self._signer.sign({"k": key}, timedelta(seconds=ttl_s))

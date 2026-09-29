@@ -41,10 +41,10 @@ def test_invalid_configuration_is_reported_per_variable() -> None:
     assert "Traceback" not in result.stderr
 
 
-def test_stub_commands_exit_2_with_milestone() -> None:
-    evaluation = run_cli("eval")
-    assert evaluation.returncode == 2
-    assert "M4" in evaluation.stderr
+def test_eval_runs_offline_on_the_seed_fixtures() -> None:
+    evaluation = run_cli("eval", "--model", "fake:seed", "--limit", "1")
+    assert evaluation.returncode == 0, evaluation.stderr
+    assert "Field accuracy" in evaluation.stdout
 
 
 def test_migrate_is_idempotent(migrated_database: str) -> None:

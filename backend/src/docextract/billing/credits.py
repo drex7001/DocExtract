@@ -1,5 +1,6 @@
 """Credits hook (ARCHITECTURE.md §14.4). An upload reserves its pages before the job is enqueued, in the
-same transaction; a failed extraction releases them (M4); the credit ledger itself arrives in M8
+same transaction; the pipeline commits the actual page count when the extraction finishes, or releases
+the reservation when it fails — in its persist transaction (M4). The credit ledger itself arrives in M8
 (core `billing/`, D-018).
 
 `NoopCredits` (`BILLING_PROVIDER=none`, every self-host): unlimited, nothing recorded beyond the
@@ -43,6 +44,14 @@ class Credits(Protocol):
         InsufficientCreditsError when the balance can't cover them."""
         ...
 
+    async def commit(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID, pages: int) -> None:
+        """Charge `pages` for a finished extraction, settling its reservation."""
+        ...
+
+    async def release(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID) -> None:
+        """Return a failed extraction's reservation (failures are never charged)."""
+        ...
+
     async def usage(self, session: AsyncSession, *, org_id: uuid.UUID, now: datetime) -> UsageSummary: ...
 
 
@@ -66,6 +75,12 @@ async def pages_used(session: AsyncSession, org_id: uuid.UUID, start: datetime, 
 
 class NoopCredits:
     async def reserve(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID, pages: int) -> None:
+        return None
+
+    async def commit(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID, pages: int) -> None:
+        return None
+
+    async def release(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID) -> None:
         return None
 
     async def usage(self, session: AsyncSession, *, org_id: uuid.UUID, now: datetime) -> UsageSummary:

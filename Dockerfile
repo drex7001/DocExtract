@@ -53,6 +53,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --all-pa
 FROM build AS dev
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --all-packages
 COPY templates/ templates/
+COPY eval/seed/ eval/seed/
 USER 10001:10001
 EXPOSE 8000
 ENTRYPOINT ["docextract"]
@@ -63,6 +64,8 @@ FROM base AS runtime
 COPY --from=build /app /app
 COPY --from=frontend /src/frontend/dist /app/frontend/dist
 COPY templates/ /app/templates/
+# Synthetic seed documents: the Fake provider's canned answers and `docextract eval` offline.
+COPY eval/seed/ /app/eval/seed/
 COPY LICENSE LICENSE-EE /app/
 ENV DOCEXTRACT_FRONTEND_DIST_DIR=/app/frontend/dist
 USER 10001:10001

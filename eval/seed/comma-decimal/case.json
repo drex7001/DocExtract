@@ -1,0 +1,5 @@
+{
+  "description": "German invoice: comma decimals, dot thousands separators, DD.MM.YYYY dates, EUR.",
+  "template": "invoice",
+  "input_route": "text"
+}

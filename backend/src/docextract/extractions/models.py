@@ -9,9 +9,21 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ARRAY, BigInteger, CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from docextract.db.base import Base, CreatedAt, UUIDv7PrimaryKey
@@ -64,6 +76,12 @@ class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
     approved_at: Mapped[datetime | None]
     approved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     deleted_at: Mapped[datetime | None]
+    # Pipeline (M4): page images stored under pages/, classification of `auto` uploads, LLM spend so far
+    # (the per-document cost cap spans retries), and since when every provider has been unavailable.
+    rendered_pages: Mapped[int] = mapped_column(server_default=text("0"))
+    classification: Mapped[dict[str, Any] | None]
+    llm_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default=text("0"))
+    unavailable_since: Mapped[datetime | None]
 
 
 class ExtractionResult(UUIDv7PrimaryKey, CreatedAt, Base):
@@ -77,6 +95,7 @@ class ExtractionResult(UUIDv7PrimaryKey, CreatedAt, Base):
     validation: Mapped[dict[str, Any] | None]
     provider: Mapped[str | None] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(128))
+    fallback_depth: Mapped[int | None]  # > 0: produced by a fallback route entry
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 

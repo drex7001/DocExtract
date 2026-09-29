@@ -77,6 +77,11 @@ class BlobStore(Protocol):
         """Delete every object under `prefix` (which must end with `/`); returns how many."""
         ...
 
+    async def list_folders(self, prefix: str = "") -> list[str]:
+        """The immediate "sub-folders" under `prefix` ("" = the root), each ending with `/`; used by
+        the orphan sweep to walk `org_*/ext_*/` without listing every object."""
+        ...
+
     async def signed_get_url(self, key: str, ttl_s: int = DEFAULT_SIGNED_URL_TTL_S) -> str:
         """A time-limited URL a browser or client can GET without other credentials."""
         ...

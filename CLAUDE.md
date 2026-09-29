@@ -24,8 +24,7 @@ Progress is tracked in `PROGRESS.md` (whole roadmap, phased). Update it whenever
 
 | Area | Choice |
 |---|---|
-| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.x async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI), Authlib + joserfc, argon2-cffi, pyotp, cryptography, httpx, obstore (S3/GCS/Azure), pypdfium2, python-multipart (streaming uploads, D-026), redis-py (Valkey rate limits, D-026) |
-| Later milestones | Pillow, pi-heif (not pillow-heif — D-012), pytesseract, PyYAML, OpenTelemetry, official `openai` / `anthropic` / `google-genai` SDKs |
+| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.x async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI), Authlib + joserfc, argon2-cffi, pyotp, cryptography, httpx, obstore (S3/GCS/Azure), pypdfium2, python-multipart (streaming uploads, D-026), redis-py (Valkey rate limits, D-026), Pillow + pi-heif (not pillow-heif — D-012) + pytesseract (OSD), PyYAML, official `openai` / `anthropic` / `google-genai` SDKs (their HTTP stack is `httpx2`), prometheus-client + OpenTelemetry (D-028) |
 | Frontend | React + TypeScript (`strict`), Vite, TanStack Router + Query, Tailwind v4, shadcn/ui, Recharts (M6+), `openapi-typescript` + `openapi-fetch` generated client |
 | Infra | PostgreSQL 16+ (data + queue + rate limits + breaker state), BlobStore (local / S3 / GCS / Azure), Valkey (optional rate-limit backend), Mailpit (dev only), SeaweedFS (optional S3 profile + S3 test suite) |
 | Tooling | ruff, mypy (strict on `src/`), pytest + pytest-asyncio, ESLint, Prettier, Vitest, Playwright (M6) |
@@ -55,7 +54,8 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     plugins.py               # docextract.plugins entry-point loader + PluginRegistry
     spa.py                   # serves the built SPA (frontend/dist) in production mode
     openapi_export.py        # writes openapi/public.json + openapi/internal.json
-    pdf.py                   # PDFium access behind the process-wide lock (page count; rendering in M4)
+    pdf.py                   # PDFium access behind the process-wide lock (the pipeline renders under it too)
+    evaluation.py            # `docextract eval`: runs the pipeline on case directories, §16 metrics
     api/                     # routers: v1 (public), internal (dashboard), health, docs (Scalar /docs,
                              #   /v1/openapi.json), spec.py (public/internal specs), limits.py (/v1 rate limits)
     db/                      # engine/session, Base, RLS helpers, migration helpers
@@ -63,22 +63,28 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     storage/                 # BlobStore protocol, local_store (+ /files routes), obstore_store, keys (§8.3)
     extractions/             # /v1/extractions routes, streaming upload, multipart reader, sniffing, service
     templates/               # definition model, compiler (portable schema), rules engine, built-ins, /v1/templates
-    billing/                 # credits hook (NoopCredits; ledger in M8), /v1/usage
+    llm/                     # base (types, error taxonomy), config (llm.yaml/pricing.yaml, both shipped here),
+                             #   schema_translate, router, breakers (provider_health), pricing, runtime,
+                             #   providers/ (openai, anthropic, gemini, openai_compat, fake), models (llm_calls)
+    pipeline/                # preprocess, prompting + prompts/*_NNN.md, engine (DB-free), worker (claim/persist), sweep
+    analytics/               # usage_daily + field_corrections models and rollup upserts (dashboards in M9)
+    observability/           # metrics (Prometheus, own listener), tracing (OpenTelemetry)
+    billing/                 # credits hook (NoopCredits: reserve/commit/release; ledger in M8), /v1/usage
     static/scalar/           # vendored Scalar bundle (scripts/vendor-scalar.sh)
-    auth/ orgs/ pipeline/ llm/ webhooks/ analytics/ email/
+    auth/ orgs/ webhooks/ email/
   migrations/                # Alembic (forward-only; revision ids 0001, 0002, …)
   tests/
 ee/                          # uv workspace member: package `docextract_ee` (LICENSE-EE)
 frontend/                    # React SPA (Vite); build output frontend/dist served by FastAPI
 templates/                   # builtin/<key>.json, template.schema.json (meta-schema), rule_tests.json (vectors)
 openapi/                     # public.json (public API snapshot), internal.json (dashboard client)
-eval/                        # golden-set harness; eval/golden/ is gitignored
+eval/                        # seed/ (synthetic cases, committed; scripts/make_seed_fixtures.py), golden/ (gitignored)
 deploy/                      # docker-compose.yml (self-host), docker-compose.dev.yml (dev overlay),
                              # docker-compose.s3.yml (SeaweedFS overlay for either), docker-compose.test.yml
                              # (test Postgres + SeaweedFS + Valkey + `tests`), postgres/init, .env.example, helm/, terraform/
 docs-site/                   # product docs (Markdown), licences.md
 scripts/                     # strip-ee.sh, test-community.sh, check_licences.py, check_coverage.py,
-                             # smoke-image.sh, smoke-compose.sh, vendor-scalar.sh (used by make targets and CI)
+                             # smoke-image.sh, smoke-compose.sh, vendor-scalar.sh, make_seed_fixtures.py
 .github/                     # workflows/ci.yml, workflows/api-contract.yml (oasdiff; SHA-pinned actions),
                              # dependabot.yml (3-day cooldown)
 compose.yaml                 # dev stack = deploy/docker-compose.yml + deploy/docker-compose.dev.yml
@@ -129,6 +135,9 @@ docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up          # dev
                                                 # DOCEXTRACT_S3_ACCESS_KEY_ID / _SECRET_ACCESS_KEY first)
 curl -H "Authorization: Bearer $KEY" -F file=@x.pdf http://localhost:8000/v1/extractions   # upload
 bash scripts/vendor-scalar.sh                   # re-vendor the pinned Scalar bundle (bump VERSION + INTEGRITY)
+uv run docextract eval --model fake:seed        # pipeline + §16 metrics on eval/seed, offline (docs-site/llm.md)
+uv run docextract eval --model openai:gpt-6-luna --cases eval/golden   # a real model on the golden set (costs money)
+uv run python scripts/make_seed_fixtures.py     # regenerate eval/seed (commit the result)
 ```
 
 Tests needing the Tesseract binary are marked `requires_tesseract` and skip locally when it is
@@ -168,7 +177,18 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   public contract is `openapi/public.json`: additive changes only (CI `api-contract`, `make api-diff`).
 - Storage: only through `BlobStore` (`app.state.blob_store`, `resources().blob_store`); keys from
   `storage/keys.py`; originals get `content_disposition="attachment"`; storage failures are
-  `StorageUnavailableError` → 503 `storage_unavailable`. PDFium only through `docextract.pdf` (lock).
+  `StorageUnavailableError` → 503 `storage_unavailable`. PDFium only under `docextract.pdf.PDFIUM_LOCK`.
+- LLM calls only through `Router.run(purpose, request, accept, budget)` (`resources().llm.router`): adapters
+  never retry (SDK `max_retries=0`), raise the `llm/base.py` error taxonomy (`retryable` / `unavailable`), and
+  receive the *portable* schema (they translate it). Model output is parsed with `jsonutil.loads` (Decimal) —
+  never from SDK objects that went through float. Prompts are files `pipeline/prompts/<name>_NNN.md` with
+  `PROMPT_VERSION`; changing one means a new version and an eval run. Every attempt becomes an `llm_calls` row.
+- Pipeline outcomes: document problems → `PipelineFailure(code)` (persisted, no retry); route unavailable →
+  re-defer with backoff (`_unavailable`); infrastructure errors propagate (Procrastinate retries, the last attempt
+  fails the extraction). Persist results, status, rollups and credits in one `tenant_session`.
+- Tests of the LLM layer use `tests/pipelineutil.py` (`fake_llm`, `pipeline_resources`, `run_pipeline`) and
+  scripted `FakeProvider.queue(...)`; adapters are tested against `httpx2.MockTransport` (openai, anthropic) /
+  `httpx.MockTransport` (google-genai).
 - Secrets at rest: `Keyring.encrypt(value, context="<table>.<column>:<row id>")`; register the
   column in `security/envelope.py` `ENCRYPTED_COLUMNS` so `rotate-keys` re-wraps it.
 - Emails: enqueue an `email` queue task that mints any link token itself; tokens go in the URL
@@ -228,3 +248,5 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-025 | M2 build choices: Authlib provides the OIDC protocol pieces (PKCE, ID-token claim validation) and joserfc (Authlib's JOSE backend, BSD-3) verifies signatures; discovery/JWKS/token calls use httpx directly because Authlib 1.8 deprecates its plain-httpx client integration (moving to a new `httpx2` package); ID tokens accept asymmetric algorithms only. Password policy: 10–256 characters, no composition rules. TTLs: verification link 48 h, reset link 1 h, invitation 7 days, 2FA login step 5 min, OIDC state 10 min. Settings ignore empty env vars (`env_ignore_empty`) so Compose `${VAR:-}` placeholders mean unset. Procrastinate 3.10 keeps a closed external pool after `close_async`; `open_queue()` forgets it so the queue can reopen in one process. Coverage traces greenlets (`concurrency = ["greenlet", "thread"]`), otherwise SQLAlchemy asyncio code is under-reported. React Query 5.10x deprecates `ensureQueryData`/`fetchQuery`: route guards use `queryClient.query()`. ESLint allows throwing TanStack Router's `Redirect`/`NotFoundError`. |
 | D-026 | M3 (approved 2026-09-29): **python-multipart** (Apache-2.0, pure Python push parser) replaces `streaming-form-data` for streaming uploads — the latter ships no Linux arm64 wheels (arm64 Docker hosts, Graviton); **redis-py** (`redis`, MIT) is the client for the optional Valkey rate-limit backend; the template compiler makes **every field nullable** in the portable schema (`required` is enforced by validation → `missing_required`, never by forcing the model to invent a value); an upload without `template` uses the org's `default_template` processing setting, which starts as the built-in `invoice` (`auto` only when requested). Interpretations: `DELETE /v1/extractions/{id}` purges files + results and keeps a metadata tombstone (usage, audit), 404 afterwards; `GET /v1/extractions/{id}` bucket 600/min per org, uploads 30/min, other `/v1` calls 120/min, unauthenticated 20/min per IP; `webhook_url` is refused with `invalid_webhook_url` until M5 (no default endpoint can exist yet, D-016); only the `invoice` built-in ships in M3 (the other three in M7). |
 | D-027 | M3 build choices: the Scalar bundle (4.3 MB, MIT) is committed in `static/scalar/`, pinned by npm SHA-512 in `scripts/vendor-scalar.sh` (the npm package has no LICENSE file; the MIT text comes from the repo); `/docs` runs under the SPA's CSP (Scalar's default fonts are blocked and fall back to system fonts). SeaweedFS runs as `weed mini -bucket=…` with its identity from `AWS_ACCESS_KEY_ID/SECRET` (no config file); `docker-compose.s3.yml` requires them (`${VAR:?}`). Ambient cloud credentials use the platforms' standard `AWS_*`/`GOOGLE_*`/`AZURE_*` variables (read by obstore) — the one exception to D-002; everything DocExtract reads is `DOCEXTRACT_*`. The Valkey limiter fails open (logged). Built-ins live in `templates/builtin/<key>.json`; the built-in with `is_default` is the platform default template. Validation: `passed` is false when any check fails or a required field is null; rules with null inputs are `skipped` (passed); null `add_equals` operands count as 0; format problems are checks with rule `format`; an approval with corrected data is stored even when rules fail (the human decides). `extractions.template_key` = the requested key or `auto` (classification updates it in M4); the test-key cap counts `created_at` under a per-org advisory lock. Idempotency compares the file SHA-256; an expired key is freed inside the insert transaction; a SECURITY DEFINER function purges expired keys. Findings: JSONB does not keep object key order; SQLAlchemy 2.1 wants `postgresql.distinct_on`; obstore raises the builtin `FileNotFoundError`; python-multipart can parse several parts per chunk, so part headers are snapshotted per event; `strip-ee.sh` uses `sed -i.bak` (BSD sed). FastAPI's default 422 responses are stripped from the public spec (D-019). |
+| D-028 | M4 (approved 2026-09-29): **Anthropic structured output is strict only when the schema fits** Anthropic's limits (≤ 16 union-typed, ≤ 24 optional parameters per request); larger templates (the built-in invoice has 21 nullable fields) use a forced tool call validated by the router like JSON-mode output; **prometheus-client** (Apache-2.0 + BSD-2) serves `/metrics` on a separate `DOCEXTRACT_METRICS_PORT` listener in every role, OpenTelemetry SDK traces go out over OTLP/HTTP only when the standard `OTEL_EXPORTER_OTLP_ENDPOINT` is set (standard `OTEL_*` names, like `AWS_*` in D-027); D-015's "FakeProvider auto-route only in self-host" = with no configured `extract` provider a self-host instance routes `classify`/`extract` to the Fake provider (canned answers for known documents, else all-null → review), doctor warns, cloud refuses to start. |
+| D-029 | M4 build notes. Model IDs and prices from the providers' docs on 2026-09-29: cheap `gpt-6-luna` / `claude-haiku-4-5` / `gemini-3.5-flash-lite`, mid `gpt-6-sol` / `claude-sonnet-5-5` / `gemini-3.8-flash` (Haiku 4.5 retires not before 2026-10-15; Gemini 3.8 Flash price rises 2027-01-01); none certified. `reasoning` gains `none` (GPT-6 has no `minimal`). The SDKs are majors newer than the spec's era: `openai` 3.x and `anthropic` 1.x run on `httpx2` (mock with `httpx2.MockTransport`); Anthropic's tool input is read from the raw body with `jsonutil.loads` so money keeps its digits; google-genai needs AFC disabled. Interpretations: `usage_daily` / `field_corrections` are written by the pipeline now (C.1 step 12; dashboards in M9) and approvals count corrected fields; an empty `classify` route → default template, empty `escalate` route → no escalation; classification below 0.6 → org `classify_fallback` (`default_template` default, or `not_a_document`); escalation keeps the answer with fewer `error` failures (tie → escalated); `review_mode=always` adds reason `review_always`; unavailability backoff = time since `unavailable_since`, clamped 30 s…15 min, give up after 24 h; per-org slots default 10 (`DOCEXTRACT_PIPELINE_ORG_CONCURRENCY`); run deadline 10 min (< 15-min stale claim); a duplicate job finding a fresh claim re-checks at claim + 15 min; stalled jobs (no worker heartbeat for 60 s) are retried by the scheduler every minute; the breaker's error-rate trigger needs ≥ 10 calls in the 60-s window; Procrastinate `max_attempts=2` (3 runs); the orphan sweep walks `org_*/ext_*/` folders (`BlobStore.list_folders`), dates them by their UUIDv7 and asks `live_extraction_ids()` (SECURITY DEFINER); failed runs record `rendered_pages`; Retry-After 30 while waiting for providers. Findings: SeaweedFS keeps empty "directories" listed after deletes; Tesseract OSD's `rotate` is corrected with `image.rotate(-rotate)`; `docextract eval` runs with placeholder DB settings when none are configured. |

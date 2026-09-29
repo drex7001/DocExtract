@@ -1,8 +1,10 @@
 """Per-process resources for task code: settings, the app-role database, the email backend, the
-platform blob store.
+platform blob store, credits, the job queue and the LLM runtime (router, providers, breakers).
 
 Opened by `run_worker` for the lifetime of a worker (including the embedded worker of `docextract
-all`). Task functions call `resources()`; tests open `worker_resources()` themselves.
+all`). Task functions call `resources()`; tests open `worker_resources()` themselves. The LLM runtime
+is built at startup, so an invalid llm.yaml — or, in cloud mode, uncertified models or no provider —
+stops the worker immediately (§10.6, D-028).
 """
 
 from __future__ import annotations
@@ -11,9 +13,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+from docextract.billing.credits import Credits, credits_for
 from docextract.config import Settings
 from docextract.db.engine import Database, app_database
 from docextract.email.backends import EmailBackend, backend_for
+from docextract.llm.breakers import PostgresBreakerStore
+from docextract.llm.runtime import LLMRuntime, open_runtime
+from docextract.queue.jobqueue import JobQueue, ProcrastinateJobQueue
 from docextract.security.envelope import Keyring
 from docextract.storage import BlobStore, open_blob_store
 
@@ -25,6 +31,9 @@ class WorkerResources:
     email: EmailBackend
     keyring: Keyring
     blob_store: BlobStore
+    credits: Credits
+    job_queue: JobQueue
+    llm: LLMRuntime
 
 
 _current: WorkerResources | None = None
@@ -38,21 +47,34 @@ def resources() -> WorkerResources:
 
 @asynccontextmanager
 async def worker_resources(
-    settings: Settings, *, email: EmailBackend | None = None, db: Database | None = None
+    settings: Settings,
+    *,
+    email: EmailBackend | None = None,
+    db: Database | None = None,
+    blob_store: BlobStore | None = None,
+    llm: LLMRuntime | None = None,
+    job_queue: JobQueue | None = None,
 ) -> AsyncIterator[WorkerResources]:
     global _current
     owns_db = db is None
+    database = db or app_database(settings)
+    owns_llm = llm is None
     opened = WorkerResources(
         settings=settings,
-        db=db or app_database(settings),
+        db=database,
         email=email or backend_for(settings),
         keyring=Keyring.from_settings(settings),
-        blob_store=open_blob_store(settings),
+        blob_store=blob_store or open_blob_store(settings),
+        credits=credits_for(settings),
+        job_queue=job_queue or ProcrastinateJobQueue(),
+        llm=llm or open_runtime(settings, store=PostgresBreakerStore(database)),
     )
     previous, _current = _current, opened
     try:
         yield opened
     finally:
         _current = previous
+        if owns_llm:
+            await opened.llm.aclose()
         if owns_db:
             await opened.db.dispose()

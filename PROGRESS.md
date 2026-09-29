@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 | Phase | Goal | Milestones | Status |
 |---|---|---|---|
 | **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs ✅ | ✅ |
-| **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router · M5 Webhooks | 🟡 |
+| **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks | 🟡 |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core · M7 Templates UI | ⬜ |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) · M9 Dashboards | ⬜ |
 | **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
@@ -188,18 +188,82 @@ Deferred / follow-ups: periodic orphan-blob sweep (D-020; delete-on-failure is i
 storage writes; template `regex` rules run Python `re` on built-in patterns only — decide ReDoS protection before custom
 templates (M7); per-org BYO storage (M10); Scalar's font console noise (blocked by CSP, harmless).
 
-### M4 Pipeline & LLM router ⬜
+### M4 Pipeline & LLM router ✅ (branch `m4-pipeline-llm-router`, PR #9)
 
-- ⬜ Procrastinate `process_extraction` + full Appendix C.1 pipeline (claim, preprocess, route, classify, extract, parse, validate, escalate, decide, single-transaction persist)
-- ⬜ Preprocessing: pypdfium2 render 200 DPI / ≤ 2,000 px, text-layer quality check (incl. PUA/control chars, D-020), EXIF transpose, pi-heif, Tesseract OSD
-- ⬜ Provider adapters: OpenAI, Anthropic, Gemini, OpenAI-compatible, Fake; schema-translation tests for every built-in template
-- ⬜ Router: fallback chain, retries only for transient errors, breakers (Postgres `provider_health`), cost cap, certified models, escalation kept separate (D-015)
-- ⬜ `llm.yaml` (+ `providers:` block) and `pricing.yaml` with current model IDs/prices looked up from provider docs
-- ⬜ Per-org concurrency slots, stale/stalled job recovery, graceful shutdown
-- ⬜ Router tests: timeout → fallback; 3 providers down → job stays queued, no loss; breaker open/half-open/close; auth error skips retries + alerts; schema-invalid → repair → fallback
-- ⬜ `docextract eval` on seed fixtures printing §16 metrics
-- ⬜ Fixtures: born-digital PDF, scan without text layer, rotated photo, encrypted PDF, broken text layer, credit note, comma-decimal invoice, injected-instructions invoice
-- ⬜ doctor LLM pings; OpenTelemetry + Prometheus metrics
+Decisions: D-015, D-019, D-020, D-028 (kickoff: Anthropic strict-if-it-fits, prometheus-client + OTel traces,
+auto-route to Fake without a provider in self-host), D-029 (build notes, model IDs).
+Exit: a queued extraction is processed end to end by a worker — preprocessing, (classification), extraction through
+the router with fallback/breakers/budget, validation, escalation, decision — and persisted in one transaction; page
+images are served; `docextract eval` prints the §16 metrics on the seed fixtures; doctor pings providers; metrics and
+traces are exported.
+
+- ✅ **Dependencies** — Pillow, pi-heif, pytesseract, PyYAML, `openai` 3.x, `anthropic` 1.x, `google-genai` 2.x,
+  prometheus-client, OpenTelemetry (api, sdk, OTLP/HTTP exporter); transitive `httpx2` noted.
+  *Proof: `check_licences.py` (76 direct deps), `test_supply_chain.py`, pip-audit + npm audit clean.*
+- ✅ **Migration 0004** — `llm_calls`, `usage_daily`, `field_corrections` (tenant RLS), `provider_health` (shared breaker
+  state), extraction columns (`rendered_pages`, `classification`, `llm_cost_usd`, `unavailable_since`),
+  `extraction_results.fallback_depth`, SECURITY DEFINER `live_extraction_ids()` for the orphan sweep.
+  *Proof: `test_rls.py`, `test_migrations.py` (models ↔ migrations), `test_pipeline.py` (RLS on the new tables).*
+- ✅ **LLM configuration** — `llm/llm.yaml` (`providers:` block, routes, policy, `certified_models_only`) and
+  `llm/pricing.yaml` (model IDs + prices from the providers' docs, 2026-09-29, `certified` + `eval_report`),
+  `${DOCEXTRACT_*}` interpolation, unconfigured providers dropped, Fake auto-route in self-host / refusal in cloud.
+  *Proof: `test_llm_config.py` (13).*
+- ✅ **Schema translation** — OpenAI (strict), Anthropic (strict when ≤ 16 union / ≤ 24 optional parameters, else a forced
+  tool, D-028), Gemini (nullable enum → `anyOf`), OpenAI-compatible (json_schema or JSON mode).
+  *Proof: `test_schema_translate.py` (8) on every built-in template.*
+- ✅ **Provider adapters** — OpenAI (Responses API, `store: false`), Anthropic (Messages; tool input parsed from the raw
+  body so money keeps its digits), Gemini (google-genai, AFC off), OpenAI-compatible (Chat Completions), Fake
+  (scripted / canned by document hash / all-null); SDK retries off. *Proof: `test_providers.py` (35) against mocked
+  HTTP — request shape, images + detail, reasoning mapping, usage, refusal/truncation, every status → error class.*
+- ✅ **Router** — fallback chain (≤ `max_fallback_depth`), 2 in-provider retries (1 s, 3 s ± 25 %) for transient errors
+  only, one repair on invalid output, per-document cost cap, escalation separate, `llm_calls` records.
+  *Proof: `test_router.py` (14) — timeout → fallback; three providers down → `unavailable`; auth error skips retries and
+  alerts; schema-invalid → repair → fallback; cost cap stops fallback; open breaker skips.*
+- ✅ **Circuit breakers** — open on 5 consecutive failures or ≥ 50 % errors over the last 20 calls in 60 s (≥ 10 calls),
+  open 60 s, one half-open probe across workers, re-open 120 s doubling to 10 min, `provider_health` shared.
+  *Proof: `test_breakers.py` (9) — open / half-open / close, doubling, window expiry, two workers converge through
+  Postgres, exclusive and reclaimable probe, database-down fallback.*
+- ✅ **Preprocessing** — PDF (encrypted / corrupt / > 10 pages, text-layer quality incl. PUA/control chars, render
+  200 DPI with long edge ≤ 2,000 px), images (60 MP cap, EXIF transpose, HEIC via pi-heif, Tesseract OSD at
+  confidence ≥ 2.0, JPEG 85), route text / image / mixed. *Proof: `test_preprocess.py` (20) on the seed fixtures,
+  a mixed PDF, odd page sizes, EXIF, HEIC, 60 MP, rotated photo (Tesseract).*
+- ✅ **Pipeline** — Appendix C.1 end to end; prompts `system_001.md` / `classify_001.md` (`prompt_version` 1, untrusted
+  template text and page text delimited); persist in one transaction (results, status, `llm_calls`, `usage_daily`,
+  field-correction baselines, credits commit/release). *Proof: `test_pipeline.py` (31) — born-digital / scan / comma
+  decimals / credit note, fallback reported, injection caught + escalation recovers, review modes, missing required,
+  classification (pick, low confidence, `not_a_document`), every failure code, cost cap, money exact on the wire.*
+- ✅ **Worker robustness** — per-org slots (advisory locks on a dedicated connection, else +15 s), unavailability
+  re-defer with backoff up to 24 h then `provider_unavailable`, infrastructure errors → `queued` + Procrastinate retry
+  (3 runs) then `extraction_failed`, cancellation → requeue with a new job, 10-min deadline, duplicate jobs re-check at
+  stale time, scheduler retries stalled jobs and publishes queue depth. *Proof: `test_pipeline.py` (outage, recovery,
+  retries, cancellation, deadline, idempotent claim, busy claim, slots, delete mid-run; a real Procrastinate worker),
+  `test_observability.py` (stalled-job task, queue depth).*
+- ✅ **Page images** — `GET /v1/extractions/{id}/pages/{n}` → 302 to a five-minute signed URL (503 when storage is down).
+  *Proof: `test_pipeline.py` (redirect + fetched JPEG, 404 beyond the document); oasdiff: additive.*
+- ✅ **Orphan-blob sweep** (deferred from M3, D-020) — hourly; `BlobStore.list_folders`, UUIDv7 age > 1 h,
+  `live_extraction_ids()`. *Proof: `test_storage.py` on local and S3 (SeaweedFS).*
+- ✅ **Eval** — `docextract eval` (`--cases`, `--route`, `--model provider:model`, `--no-escalation`, `--limit`, `--json`,
+  `--fail-under`); eight synthetic seed cases in `eval/seed/` from `scripts/make_seed_fixtures.py`, each with canned
+  Fake answers. *Proof: `test_eval.py` (4): 100 % field accuracy / recall / precision, 1/1 expected failure, the
+  injection case escalated; string amounts and row order in scoring; CLI exit codes.*
+- ✅ **Doctor + observability** — doctor `llm` check (config errors fail, no provider warns, 1-token ping per distinct
+  model); `/metrics` on `DOCEXTRACT_METRICS_PORT` in every role (HTTP by route template, LLM calls/cost/tokens,
+  breakers, extractions, pages, queue depth); OTLP traces (HTTP, pipeline stages, LLM calls).
+  *Proof: `test_doctor.py`, `test_observability.py` (7).*
+- ✅ **Docs** — `docs-site/llm.md` (keys, routes, local models, failure behaviour, certification, eval, org processing
+  settings, monitoring, data sent), `docs-site/api.md` (processing, failure codes, page images), `eval/README.md`.
+- ✅ **End to end** on `docker compose up` (dev image, no provider key → Fake with canned seed answers): four seed
+  documents uploaded with curl → `completed` (text route, `165.20` exact), `needs_review` (injection caught by
+  `totals_add`), rotated photo `completed` (upright page image served via the redirect), encrypted → `failed`
+  `pdf_encrypted`; doctor all green except the expected dev-secrets and no-provider warnings; `/metrics` inside the
+  container; `docextract eval` in the container. Runtime image read-only: migrate, doctor, eval. `make smoke` green.
+
+Deferred / follow-ups: nightly eval against certified models in CI (needs a golden set and provider keys as secrets;
+M11); BYO LLM keys (`llm_credentials`, M10); org processing settings UI + FakeProvider banner (M6); the other three
+built-in templates (M7); webhook deliveries join the persist transaction (M5); `usage_daily` backfill and dashboards
+(M9); ReDoS protection for custom `regex` rules (M7, from M3). No real-provider call was made in this session (no API
+keys): the adapters are verified against the documented request/response shapes with mocked HTTP; run
+`docextract doctor` with keys set to confirm each model answers.
 
 ### M5 Webhooks ⬜
 
@@ -236,7 +300,7 @@ templates (M7); per-org BYO storage (M10); Scalar's font console noise (blocked 
 
 ### M9 Dashboards ⬜
 
-- ⬜ Rollups (`usage_daily`, `field_corrections`) in the persist transaction + hourly backfill
+- ⬜ Rollups: `usage_daily` / `field_corrections` are written by the pipeline and approvals since M4; add the hourly backfill
 - ⬜ Customer Overview, Quality (field correction rate), Usage pages (Recharts)
 - ⬜ Operator `/admin`: business (MRR, churn, margin per org), operations (queue, failure codes, breakers, fallback rate, spend spike), tools (read-only impersonation, credit adjustments, overrides, requeue, provider kill-switch) — all audited
 
@@ -308,3 +372,13 @@ templates (M7); per-org BYO storage (M10); Scalar's font console noise (blocked 
   idempotency key blocked reuse until purged; `strip-ee.sh` was GNU-sed only. PR #8. Dependabot's five
   major-upgrade PRs (#3–#7: Python 3.14, Node 26, PostgreSQL 18, TypeScript 7) conflicted with D-022/D-023 and were
   closed; `dependabot.yml` now ignores those majors. Next: M4 Pipeline & LLM router.
+- 2026-09-29 — M4 started on branch `m4-pipeline-llm-router`. Kickoff (D-028): Anthropic's strict output caps
+  union-typed parameters at 16 (the invoice has 21 nullable fields) → strict only when the schema fits, else a
+  forced tool validated by the router; prometheus-client `/metrics` on its own port + OpenTelemetry traces over
+  OTLP; self-host without a provider key routes to the Fake provider. Model IDs and prices looked up in the
+  providers' docs (D-029): GPT-6 luna/sol, Claude Haiku 4.5 / Sonnet 5.5, Gemini 3.5 Flash-Lite / 3.8 Flash.
+- 2026-09-29 — M4 done: LLM layer (config, pricing, schema translation, five adapters, router, breakers), pipeline
+  (preprocess, prompts, DB-free engine, worker with slots / backoff / retries / recovery, persist, orphan sweep),
+  migration 0004, page-image redirect, doctor LLM check, metrics + traces, `docextract eval` with eight synthetic seed
+  cases. 678 backend tests pass (community build 676), coverage 91 %, frontend 27; audit clean; oasdiff additive;
+  dev stack end to end on the Fake provider; runtime image read-only green; `make smoke` green.

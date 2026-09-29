@@ -84,7 +84,9 @@ export interface paths {
     };
     /**
      * Get a page image
-     * @description Redirects to the rendered page image. Pages are rendered by the processing pipeline.
+     * @description Redirects to a short-lived URL of the rendered page image (JPEG, long edge at most 2,000 px).
+     *     Pages exist once the processing pipeline has rendered them; before that, and for pages beyond the
+     *     document, this is 404.
      */
     get: operations["getExtractionPage"];
     put?: never;
@@ -2001,6 +2003,15 @@ export interface operations {
       };
       /** @description `rate_limited` */
       429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      /** @description `storage_unavailable` */
+      503: {
         headers: {
           [name: string]: unknown;
         };

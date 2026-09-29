@@ -1,0 +1,5 @@
+{
+  "description": "Password-protected PDF: fails with pdf_encrypted, nothing charged.",
+  "template": "invoice",
+  "failure_code": "pdf_encrypted"
+}

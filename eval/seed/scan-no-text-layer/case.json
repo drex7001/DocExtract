@@ -1,0 +1,5 @@
+{
+  "description": "Scanned invoice: a PDF page that is only an image (image route).",
+  "template": "invoice",
+  "input_route": "image"
+}

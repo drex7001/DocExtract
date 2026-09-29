@@ -12,6 +12,7 @@ from docextract.templates.service import ResolvedTemplate
 # Version of the response format (D-019), not of the API.
 SCHEMA_VERSION = "1.0"
 POLL_AFTER_S = 3
+POLL_WHILE_DEGRADED_S = 30
 
 
 def public_id(extraction: Extraction) -> str:
@@ -19,8 +20,14 @@ def public_id(extraction: Extraction) -> str:
 
 
 def represent(
-    extraction: Extraction, template: ResolvedTemplate | None, result: ExtractionResult | None
+    extraction: Extraction,
+    template: ResolvedTemplate | None,
+    result: ExtractionResult | None,
+    machine: ExtractionResult | None = None,
 ) -> dict[str, Any]:
+    """`result`: the data returned (corrected, else validated); `machine`: the pipeline's validated
+    result, which `meta` describes."""
+    machine = machine or result
     body: dict[str, Any] = {
         "id": public_id(extraction),
         "status": extraction.status,
@@ -39,9 +46,9 @@ def represent(
         "review": {"required": extraction.status == "needs_review", "reasons": list(extraction.review_reasons)},
         "metadata": extraction.meta_data,
         "meta": {
-            "provider": result.provider if result else None,
-            "model": result.model if result else None,
-            "fallback": None,  # recorded by the router from M4
+            "provider": machine.provider if machine else None,
+            "model": machine.model if machine else None,
+            "fallback": (machine.fallback_depth or 0) > 0 if machine and machine.provider else None,
             "schema_version": SCHEMA_VERSION,
         },
         "created_at": extraction.created_at,
@@ -58,5 +65,9 @@ def represent(
 
 
 def poll_headers(extraction: Extraction) -> dict[str, str]:
-    """`Retry-After: 3` while the extraction is still running (Appendix A.1)."""
-    return {"Retry-After": str(POLL_AFTER_S)} if extraction.status in RUNNING_STATUSES else {}
+    """`Retry-After: 3` while the extraction is still running (Appendix A.1); longer while it waits for
+    an LLM provider to come back (degraded mode, §18)."""
+    if extraction.status not in RUNNING_STATUSES:
+        return {}
+    waiting = extraction.status == "queued" and extraction.unavailable_since is not None
+    return {"Retry-After": str(POLL_WHILE_DEGRADED_S if waiting else POLL_AFTER_S)}

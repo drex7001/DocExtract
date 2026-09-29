@@ -1,0 +1,5 @@
+{
+  "description": "PDF whose text layer is (cid:) garbage over a readable page image: the layer is rejected (image route).",
+  "template": "invoice",
+  "input_route": "image"
+}
