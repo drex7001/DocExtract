@@ -119,7 +119,7 @@ Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
 
 ## Phase 2 — Extraction engine
 
-### M3 Storage & ingest ✅ (branch `m3-storage-ingest` — PR to open, awaiting CI + merge)
+### M3 Storage & ingest ✅ (branch `m3-storage-ingest`, PR #8)
 
 Decisions: D-014, D-016, D-020, D-026 (python-multipart, redis-py, all-nullable schema, org default template), D-027 (build notes).
 Exit: a live API key can upload a PDF/image through `/v1`, the file lands in the configured BlobStore under the §8.3
@@ -305,5 +305,6 @@ templates (M7); per-org BYO storage (M10); Scalar's font console noise (blocked 
   limits (Postgres + Valkey), Scalar `/docs`, oasdiff CI gate. Backend 530 passed (community 528), frontend 27; coverage
   91 % (templates 97.5, billing 98.4, auth 92.5); audit clean; `make smoke` green; end to end on the dev stack with S3.
   Found and fixed along the way: multipart part headers overwritten when one chunk held several parts; an expired
-  idempotency key blocked reuse until purged; `strip-ee.sh` was GNU-sed only. PR not opened yet: `gh` needs
-  `gh auth login` on this workstation. Next: M4 Pipeline & LLM router.
+  idempotency key blocked reuse until purged; `strip-ee.sh` was GNU-sed only. PR #8. Dependabot's five
+  major-upgrade PRs (#3–#7: Python 3.14, Node 26, PostgreSQL 18, TypeScript 7) conflicted with D-022/D-023 and were
+  closed; `dependabot.yml` now ignores those majors. Next: M4 Pipeline & LLM router.
