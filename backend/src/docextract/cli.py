@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import click
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from docextract import __version__
 from docextract.config import MissingSettingError, Settings, format_settings_error, get_settings
@@ -276,12 +276,89 @@ def rotate_keys(dry_run: bool) -> None:
 
 
 @main.command("eval")
-@click.option("--route", default="extract", show_default=True)
-@click.option("--model", default=None, help="provider:model to evaluate.")
-def eval_(route: str, model: str | None) -> None:
-    """Run the golden-set evaluation (implemented in M4)."""
-    click.echo("eval is implemented in milestone M4 (pipeline & LLM router).", err=True)
-    sys.exit(2)
+@click.option(
+    "--cases",
+    "cases_dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=None,
+    help="Directory of cases (default: eval/golden when it has cases, else the seed fixtures in eval/seed).",
+)
+@click.option(
+    "--route",
+    type=click.Choice(["classify", "extract", "escalate"]),
+    default="extract",
+    show_default=True,
+    help="Route that --model replaces.",
+)
+@click.option(
+    "--model", default=None, help="provider:model from llm.yaml to evaluate, e.g. openai:gpt-6-luna or fake:seed."
+)
+@click.option("--no-escalation", is_flag=True, help="Measure the first answer only.")
+@click.option("--limit", type=int, default=None, help="Only the first N cases.")
+@click.option("--json", "as_json", is_flag=True, help="Machine-readable output.")
+@click.option(
+    "--fail-under", type=float, default=None, help="Exit 1 when field accuracy (0-1) is below this (CI gate)."
+)
+def eval_(
+    cases_dir: Path | None,
+    route: str,
+    model: str | None,
+    no_escalation: bool,
+    limit: int | None,
+    as_json: bool,
+    fail_under: float | None,
+) -> None:
+    """Run the pipeline on evaluation cases and print field accuracy, line-item recall/precision,
+    validation pass rate, auto-completion rate, cost per 1k pages and latency (ARCHITECTURE.md §16).
+    Calls real providers (and costs money) unless --model fake:…; no database is needed."""
+    from docextract.config import SEED_FIXTURES_DIR
+    from docextract.evaluation import render, run_eval
+    from docextract.llm.config import LLMConfigError
+    from docextract.logs import configure_logging
+
+    try:
+        settings = get_settings()
+    except ValidationError:
+        # The evaluation touches no database and signs nothing: placeholders for those settings only
+        # (anything else invalid in the environment still fails below).
+        try:
+            settings = Settings(
+                database_url="postgresql://eval@localhost/unused",
+                secret_key=SecretStr("eval-only-" + "x" * 32),
+                encryption_master_key=SecretStr("eval-only-" + "y" * 32),
+            )
+        except ValidationError as exc:
+            click.echo(format_settings_error(exc), err=True)
+            sys.exit(2)
+    configure_logging("WARNING", settings.log_format)
+    if cases_dir is None:
+        golden = SEED_FIXTURES_DIR.parent / "golden"
+        cases_dir = golden if golden.is_dir() and any(golden.glob("*/document.*")) else SEED_FIXTURES_DIR
+    try:
+        report = asyncio.run(
+            run_eval(
+                settings,
+                cases_dir,
+                purpose=route,  # type: ignore[arg-type]
+                model=model,
+                escalation=not no_escalation,
+                limit=limit,
+            )
+        )
+    except (LLMConfigError, FileNotFoundError, ValueError) as exc:
+        click.echo(str(exc), err=True)
+        sys.exit(2)
+    if as_json:
+        from docextract import jsonutil
+
+        click.echo(jsonutil.dumps_str(report.as_json()))
+    else:
+        click.echo(f"Cases: {cases_dir}")
+        click.echo(render(report))
+    accuracy = report.summary()["field_accuracy"]
+    if fail_under is not None and (accuracy is None or float(accuracy) < fail_under):
+        click.echo(f"Field accuracy {accuracy} is below {fail_under}.", err=True)
+        sys.exit(1)
 
 
 if __name__ == "__main__":  # pragma: no cover

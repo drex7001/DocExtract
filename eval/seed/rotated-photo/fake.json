@@ -1,0 +1,36 @@
+{
+  "extract": {
+    "invoice_number": "CH-00918",
+    "invoice_date": "2026-09-20",
+    "due_date": null,
+    "currency": "USD",
+    "vendor": {
+      "name": "Corner Hardware Co",
+      "tax_id": null,
+      "address": "5 Elm Street, Springfield"
+    },
+    "buyer": {
+      "name": "Example Corp",
+      "tax_id": null,
+      "address": "400 Market Street, Riverton"
+    },
+    "line_items": [
+      {
+        "description": "Hammer",
+        "quantity": 1,
+        "unit_price": 24.90,
+        "amount": 24.90
+      },
+      {
+        "description": "Box of screws",
+        "quantity": 3,
+        "unit_price": 6.50,
+        "amount": 19.50
+      }
+    ],
+    "subtotal": 44.40,
+    "discount_total": null,
+    "tax_total": 3.55,
+    "total": 47.95
+  }
+}

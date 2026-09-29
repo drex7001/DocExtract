@@ -1,0 +1,36 @@
+{
+  "extract": {
+    "invoice_number": "INV-2026-0419",
+    "invoice_date": "2026-09-14",
+    "due_date": "2026-10-14",
+    "currency": "USD",
+    "vendor": {
+      "name": "Acme Supplies Ltd",
+      "tax_id": "123456789-7000",
+      "address": "12 Main St, Springfield"
+    },
+    "buyer": {
+      "name": "Example Corp",
+      "tax_id": null,
+      "address": "400 Market Street, Riverton"
+    },
+    "line_items": [
+      {
+        "description": "A4 Paper 80gsm",
+        "quantity": 10,
+        "unit_price": 12.50,
+        "amount": 125.00
+      },
+      {
+        "description": "Delivery",
+        "quantity": null,
+        "unit_price": null,
+        "amount": 15.00
+      }
+    ],
+    "subtotal": 140.00,
+    "discount_total": null,
+    "tax_total": 25.20,
+    "total": 165.20
+  }
+}

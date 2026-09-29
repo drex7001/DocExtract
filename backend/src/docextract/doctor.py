@@ -1,8 +1,8 @@
 """`docextract doctor`: validate configuration and dependencies, fail fast with actionable messages
 (ARCHITECTURE.md §5 — the most important command for self-hosters).
 
-Checks are async callables returning a `CheckResult`. Later milestones and plugins add their own
-(LLM pings M4) via `PluginRegistry.add_doctor_check`.
+Checks are async callables returning a `CheckResult`; plugins add their own via
+`PluginRegistry.add_doctor_check`.
 """
 
 from __future__ import annotations
@@ -308,6 +308,59 @@ async def check_storage(ctx: DoctorContext) -> CheckResult:
     return CheckResult(name, Status.OK, f"{store.description} is writable (probe written, read back, deleted)")
 
 
+LLM_PING_TIMEOUT_S = 30
+
+
+async def check_llm(ctx: DoctorContext) -> CheckResult:
+    """llm.yaml / pricing.yaml resolve for this deployment, and each configured (provider, model) answers
+    a minimal call (ARCHITECTURE.md §5)."""
+    from docextract.llm.config import FAKE, LLMConfigError, load_llm_config
+    from docextract.llm.runtime import build_runtime
+
+    name = "llm"
+    hint = "See docs-site/llm.md (provider keys: DOCEXTRACT_OPENAI_API_KEY, _ANTHROPIC_, _GEMINI_; llm.yaml)."
+    try:
+        config = load_llm_config(ctx.settings)
+    except LLMConfigError as exc:
+        return CheckResult(name, Status.FAIL, f"LLM configuration: {exc}", hint)
+    if config.auto_fake:
+        return CheckResult(
+            name,
+            Status.WARN,
+            "no LLM provider is configured: documents are processed by the Fake provider and come back empty",
+            "Set a provider key such as DOCEXTRACT_OPENAI_API_KEY, or point llm.yaml at a local model. " + hint,
+        )
+    runtime = build_runtime(config)
+    failures: list[str] = []
+    reachable: list[str] = []
+    try:
+        for entry in config.entries():
+            if entry.provider == FAKE:
+                continue
+            try:
+                async with asyncio.timeout(LLM_PING_TIMEOUT_S):
+                    await runtime.providers[entry.provider].ping(entry.model)
+            except Exception as exc:
+                error = getattr(exc, "message", None) or str(exc) or type(exc).__name__
+                failures.append(f"{entry.label}: {error[:200]}")
+            else:
+                reachable.append(entry.label)
+    finally:
+        await runtime.aclose()
+    if failures:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"{len(failures)} model(s) failed a test call: {'; '.join(failures)}",
+            "Check the API key, the model id (retired models answer 404) and network access. " + hint,
+        )
+    skipped = [note for note in config.notes if "skipped" in note]
+    message = f"{len(reachable)} model(s) answered: {', '.join(reachable)}"
+    if skipped:
+        message += f" ({len(skipped)} route entries skipped: no key)"
+    return CheckResult(name, Status.OK, message)
+
+
 BUILTIN_CHECKS: list[Check] = [
     check_secrets,
     check_database_app,
@@ -320,6 +373,7 @@ BUILTIN_CHECKS: list[Check] = [
     check_encryption,
     check_email,
     check_tesseract,
+    check_llm,
 ]
 
 

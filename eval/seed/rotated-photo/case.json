@@ -1,0 +1,5 @@
+{
+  "description": "Phone photo turned 90 degrees, no EXIF orientation: Tesseract OSD rotates it upright.",
+  "template": "invoice",
+  "input_route": "image"
+}

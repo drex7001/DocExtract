@@ -1,0 +1,36 @@
+{
+  "extract": {
+    "invoice_number": "NW-7731",
+    "invoice_date": "2026-08-03",
+    "due_date": "2026-09-02",
+    "currency": "GBP",
+    "vendor": {
+      "name": "Northwind Office Furniture",
+      "tax_id": "GB 123 4567 89",
+      "address": "8 Dock Road, Bristol BS1 4ND"
+    },
+    "buyer": {
+      "name": "Harbor Works Inc.",
+      "tax_id": null,
+      "address": "22 Pier Street, Seattle"
+    },
+    "line_items": [
+      {
+        "description": "Ergonomic office chair",
+        "quantity": 4,
+        "unit_price": 189.00,
+        "amount": 756.00
+      },
+      {
+        "description": "Standing desk",
+        "quantity": 2,
+        "unit_price": 420.00,
+        "amount": 840.00
+      }
+    ],
+    "subtotal": 1596.00,
+    "discount_total": null,
+    "tax_total": 319.20,
+    "total": 1915.20
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "extract": {
+    "invoice_number": "RE-2026-88",
+    "invoice_date": "2026-09-15",
+    "due_date": "2026-10-15",
+    "currency": "EUR",
+    "vendor": {
+      "name": "Rhein Elektronik GmbH",
+      "tax_id": "DE123456789",
+      "address": "Hafenstrasse 7, 20457 Hamburg"
+    },
+    "buyer": {
+      "name": "Aster Logistics BV",
+      "tax_id": "NL009876543B01",
+      "address": "Keizersgracht 120, 1015 CW Amsterdam"
+    },
+    "line_items": [
+      {
+        "description": "Sensormodul",
+        "quantity": 3,
+        "unit_price": 49.95,
+        "amount": 149.85
+      },
+      {
+        "description": "Kalibrierung",
+        "quantity": 1,
+        "unit_price": 1080.00,
+        "amount": 1080.00
+      }
+    ],
+    "subtotal": 1229.85,
+    "discount_total": null,
+    "tax_total": 233.67,
+    "total": 1463.52
+  }
+}
