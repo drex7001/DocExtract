@@ -11,6 +11,8 @@ from collections.abc import Iterable
 from procrastinate.app import WorkerOptions
 
 from docextract.config import Settings
+from docextract.observability.metrics import start_metrics_server
+from docextract.observability.tracing import configure_tracing, shutdown_tracing
 from docextract.queue.app import open_queue
 from docextract.queue.resources import worker_resources
 
@@ -33,5 +35,12 @@ async def run_worker(
     }
     if queues is not None:  # omitted = every queue
         options["queues"] = list(queues)
-    async with worker_resources(settings), open_queue(settings, max_pool_size=concurrency + 2) as app:
-        await app.run_worker_async(**options)
+    if not settings.embedded_worker:  # `all` starts these with the API
+        configure_tracing(settings, role=name)
+        start_metrics_server(settings.metrics_port, settings.metrics_host)
+    try:
+        async with worker_resources(settings), open_queue(settings, max_pool_size=concurrency + 2) as app:
+            await app.run_worker_async(**options)
+    finally:
+        if not settings.embedded_worker:
+            shutdown_tracing()

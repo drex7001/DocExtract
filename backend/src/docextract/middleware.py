@@ -9,12 +9,16 @@ import time
 from collections.abc import Sequence
 
 import structlog
+from fastapi.routing import iter_route_contexts
+from opentelemetry import trace
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from docextract.errors import error_body
 from docextract.ids import new_request_id
 from docextract.logs import get_logger
+from docextract.observability import metrics
+from docextract.observability.tracing import tracer
 from docextract.requestctx import request_id_var
 from docextract.responses import DecimalJSONResponse
 
@@ -45,6 +49,25 @@ def content_security_policy(extra_img_src: Sequence[str] = ()) -> str:
 CONTENT_SECURITY_POLICY = content_security_policy()
 
 
+def route_template(scope: Scope) -> str:
+    """The matched route's full path template (`/v1/extractions/{extraction_id}`), for metric labels
+    with bounded cardinality. FastAPI keeps included routers nested, so the route object alone only
+    knows its path relative to its router; the app's flattened route list maps it to the full one."""
+    route = scope.get("route")
+    if route is None:
+        return "unmatched"
+    app = scope.get("app")
+    state = getattr(app, "state", None)
+    templates: dict[int, str] | None = getattr(state, "route_templates", None) if state is not None else None
+    if templates is None and app is not None:
+        templates = {
+            id(ctx.original_route): ctx.path_format or ctx.path or "" for ctx in iter_route_contexts(app.routes)
+        }
+        if state is not None:
+            state.route_templates = templates
+    return (templates or {}).get(id(route)) or getattr(route, "path", None) or "unmatched"
+
+
 class RequestContextMiddleware:
     """Assigns a request id to every HTTP request, echoes it in `X-Request-Id`, writes the access
     log line, and turns unhandled exceptions into an Appendix A.2 `internal_error` response."""
@@ -71,8 +94,14 @@ class RequestContextMiddleware:
                 MutableHeaders(scope=message)["X-Request-Id"] = request_id
             await send(message)
 
+        span = tracer.start_span(
+            f"HTTP {scope['method']}",
+            kind=trace.SpanKind.SERVER,
+            attributes={"http.request.method": scope["method"], "url.path": scope["path"]},
+        )
         try:
-            await self.app(scope, receive, send_with_request_id)
+            with trace.use_span(span, end_on_exit=False):
+                await self.app(scope, receive, send_with_request_id)
         except Exception:
             log.exception("unhandled_exception", method=scope["method"], path=scope["path"])
             if response_status is not None:
@@ -80,7 +109,16 @@ class RequestContextMiddleware:
             response = DecimalJSONResponse(error_body("internal_error", "Internal server error."), status_code=500)
             await response(scope, receive, send_with_request_id)
         finally:
-            duration_ms = round((time.perf_counter() - started) * 1000, 1)
+            route = route_template(scope)
+            span.update_name(f"{scope['method']} {route}")
+            span.set_attribute("http.route", route)
+            if response_status is not None:
+                span.set_attribute("http.response.status_code", response_status)
+            span.end()
+            elapsed = time.perf_counter() - started
+            metrics.HTTP_REQUESTS.labels(scope["method"], route, str(response_status or 500)).inc()
+            metrics.HTTP_LATENCY.labels(scope["method"], route).observe(elapsed)
+            duration_ms = round(elapsed * 1000, 1)
             log_method = log.debug if scope["path"] in _QUIET_PATHS else log.info
             log_method(
                 "http_request",
