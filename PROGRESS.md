@@ -188,7 +188,7 @@ Deferred / follow-ups: periodic orphan-blob sweep (D-020; delete-on-failure is i
 storage writes; template `regex` rules run Python `re` on built-in patterns only — decide ReDoS protection before custom
 templates (M7); per-org BYO storage (M10); Scalar's font console noise (blocked by CSP, harmless).
 
-### M4 Pipeline & LLM router ✅ (branch `m4-pipeline-llm-router`)
+### M4 Pipeline & LLM router ✅ (branch `m4-pipeline-llm-router`, PR #9)
 
 Decisions: D-015, D-019, D-020, D-028 (kickoff: Anthropic strict-if-it-fits, prometheus-client + OTel traces,
 auto-route to Fake without a provider in self-host), D-029 (build notes, model IDs).
