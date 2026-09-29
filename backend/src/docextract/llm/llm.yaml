@@ -1,0 +1,51 @@
+# DocExtract LLM routing (ARCHITECTURE.md §10.3, D-015). Replace this file with DOCEXTRACT_LLM_ROUTING_FILE.
+#
+# `${DOCEXTRACT_NAME:-default}` reads an environment variable (only DOCEXTRACT_* names, D-002). API keys
+# are never written here: `api_key_env` names the variable that holds them. A route entry whose
+# provider has no key is skipped; with no provider at all, self-host falls back to the Fake provider
+# (empty results, doctor warns) and cloud mode refuses to start (D-028). See docs-site/llm.md.
+
+providers:
+  openai:
+    type: openai
+    api_key_env: DOCEXTRACT_OPENAI_API_KEY
+  anthropic:
+    type: anthropic
+    api_key_env: DOCEXTRACT_ANTHROPIC_API_KEY
+  gemini:
+    type: gemini
+    api_key_env: DOCEXTRACT_GEMINI_API_KEY
+  # A local or self-hosted OpenAI-compatible server (vLLM, Ollama, a gateway) — used only when
+  # DOCEXTRACT_LOCAL_LLM_BASE_URL is set; add it to the routes below to use it.
+  local:
+    type: openai_compat
+    base_url: ${DOCEXTRACT_LOCAL_LLM_BASE_URL:-}
+    api_key_env: DOCEXTRACT_LOCAL_LLM_API_KEY
+    options:
+      structured_outputs: true
+
+# Order = preference; the router falls back down each list (§10.4). Model IDs checked against the
+# providers' documentation on 2026-09-29; prices are in pricing.yaml.
+routes:
+  classify:
+    - { provider: openai, model: "${DOCEXTRACT_MODEL_CHEAP_OPENAI:-gpt-6-luna}", reasoning: none }
+    - { provider: gemini, model: "${DOCEXTRACT_MODEL_CHEAP_GEMINI:-gemini-3.5-flash-lite}" }
+    - { provider: anthropic, model: "${DOCEXTRACT_MODEL_CHEAP_ANTHROPIC:-claude-haiku-4-5}" }
+  extract:
+    - { provider: openai, model: "${DOCEXTRACT_MODEL_CHEAP_OPENAI:-gpt-6-luna}", reasoning: none }
+    - { provider: anthropic, model: "${DOCEXTRACT_MODEL_CHEAP_ANTHROPIC:-claude-haiku-4-5}" }
+    - { provider: gemini, model: "${DOCEXTRACT_MODEL_CHEAP_GEMINI:-gemini-3.5-flash-lite}" }
+  escalate:
+    - { provider: openai, model: "${DOCEXTRACT_MODEL_MID_OPENAI:-gpt-6-sol}", reasoning: low }
+    - { provider: anthropic, model: "${DOCEXTRACT_MODEL_MID_ANTHROPIC:-claude-sonnet-5-5}", reasoning: low }
+    - { provider: gemini, model: "${DOCEXTRACT_MODEL_MID_GEMINI:-gemini-3.8-flash}", reasoning: low }
+
+policy:
+  timeout_s: 60
+  max_fallback_depth: 2 # at most 3 entries per route
+  per_document_cost_cap_usd: 0.05
+  max_output_tokens: 16000
+
+# true: refuse to start with a model that isn't certified in pricing.yaml (§10.6).
+# Unset: true in cloud mode, false in self-host (D-015).
+# certified_models_only: false

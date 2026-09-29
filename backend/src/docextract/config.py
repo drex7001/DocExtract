@@ -26,6 +26,8 @@ _BACKEND_DIR = _PACKAGE_DIR.parents[1]
 _REPO_DIR = _BACKEND_DIR.parent
 # Built-in template definitions + meta-schema + rule test vectors (upserted by `docextract migrate`).
 TEMPLATES_DIR = _REPO_DIR / "templates"
+# Synthetic evaluation fixtures (committed; the golden set in eval/golden/ is not).
+SEED_FIXTURES_DIR = _REPO_DIR / "eval" / "seed"
 
 
 def _normalize_asyncpg_url(url: str) -> str:
@@ -58,7 +60,9 @@ def redact_url(url: str) -> str:
 
 class Settings(BaseSettings):
     # Empty variables count as unset: Compose passes `${VAR:-}` through as "" for anything not configured.
-    model_config = SettingsConfigDict(env_prefix=ENV_PREFIX, extra="ignore", frozen=True, env_ignore_empty=True)
+    model_config = SettingsConfigDict(
+        env_prefix=ENV_PREFIX, extra="ignore", frozen=True, env_ignore_empty=True, populate_by_name=True
+    )
 
     deployment_mode: Literal["selfhost", "cloud"] = "selfhost"
 
@@ -114,8 +118,21 @@ class Settings(BaseSettings):
     rate_limit_poll_per_min: int = Field(default=600, ge=1)
     # Requests without a valid API key, per client IP.
     rate_limit_unauthenticated_per_min: int = Field(default=20, ge=1)
+    # LLM routing (providers, routes, policy) and model prices; default: the files shipped in docextract/llm/.
     llm_routing_file: Path | None = None
+    llm_pricing_file: Path | None = None
+    # Canned answers of the Fake provider (<dir>/<case>/document.* + fake.json); default: eval/seed.
+    fake_llm_dir: Path | None = SEED_FIXTURES_DIR
+    # Extractions of one organization processed at the same time (plans set this from M8, §12.4).
+    pipeline_org_concurrency: int = Field(default=10, ge=1, le=1000)
     telemetry_enabled: bool = False  # no-op until an endpoint is chosen (D-019)
+    # Prometheus /metrics on its own listener in every role (D-028); unset = not served.
+    metrics_port: int | None = Field(default=None, ge=1, le=65535)
+    metrics_host: str = "0.0.0.0"  # noqa: S104 - a container listener; publish the port privately
+    # OpenTelemetry traces over OTLP/HTTP when the standard OTEL_EXPORTER_OTLP_ENDPOINT is set (D-028; the
+    # exporter reads the other OTEL_* variables itself, like the platform AWS_* ones, D-027).
+    otel_exporter_otlp_endpoint: str | None = Field(default=None, validation_alias="OTEL_EXPORTER_OTLP_ENDPOINT")
+    otel_service_name: str = Field(default="docextract", validation_alias="OTEL_SERVICE_NAME")
     license_key: SecretStr | None = None
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
