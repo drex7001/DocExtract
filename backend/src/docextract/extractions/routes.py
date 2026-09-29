@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import Response
 
 from docextract import clock, jsonutil
+from docextract.analytics import rollups
 from docextract.audit.service import record
 from docextract.auth.api_keys import ApiKeyContext, require_scope
 from docextract.auth.deps import client_ip
@@ -35,7 +36,7 @@ from docextract.ids import InvalidPublicIdError, decode_public_id
 from docextract.logs import get_logger
 from docextract.responses import DecimalJSONResponse
 from docextract.storage.base import BlobStore, StorageUnavailableError
-from docextract.storage.keys import extraction_prefix
+from docextract.storage.keys import extraction_prefix, page_image_key
 from docextract.templates.validation import conform, normalize, validate
 
 router = APIRouter(prefix="/extractions", tags=["Extractions"])
@@ -48,6 +49,7 @@ PollKey = Annotated[ApiKeyContext, Depends(require_scope("extractions:read", buc
 ExtractionId = Annotated[str, Path(description="Extraction id (`ext_…`).")]
 
 _NOT_FOUND = "Extraction not found."
+PAGE_URL_TTL_S = 300  # signed page-image URLs: five minutes
 _UPLOAD_OPENAPI: dict[str, Any] = {
     "requestBody": {
         "required": True,
@@ -145,10 +147,12 @@ async def _represent_one(session: AsyncSession, extraction: Extraction) -> dict[
     versions = await service.template_versions(
         session, {extraction.template_version_id} if extraction.template_version_id else set()
     )
+    current = results.get(extraction.id)
     return represent(
         extraction,
         versions.get(extraction.template_version_id) if extraction.template_version_id else None,
-        results.get(extraction.id),
+        current.result if current else None,
+        current.machine if current else None,
     )
 
 
@@ -206,10 +210,13 @@ async def list_extractions(
         versions = await service.template_versions(
             session, {row.template_version_id for row in page if row.template_version_id}
         )
-    items = [
-        represent(row, versions.get(row.template_version_id) if row.template_version_id else None, results.get(row.id))
-        for row in page
-    ]
+    items = []
+    for row in page:
+        current = results.get(row.id)
+        resolved = versions.get(row.template_version_id) if row.template_version_id else None
+        items.append(
+            represent(row, resolved, current.result if current else None, current.machine if current else None)
+        )
     has_more = len(rows) > limit
     return DecimalJSONResponse(
         {"data": items, "has_more": has_more, "next_cursor": public_id(page[-1]) if has_more else None}
@@ -283,6 +290,15 @@ async def approve_extraction(extraction_id: ExtractionId, request: Request, api_
             if problems:
                 raise APIError(400, "invalid_request", "`data` does not match the template.", details=problems)
             normalized = normalize(definition, data)
+            current = (await service.current_results(session, [extraction.id])).get(extraction.id)
+            baseline = current.machine.data if current and current.machine else None
+            await rollups.record_corrected_fields(
+                session,
+                org_id=api_key.org_id,
+                template_version_id=template.version_id,
+                day=now.date(),
+                paths=rollups.corrected_paths(definition, baseline, normalized),
+            )
             session.add(
                 ExtractionResult(
                     organization_id=api_key.org_id,
@@ -344,7 +360,7 @@ async def delete_extraction(extraction_id: ExtractionId, request: Request, api_k
     "/{extraction_id}/pages/{page}",
     status_code=302,
     responses={
-        **error_responses(401, 403, 404, 429),
+        **error_responses(401, 403, 404, 429, 503),
         302: {"description": "Redirect to a short-lived signed URL of the page image (JPEG)."},
     },
     operation_id="getExtractionPage",
@@ -356,8 +372,17 @@ async def get_page(
     request: Request,
     api_key: ReadKey,
 ) -> Response:
-    """Redirects to the rendered page image. Pages are rendered by the processing pipeline."""
+    """Redirects to a short-lived URL of the rendered page image (JPEG, long edge at most 2,000 px).
+    Pages exist once the processing pipeline has rendered them; before that, and for pages beyond the
+    document, this is 404."""
     async with tenant_session(_db(request), api_key.org_id) as session:
-        await _load(session, extraction_id)
-    # Page rendering lands with the pipeline (M4); until then no extraction has page images (D-014).
-    raise APIError(404, "not_found", "No page image is available for this extraction yet.")
+        extraction = await _load(session, extraction_id)
+    if page > extraction.rendered_pages:
+        raise APIError(404, "not_found", "No page image is available for this page (yet).")
+    store: BlobStore = request.app.state.blob_store
+    try:
+        url = await store.signed_get_url(page_image_key(api_key.org_id, extraction.id, page), PAGE_URL_TTL_S)
+    except StorageUnavailableError as exc:
+        log.error("page_url_storage_unavailable", error=str(exc))
+        raise APIError(503, "storage_unavailable", "Storage is temporarily unavailable. Retry later.") from None
+    return Response(status_code=302, headers={"Location": url, "Cache-Control": "private, max-age=60"})

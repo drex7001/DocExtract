@@ -14,7 +14,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select, text
-from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from docextract.billing.credits import Credits
@@ -159,8 +158,16 @@ async def get_extraction(session: AsyncSession, extraction_id: uuid.UUID) -> Ext
     ).scalar_one_or_none()
 
 
-async def current_results(session: AsyncSession, extraction_ids: list[uuid.UUID]) -> dict[uuid.UUID, ExtractionResult]:
-    """Per extraction: the latest corrected result, else the latest validated one (Appendix A.1)."""
+@dataclass(frozen=True)
+class CurrentResult:
+    """`result`: what the API returns as `data` — the latest corrected result, else the latest validated
+    one (Appendix A.1); `machine`: the latest validated result, whose provider/model/fallback are `meta`."""
+
+    result: ExtractionResult
+    machine: ExtractionResult | None
+
+
+async def current_results(session: AsyncSession, extraction_ids: list[uuid.UUID]) -> dict[uuid.UUID, CurrentResult]:
     if not extraction_ids:
         return {}
     rows = (
@@ -170,16 +177,20 @@ async def current_results(session: AsyncSession, extraction_ids: list[uuid.UUID]
                 ExtractionResult.extraction_id.in_(extraction_ids),
                 ExtractionResult.kind.in_(("validated", "corrected")),
             )
-            .order_by(
-                ExtractionResult.extraction_id,
-                (ExtractionResult.kind == "corrected").desc(),
-                ExtractionResult.created_at.desc(),
-                ExtractionResult.id.desc(),
-            )
-            .ext(distinct_on(ExtractionResult.extraction_id))
+            .order_by(ExtractionResult.created_at.desc(), ExtractionResult.id.desc())
         )
     ).scalars()
-    return {row.extraction_id: row for row in rows}
+    corrected: dict[uuid.UUID, ExtractionResult] = {}
+    validated: dict[uuid.UUID, ExtractionResult] = {}
+    for row in rows:  # newest first: keep the first of each kind
+        (corrected if row.kind == "corrected" else validated).setdefault(row.extraction_id, row)
+    current: dict[uuid.UUID, CurrentResult] = {}
+    for extraction_id in {*corrected, *validated}:
+        machine = validated.get(extraction_id)
+        chosen = corrected.get(extraction_id) or machine
+        assert chosen is not None
+        current[extraction_id] = CurrentResult(chosen, machine)
+    return current
 
 
 async def template_versions(session: AsyncSession, version_ids: set[uuid.UUID]) -> dict[uuid.UUID, ResolvedTemplate]:

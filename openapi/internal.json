@@ -668,7 +668,7 @@
           "Extractions"
         ],
         "summary": "Get a page image",
-        "description": "Redirects to the rendered page image. Pages are rendered by the processing pipeline.",
+        "description": "Redirects to a short-lived URL of the rendered page image (JPEG, long edge at most 2,000 px).\nPages exist once the processing pipeline has rendered them; before that, and for pages beyond the\ndocument, this is 404.",
         "operationId": "getExtractionPage",
         "parameters": [
           {
@@ -737,6 +737,16 @@
           },
           "429": {
             "description": "`rate_limited`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`storage_unavailable`",
             "content": {
               "application/json": {
                 "schema": {
