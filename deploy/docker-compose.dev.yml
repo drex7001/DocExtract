@@ -46,6 +46,7 @@ services:
       - ../backend:/app/backend:ro
       - ../ee:/app/ee:ro
       - ../templates:/app/templates:ro
+      - ../eval/seed:/app/eval/seed:ro
     depends_on:
       mailpit:
         condition: service_started
