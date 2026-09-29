@@ -1,0 +1,53 @@
+"""`llm_calls` (one row per LLM attempt, tenant data) and `provider_health` (circuit-breaker state shared
+by all workers; platform data, no organization) — ARCHITECTURE.md §7, §10.5; migration 0004."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from docextract.db.base import Base, CreatedAt, UUIDv7PrimaryKey
+
+
+class LlmCall(UUIDv7PrimaryKey, CreatedAt, Base):
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('classify', 'extract', 'escalate')", name="purpose"),
+        CheckConstraint("status IN ('ok', 'error', 'skipped')", name="status"),
+        Index("ix_llm_calls_organization_id_created_at", "organization_id", "created_at"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
+    extraction_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("extractions.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(16))
+    provider: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(128))
+    attempt: Mapped[int]
+    fallback_depth: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16))
+    error_class: Mapped[str | None] = mapped_column(String(32))
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    reasoning_tokens: Mapped[int]
+    cached_tokens: Mapped[int]
+    latency_ms: Mapped[int]
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    prompt_version: Mapped[int]
+
+
+class ProviderHealth(Base):
+    __tablename__ = "provider_health"
+    __table_args__ = (CheckConstraint("state IN ('closed', 'open', 'half_open')", name="state"),)
+
+    provider: Mapped[str] = mapped_column(String(64), primary_key=True)
+    model: Mapped[str] = mapped_column(String(128), primary_key=True)
+    state: Mapped[str] = mapped_column(String(16))
+    open_count: Mapped[int]
+    open_until: Mapped[datetime | None]
+    probe_started_at: Mapped[datetime | None]
+    last_error_class: Mapped[str | None] = mapped_column(String(32))
+    updated_at: Mapped[datetime]
