@@ -1,4 +1,5 @@
-# Throwaway Postgres for the backend test suite (`make test-backend`). Data lives in tmpfs.
+# Throwaway services for the backend test suite (`make test-backend`): PostgreSQL (data in tmpfs),
+# SeaweedFS (the S3 BlobStore suite) and Valkey (the Valkey rate-limit backend).
 # Tests create/drop their own database (docextract_test) as the superuser, then migrate it as
 # docextract_admin and exercise it as docextract_app — the same roles as production (D-003).
 name: docextract-test
@@ -24,6 +25,34 @@ services:
       timeout: 3s
       retries: 60
 
+  s3-test:
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    command: ["mini", "-dir=/data", "-bucket=docextract-test", "-admin.ui=false"]
+    environment:
+      # Test-only credentials; SeaweedFS turns them into its admin identity.
+      AWS_ACCESS_KEY_ID: docextract-test
+      AWS_SECRET_ACCESS_KEY: docextract-test-secret
+    ports:
+      - "127.0.0.1:${DOCEXTRACT_TEST_S3_PORT:-58333}:8333"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:8333/ && curl -sf http://127.0.0.1:8888/buckets/docextract-test/ -o /dev/null -H 'Accept: application/json'"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  valkey-test:
+    image: valkey/valkey:9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${DOCEXTRACT_TEST_VALKEY_PORT:-56379}:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
   # `make test-docker`: the backend suite inside the dev image (Tesseract included, nothing skipped).
   tests:
     profiles: ["docker"]
@@ -41,6 +70,8 @@ services:
       CI: "true"
       DOCEXTRACT_TEST_PG_HOST: postgres-test
       DOCEXTRACT_TEST_PG_PORT: "5432"
+      DOCEXTRACT_TEST_S3_ENDPOINT: http://s3-test:8333
+      DOCEXTRACT_TEST_VALKEY_URL: redis://valkey-test:6379/0
     volumes:
       - ../backend:/app/backend:ro
       - ../ee:/app/ee:ro
@@ -48,4 +79,8 @@ services:
       - ../compose.yaml:/app/compose.yaml:ro
     depends_on:
       postgres-test:
+        condition: service_healthy
+      s3-test:
+        condition: service_healthy
+      valkey-test:
         condition: service_healthy

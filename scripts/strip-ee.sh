@@ -5,7 +5,8 @@ set -eu
 cd "$(dirname "$0")/.."
 
 rm -rf ee
-sed -i 's/^members = \["backend", "ee"\]$/members = ["backend"]/' pyproject.toml
+# -i.bak: portable between GNU sed (Linux, CI) and BSD sed (macOS).
+sed -i.bak 's/^members = \["backend", "ee"\]$/members = ["backend"]/' pyproject.toml && rm -f pyproject.toml.bak
 if ! grep -q '^members = \["backend"\]$' pyproject.toml; then
   echo "strip-ee: could not remove ee from [tool.uv.workspace] members" >&2
   exit 1

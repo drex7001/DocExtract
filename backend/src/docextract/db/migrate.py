@@ -1,10 +1,14 @@
 """Programmatic Alembic (`docextract migrate`, doctor, tests). Always runs as the admin role.
 
+`migrate` = schema upgrade + upsert of the built-in templates (`templates/builtin/*.json`, §11).
+
 Migrations are forward-only. The app role's name comes from DOCEXTRACT_DATABASE_URL and is passed
 to revisions (grants, default privileges) through `config.attributes["app_role"]`.
 """
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
 
 from alembic import command
 from alembic.config import Config
@@ -14,6 +18,9 @@ from sqlalchemy import Connection, text
 
 from docextract.config import Settings
 from docextract.db.engine import admin_database
+
+if TYPE_CHECKING:
+    from docextract.templates.builtins import SyncReport
 
 
 class MigrationError(RuntimeError):
@@ -70,5 +77,17 @@ async def check_models_match_schema(settings: Settings) -> None:
     try:
         async with db.engine.connect() as connection:
             await connection.run_sync(_run, alembic_config(settings), "check")
+    finally:
+        await db.dispose()
+
+
+async def migrate(settings: Settings) -> SyncReport:
+    """What `docextract migrate` does: upgrade the schema, then upsert the built-in templates."""
+    from docextract.templates.builtins import sync_builtin_templates
+
+    await upgrade_to_head(settings)
+    db = admin_database(settings, use_pool=False)
+    try:
+        return await sync_builtin_templates(db, settings.templates_dir)
     finally:
         await db.dispose()

@@ -1,0 +1,43 @@
+# Optional S3-compatible storage: SeaweedFS (Apache-2.0) instead of the local `appdata` volume
+# (ARCHITECTURE.md §8.2; D-001). Overlays either stack:
+#
+#   self-host: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.s3.yml --env-file deploy/.env up -d
+#   dev:       docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up
+#
+# Required: DOCEXTRACT_S3_ACCESS_KEY_ID and DOCEXTRACT_S3_SECRET_ACCESS_KEY (letters and digits; they
+# become SeaweedFS's admin identity and the app's credentials). Browsers fetch page images through
+# presigned URLs, so DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT must be an address they can reach: the
+# default http://localhost:8333 fits a local setup; behind a domain, publish SeaweedFS through your TLS
+# proxy (e.g. https://s3.docextract.example.com) and set it here.
+services:
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    restart: unless-stopped
+    command: ["mini", "-dir=/data", "-bucket=${DOCEXTRACT_S3_BUCKET:-docextract}", "-admin.ui=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${DOCEXTRACT_S3_ACCESS_KEY_ID:?set DOCEXTRACT_S3_ACCESS_KEY_ID (see deploy/.env.example)}
+      AWS_SECRET_ACCESS_KEY: ${DOCEXTRACT_S3_SECRET_ACCESS_KEY:?set DOCEXTRACT_S3_SECRET_ACCESS_KEY (see deploy/.env.example)}
+    volumes:
+      - s3data:/data
+    ports:
+      - "127.0.0.1:${DOCEXTRACT_S3_PORT:-8333}:8333"
+    healthcheck:
+      # Ready once the bucket exists (created at startup by -bucket).
+      test: ["CMD-SHELL", "curl -sf -o /dev/null http://127.0.0.1:8888/buckets/${DOCEXTRACT_S3_BUCKET:-docextract}/"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  app:
+    environment:
+      DOCEXTRACT_STORAGE_URL: s3://${DOCEXTRACT_S3_BUCKET:-docextract}/
+      DOCEXTRACT_STORAGE_OPTIONS_JSON: >-
+        {"endpoint": "http://seaweedfs:8333", "region": "us-east-1", "allow_http": true,
+        "access_key_id": "${DOCEXTRACT_S3_ACCESS_KEY_ID}", "secret_access_key": "${DOCEXTRACT_S3_SECRET_ACCESS_KEY}"}
+      DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT: ${DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT:-http://localhost:8333}
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+
+volumes:
+  s3data:

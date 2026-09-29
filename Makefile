@@ -3,11 +3,13 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 COMPOSE_TEST := docker compose -f deploy/docker-compose.test.yml
+OASDIFF_IMAGE := tufin/oasdiff:v1.32.1@sha256:3b14fe0112e5d1bf862f91ab234a4bcd161a3f399e98f8b0b665ce70857694ac
+API_BASE ?= origin/master
 FRONTEND := cd frontend &&
 PIP_AUDIT := uvx pip-audit==2.10.1
 
 .PHONY: help setup dev down test test-db test-db-down test-backend test-frontend test-community \
-        test-docker coverage lint fmt typecheck openapi migrate smoke smoke-image audit
+        test-docker coverage lint fmt typecheck openapi api-diff migrate smoke smoke-image audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -24,10 +26,10 @@ down: ## Stop the dev stack
 
 test: test-backend test-frontend ## Run backend and frontend tests
 
-test-db: ## Start the throwaway test Postgres (port 55432)
-	$(COMPOSE_TEST) up -d --wait postgres-test
+test-db: ## Start the throwaway test services: Postgres 55432, SeaweedFS S3 58333, Valkey 56379
+	$(COMPOSE_TEST) up -d --wait postgres-test s3-test valkey-test
 
-test-db-down: ## Remove the test Postgres
+test-db-down: ## Remove the test services
 	$(COMPOSE_TEST) down -v
 
 test-backend: test-db ## Backend tests (pytest) against the test Postgres
@@ -60,9 +62,15 @@ typecheck: ## Type checks (mypy strict, tsc)
 	uv run mypy
 	$(FRONTEND) npm run typecheck
 
-openapi: ## Regenerate openapi/*.json and the frontend API client
+openapi: ## Regenerate openapi/*.json, the template meta-schema and the frontend API client
 	uv run python -m docextract.openapi_export
+	uv run python -m docextract.templates.metaschema
 	$(FRONTEND) npm run gen:api
+
+api-diff: ## Breaking changes in openapi/public.json vs $(API_BASE) (oasdiff, as in CI)
+	@mkdir -p .api-diff && git show $(API_BASE):openapi/public.json > .api-diff/base.json
+	docker run --rm -v "$(CURDIR)/.api-diff:/base:ro" -v "$(CURDIR)/openapi:/head:ro" $(OASDIFF_IMAGE) \
+		breaking /base/base.json /head/public.json --fail-on ERR
 
 migrate: ## Apply migrations to the dev database
 	docker compose run --rm migrate

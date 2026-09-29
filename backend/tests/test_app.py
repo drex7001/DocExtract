@@ -112,14 +112,14 @@ async def test_readyz_checks_the_database(make_client: Callable[..., Any], migra
     client = await make_client()
     response = await client.get("/readyz")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "checks": {"database": "ok"}}
+    assert response.json() == {"status": "ok", "checks": {"database": "ok", "storage": "ok"}}
 
 
 async def test_readyz_reports_unavailable_database(make_client: Callable[..., Any]) -> None:
     client = await make_client(make_settings(database_url="postgresql+asyncpg://nobody:x@127.0.0.1:1/none"))
     response = await client.get("/readyz")
     assert response.status_code == 503
-    assert response.json() == {"status": "unavailable", "checks": {"database": "unavailable"}}
+    assert response.json() == {"status": "unavailable", "checks": {"database": "unavailable", "storage": "ok"}}
 
 
 async def test_meta_reports_edition_and_plugins(make_client: Callable[..., Any]) -> None:

@@ -4,6 +4,8 @@ from docextract import ratelimit as _ratelimit  # noqa: F401
 from docextract.audit import models as _audit  # noqa: F401
 from docextract.auth import models as _auth  # noqa: F401
 from docextract.db.base import Base
+from docextract.extractions import models as _extractions  # noqa: F401
 from docextract.orgs import models as _orgs  # noqa: F401
+from docextract.templates import models as _templates  # noqa: F401
 
 metadata = Base.metadata

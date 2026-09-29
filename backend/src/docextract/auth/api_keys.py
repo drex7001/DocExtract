@@ -23,6 +23,7 @@ from fastapi import Request
 from sqlalchemy import text, update
 
 from docextract import clock
+from docextract.api.limits import Bucket, enforce_org_limits, enforce_unauthenticated_limit
 from docextract.auth.models import ApiKey
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
@@ -105,14 +106,22 @@ async def authenticate(db: Database, authorization: str | None) -> ApiKeyContext
         return ApiKeyContext(key_id=row.id, org_id=row.organization_id, mode=mode, scopes=frozenset(row.scopes))
 
 
-def require_scope(scope: Scope) -> Callable[[Request], Awaitable[ApiKeyContext]]:
-    """Dependency for `/v1` routes: a valid, unrevoked key carrying `scope`."""
+def require_scope(scope: Scope, *, bucket: Bucket = "default") -> Callable[[Request], Awaitable[ApiKeyContext]]:
+    """Dependency for `/v1` routes: a valid, unrevoked key carrying `scope`, within the org's rate
+    limits for `bucket`. Requests without a valid key count against the client IP's limit."""
 
     async def dependency(request: Request) -> ApiKeyContext:
         db: Database = request.app.state.db
-        context = await authenticate(db, request.headers.get("authorization"))
+        try:
+            context = await authenticate(db, request.headers.get("authorization"))
+        except APIError as exc:
+            if exc.status_code == 401:
+                await enforce_unauthenticated_limit(request)
+            raise
+        await enforce_org_limits(request, context.org_id, bucket)
         if scope not in context.scopes:
             raise APIError(403, "insufficient_scope", f"This API key lacks the `{scope}` scope.", required_scope=scope)
+        request.state.api_key = context
         return context
 
     return dependency

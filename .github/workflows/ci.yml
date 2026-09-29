@@ -19,6 +19,11 @@ env:
   # DocExtract roles are created by deploy/postgres/init/01-roles.sh (D-003).
   DOCEXTRACT_TEST_PG_HOST: 127.0.0.1
   DOCEXTRACT_TEST_PG_PORT: "5432"
+  # S3 BlobStore suite (SeaweedFS, started with `docker run` below — D-020) and the Valkey
+  # rate-limit backend (service container). Same pinned images as deploy/docker-compose.test.yml.
+  DOCEXTRACT_TEST_S3_ENDPOINT: http://127.0.0.1:58333
+  DOCEXTRACT_TEST_VALKEY_URL: redis://127.0.0.1:56379/0
+  SEAWEEDFS_IMAGE: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
 
 jobs:
   backend:
@@ -32,10 +37,25 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      valkey:
+        image: valkey/valkey:9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+        ports: ["56379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start SeaweedFS (S3 test backend)
+        run: |
+          docker run -d --name s3-test -p 127.0.0.1:58333:8333 \
+            -e AWS_ACCESS_KEY_ID=docextract-test -e AWS_SECRET_ACCESS_KEY=docextract-test-secret \
+            "$SEAWEEDFS_IMAGE" mini -dir=/data -bucket=docextract-test -admin.ui=false
+          for _ in $(seq 1 60); do
+            docker exec s3-test curl -sf http://127.0.0.1:8888/buckets/docextract-test/ -o /dev/null && exit 0
+            sleep 1
+          done
+          docker logs s3-test; exit 1
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: ${{ env.UV_VERSION }}
@@ -78,10 +98,25 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+      valkey:
+        image: valkey/valkey:9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+        ports: ["56379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start SeaweedFS (S3 test backend)
+        run: |
+          docker run -d --name s3-test -p 127.0.0.1:58333:8333 \
+            -e AWS_ACCESS_KEY_ID=docextract-test -e AWS_SECRET_ACCESS_KEY=docextract-test-secret \
+            "$SEAWEEDFS_IMAGE" mini -dir=/data -bucket=docextract-test -admin.ui=false
+          for _ in $(seq 1 60); do
+            docker exec s3-test curl -sf http://127.0.0.1:8888/buckets/docextract-test/ -o /dev/null && exit 0
+            sleep 1
+          done
+          docker logs s3-test; exit 1
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: ${{ env.UV_VERSION }}

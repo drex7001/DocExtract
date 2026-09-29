@@ -38,3 +38,4 @@ eval/results/
 .DS_Store
 .idea/
 *.swp
+.api-diff/

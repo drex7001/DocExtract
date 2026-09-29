@@ -30,7 +30,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"backend/tests/**" = ["S", "PT011"]
+"backend/tests/**" = ["S", "PT011", "ASYNC240"]  # blocking pathlib calls are fine in tests
 "ee/tests/**" = ["S"]
 "ee/**" = ["TID251"]
 "backend/migrations/**" = ["S608"]
@@ -55,7 +55,7 @@ module = ["procrastinate.*"]
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]
-module = ["authlib.*"]  # ships no type information
+module = ["authlib.*", "pypdfium2.*"]  # ship no type information
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

@@ -1,0 +1,43 @@
+name: API contract
+
+# Breaking changes to the public API (openapi/public.json) fail the PR unless it carries the
+# `api-breaking` label (ARCHITECTURE.md §9: additive changes only within /v1). A separate workflow so
+# adding or removing the label re-runs only this check.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-contract-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OASDIFF_IMAGE: tufin/oasdiff:v1.32.1@sha256:3b14fe0112e5d1bf862f91ab234a4bcd161a3f399e98f8b0b665ce70857694ac
+
+jobs:
+  breaking-changes:
+    name: Public API breaking changes (oasdiff)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Public spec of the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git show "origin/${BASE_REF}:openapi/public.json" > "$RUNNER_TEMP/base.json"
+      - name: oasdiff breaking
+        env:
+          ACKNOWLEDGED: ${{ contains(github.event.pull_request.labels.*.name, 'api-breaking') }}
+        run: |
+          fail_on=(--fail-on ERR)
+          if [ "$ACKNOWLEDGED" = "true" ]; then
+            echo "::notice::Breaking changes acknowledged by the api-breaking label"
+            fail_on=()
+          fi
+          docker run --rm -v "$RUNNER_TEMP:/base:ro" -v "$PWD/openapi:/head:ro" "$OASDIFF_IMAGE" \
+            breaking /base/base.json /head/public.json --format githubactions "${fail_on[@]}"

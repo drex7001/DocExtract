@@ -31,6 +31,10 @@ bundle GPL-2.0 x265; we use pi-heif, D-012), MinIO in the default Compose files.
 | `joserfc` | BSD-3-Clause | JWS/JWT verification of OIDC ID tokens (Authlib's own JOSE backend) |
 | `cryptography` | Apache-2.0 OR BSD-3-Clause | AES-256-GCM envelope encryption, HKDF (D-009) |
 | `httpx` | BSD-3-Clause | Outbound HTTP (OIDC discovery/token/JWKS; webhooks in M5) and the ASGI test client |
+| `obstore` | MIT | `BlobStore` backends for S3-compatible, GCS and Azure object storage (streaming multipart puts, presigned URLs) |
+| `pypdfium2` | Apache-2.0 OR BSD-3-Clause (PDFium: BSD-3-Clause + Apache-2.0; bundled libraries permissive) | PDF page counting at upload; rendering in M4. Replaces PyMuPDF (AGPL, forbidden) |
+| `python-multipart` | Apache-2.0 | Streaming multipart parser for uploads (push parser; D-026 — `streaming-form-data` has no Linux arm64 wheels) |
+| `redis` | MIT | Client for the optional Valkey rate-limit backend (`RATE_LIMIT_BACKEND=valkey`, D-026) |
 
 ## Python — development (root `pyproject.toml`, group `dev`)
 
@@ -44,7 +48,15 @@ bundle GPL-2.0 x265; we use pi-heif, D-012), MinIO in the default Compose files.
 | `watchfiles` | MIT | Hot reload in development |
 
 Build/CI tools (not installed into the image): `hatchling` (MIT, build backend),
-`pip-audit` (Apache-2.0, run with `uvx` in CI), `uv` (MIT OR Apache-2.0).
+`pip-audit` (Apache-2.0, run with `uvx` in CI), `uv` (MIT OR Apache-2.0), `oasdiff` (Apache-2.0, public API
+breaking-change check in CI, run from its pinned container image).
+
+Vendored assets: the Scalar API reference bundle `@scalar/api-reference` (MIT) is served from
+`backend/src/docextract/static/scalar/` for `/docs` (D-014; `scripts/vendor-scalar.sh` updates it).
+
+Services used only in development and tests (never in the default self-host Compose file): SeaweedFS
+(Apache-2.0, optional `deploy/docker-compose.s3.yml` profile and the S3 test suite), Valkey (BSD-3-Clause,
+rate-limit backend tests), Mailpit (MIT, dev email).
 
 ## Frontend — runtime (`frontend/package.json` `dependencies`)
 

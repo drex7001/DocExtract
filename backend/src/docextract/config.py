@@ -24,6 +24,8 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 # backend/src/docextract -> backend (source checkout and the Docker image keep this layout)
 _BACKEND_DIR = _PACKAGE_DIR.parents[1]
 _REPO_DIR = _BACKEND_DIR.parent
+# Built-in template definitions + meta-schema + rule test vectors (upserted by `docextract migrate`).
+TEMPLATES_DIR = _REPO_DIR / "templates"
 
 
 def _normalize_asyncpg_url(url: str) -> str:
@@ -76,8 +78,12 @@ class Settings(BaseSettings):
     public_base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:8000")
     forwarded_allow_ips: str = "127.0.0.1"
 
+    # file:///path | s3://bucket/prefix | gs://bucket/prefix | az://container/prefix (ARCHITECTURE.md §8.2)
     storage_url: str = "file:///data"
+    # obstore configuration + HTTP client options, e.g. {"endpoint": "https://…", "region": "auto"}.
     storage_options_json: dict[str, str] = Field(default_factory=dict)
+    # Endpoint browsers reach for presigned URLs when it differs from the one the API uses (D-014).
+    storage_public_endpoint: str | None = None
 
     billing_provider: Literal["none", "paddle"] = "none"
     # `ses` is Amazon SES through its SMTP endpoint (D-018); `console` logs messages (development).
@@ -101,6 +107,13 @@ class Settings(BaseSettings):
     oidc_generic_name: str = "Single sign-on"
     rate_limit_backend: Literal["postgres", "valkey"] = "postgres"
     valkey_url: SecretStr | None = None
+    # Public API limits per organization per minute (Appendix A.3; plan-adjustable from M8).
+    rate_limit_org_per_min: int = Field(default=120, ge=1)
+    rate_limit_uploads_per_min: int = Field(default=30, ge=1)
+    # GET /v1/extractions/{id} polling has its own, larger bucket (D-014).
+    rate_limit_poll_per_min: int = Field(default=600, ge=1)
+    # Requests without a valid API key, per client IP.
+    rate_limit_unauthenticated_per_min: int = Field(default=20, ge=1)
     llm_routing_file: Path | None = None
     telemetry_enabled: bool = False  # no-op until an endpoint is chosen (D-019)
     license_key: SecretStr | None = None
@@ -111,6 +124,7 @@ class Settings(BaseSettings):
     # Built SPA (frontend/dist). None = auto-detect <repo>/frontend/dist; API-only when absent.
     frontend_dist_dir: Path | None = None
     migrations_dir: Path = _BACKEND_DIR / "migrations"
+    templates_dir: Path = TEMPLATES_DIR
 
     worker_concurrency: int = Field(default=4, ge=1)
     shutdown_graceful_timeout_s: float = Field(default=120.0, gt=0)
@@ -121,6 +135,48 @@ class Settings(BaseSettings):
     @classmethod
     def _asyncpg_url(cls, value: str | None) -> str | None:
         return None if value is None else _normalize_asyncpg_url(value)
+
+    @field_validator("storage_url")
+    @classmethod
+    def _storage_url(cls, value: str) -> str:
+        parts = urlsplit(value)
+        if parts.scheme == "file":
+            if parts.netloc not in ("", "localhost") or not parts.path.startswith("/") or parts.path == "/":
+                raise ValueError("file:// storage needs an absolute directory, e.g. file:///data")
+            return value
+        if parts.scheme in ("s3", "gs", "az"):
+            if not parts.netloc:
+                raise ValueError(f"{parts.scheme}:// storage needs a bucket, e.g. {parts.scheme}://my-bucket/prefix")
+            if parts.query or parts.fragment or "@" in parts.netloc:
+                raise ValueError("put credentials and options in DOCEXTRACT_STORAGE_OPTIONS_JSON, not in the URL")
+            return value
+        raise ValueError("must be file:///path, s3://bucket/prefix, gs://bucket/prefix or az://container/prefix")
+
+    @field_validator("storage_options_json", mode="before")
+    @classmethod
+    def _storage_options_as_strings(cls, value: object) -> object:
+        # Accept JSON booleans and numbers ({"allow_http": true}); obstore takes every option as a string.
+        if not isinstance(value, dict):
+            return value
+        converted: dict[str, str] = {}
+        for key, item in value.items():
+            if isinstance(item, bool):
+                converted[str(key)] = "true" if item else "false"
+            elif isinstance(item, (str, int, float)):
+                converted[str(key)] = str(item)
+            else:
+                raise ValueError(f"option {key!r} must be a string, number or boolean")
+        return converted
+
+    @field_validator("storage_public_endpoint")
+    @classmethod
+    def _http_endpoint(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError("must be an http(s):// URL, e.g. http://localhost:8333")
+        return value.rstrip("/")
 
     @field_validator("secret_key", "encryption_master_key")
     @classmethod

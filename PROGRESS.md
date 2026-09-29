@@ -11,8 +11,8 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 
 | Phase | Goal | Milestones | Status |
 |---|---|---|---|
-| **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs | 🟡 |
-| **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest · M4 Pipeline & LLM router · M5 Webhooks | ⬜ |
+| **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs ✅ | ✅ |
+| **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router · M5 Webhooks | 🟡 |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core · M7 Templates UI | ⬜ |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) · M9 Dashboards | ⬜ |
 | **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
@@ -21,7 +21,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 
 ## Phase 1 — Platform foundation
 
-### M1 Foundation ✅ (branch `m1-foundation`, PR #1 — awaiting merge)
+### M1 Foundation ✅ (branch `m1-foundation`, PR #1 — merged)
 
 Exit: repo matches §4; `make test` green; `docker compose up` works from a clean clone; CI green
 including the ee-removed community job; React shell served by FastAPI in production mode.
@@ -76,7 +76,7 @@ including the ee-removed community job; React shell served by FastAPI in product
 Deferred out of M1 (by plan): oasdiff breaking-change gate (M3), doctor storage probe (M3), doctor
 LLM pings + OpenTelemetry/Prometheus (M4), Recharts + Playwright (M6).
 
-### M2 Identity & orgs ✅ (branch `m2-identity`, PR #2 stacked on #1 — CI green, awaiting merge)
+### M2 Identity & orgs ✅ (branch `m2-identity`, PR #2 — merged)
 
 Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
 
@@ -119,18 +119,74 @@ Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
 
 ## Phase 2 — Extraction engine
 
-### M3 Storage & ingest ⬜
+### M3 Storage & ingest ✅ (branch `m3-storage-ingest`, PR #8)
 
-- ⬜ `BlobStore`: local FS (HMAC-signed `/files/<token>`), obstore S3 / GCS / Azure; key layout §8.3
-- ⬜ Tests: local + S3 (SeaweedFS in CI via `docker run`), GCS/Azure with mocks; `doctor` storage probe
-- ⬜ `docker-compose.s3.yml` (SeaweedFS), `DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT` (D-014)
-- ⬜ Template definition model + compiler (portable schema) + rules engine + `templates/rule_tests.json` (pulled forward, D-014)
-- ⬜ `POST/GET/LIST/DELETE /v1/extractions`, approve, pages redirect (404 until M4), `/v1/templates`, `/v1/usage`
-- ⬜ Streaming upload (`streaming-form-data`), SHA-256 while streaming, magic-byte sniffing, 20 MB / 10 pages, PDF page count at upload (pdfium lock)
-- ⬜ Credit reservation hook (Noop) + transactional enqueue of `process_extraction`
-- ⬜ Idempotency (per org, 24 h), rate limiting (Postgres; Valkey optional; separate GET bucket), `RateLimit-*` headers
-- ⬜ Public spec snapshot + oasdiff breaking-change gate (`api-breaking` label); Scalar at `/docs` (vendored)
-- ⬜ Tests: oversize, spoofed MIME, too many pages, idempotency replay/conflict, revoked key, insufficient scope, cross-tenant 404
+Decisions: D-014, D-016, D-020, D-026 (python-multipart, redis-py, all-nullable schema, org default template), D-027 (build notes).
+Exit: a live API key can upload a PDF/image through `/v1`, the file lands in the configured BlobStore under the §8.3
+key layout, an `extractions` row + `process_extraction` job are written in one transaction, and every read/list/
+delete/approve/templates/usage endpoint works with RLS, idempotency and rate limits; Scalar at `/docs`; CI gates
+breaking changes to `openapi/public.json`.
+
+- ✅ **Dependencies** — obstore, pypdfium2, python-multipart, redis (licences listed).
+  *Proof: `check_licences.py`, `test_supply_chain.py`, `uv lock --check`, pip-audit clean.*
+- ✅ **BlobStore** — protocol (§8.1 + `ping`) with `put_stream` / `get_stream` / `get_bytes` / `delete_prefix` /
+  `signed_get_url` / `healthcheck`; `file://` store (atomic fsynced writes, attribute sidecars, HMAC-signed
+  `/files/<token>`, sandboxed, `attachment` for originals) and obstore S3 / GCS / Azure (`STORAGE_OPTIONS_JSON`,
+  presigning via `STORAGE_PUBLIC_ENDPOINT`, D-014); key layout helpers (`storage/keys.py`).
+  *Proof: `test_storage.py` (48) — one contract suite against local and S3 (SeaweedFS); GCS/Azure construction +
+  offline presigning with generated credentials; unsafe keys refused; `/files` tamper/expiry/purpose/traversal/per-IP limit.*
+- ✅ **Storage health** — doctor `storage` probe (write/read/delete), `/readyz` storage check, 503 `storage_unavailable`,
+  CSP `img-src` gains the storage origin. *Proof: `test_storage.py` (doctor, readyz, CSP), upload test with a broken store.*
+- ✅ **Compose S3 profile** — `deploy/docker-compose.s3.yml` (SeaweedFS, `weed mini`, credentials required) overlaying
+  either stack; SeaweedFS + Valkey in `deploy/docker-compose.test.yml`; CI starts SeaweedFS with `docker run` (D-020).
+  *Proof: S3 suite green locally; dev stack on SeaweedFS end to end (below).*
+- ✅ **Template model** — Appendix B definition (Pydantic; ≤ 80 fields, depth ≤ 3, enum ≤ 100, description ≤ 300,
+  instructions ≤ 2,000, rule references checked), meta-schema `templates/template.schema.json`, built-in
+  `templates/builtin/invoice.json` upserted by `docextract migrate` (new version on change, archive on removal).
+  *Proof: `test_templates.py` (limits, meta-schema drift, sync idempotent/versioning/archiving, visibility).*
+- ✅ **Compiler** — definition → portable schema (§10.2/B.3): closed objects, all keys required, every field nullable
+  (D-026), money/number → number, format hints in descriptions, no `pattern`/`format`/`$ref`/`oneOf`.
+  *Proof: `test_templates.py` (invoice output, portable-subset checker rejects the rest).*
+- ✅ **Rules engine** — conform / normalize / validate: all nine B.4 rules, format checks (dates, ISO 4217, enums),
+  `missing_required`, review policy, exact Decimal arithmetic; shared vectors `templates/rule_tests.json` (43 rule
+  cases + format + missing-required). *Proof: `test_rules.py` runs every vector.*
+- ✅ **Migration 0003** — `templates`, `template_versions` (built-ins readable by all orgs, D-004), `extractions`,
+  `extraction_results`, `idempotency_keys`; forced RLS on all; SECURITY DEFINER purge of expired idempotency keys.
+  *Proof: `test_rls.py` (every tenant table), `test_extractions_api.py` (unscoped query per new table),
+  `test_templates.py` (app role can't write built-ins), `test_migrations.py` (models ↔ migrations).*
+- ✅ **Upload** `POST /v1/extractions` — python-multipart push parser streaming into `BlobStore.put_stream`, SHA-256 and
+  the 20 MB cap while streaming, magic-byte sniffing (PDF/JPEG/PNG/WEBP/HEIC), file-name sanitising, PDF page count under
+  the PDFium lock (> 10 → 422; encrypted/corrupt → 1 page, D-014), form fields validated, `webhook_url` refused until M5,
+  orphan blobs removed on any failure (D-020). *Proof: `test_extractions_upload.py` (40) — oversize at 20 MB + 1 byte,
+  spoofed MIME, unsupported types, 11 pages, encrypted/corrupt PDFs, every bad field, storage down → 503, blob cleanup;
+  `test_ingest_units.py` (sniffing, multipart reader incl. a regression test, PDF probe, file names).*
+- ✅ **Credits + enqueue** — core `billing/credits.py` (`NoopCredits`: unlimited; 402 path wired), test-key cap 50
+  pages/day per org, `process_extraction` (acknowledged no-op until M4) deferred in the same transaction as the row.
+  *Proof: enqueue failure → no row, no blob; refused reservation → 402, nothing stored; cap per org, resets next UTC day;
+  a real worker consumes the job.*
+- ✅ **Read endpoints** — `GET /v1/extractions/{id}` (A.1 shape, `Retry-After: 3` while running, corrected result wins),
+  `GET /v1/extractions` (cursor pagination; status/template/date filters), `DELETE` (purge prefix + results, tombstone,
+  404 after), `POST …/approve` (optional corrected data conformed + validated, audited), `GET …/pages/{n}` (404 until M4,
+  D-014), `GET /v1/templates` + `/{key}` (compiled schema, version pin), `GET /v1/usage` (Noop: unlimited, calendar month
+  UTC). *Proof: `test_extractions_api.py` (19) — cross-tenant 404 on every route, scopes per endpoint, money exact.*
+- ✅ **Idempotency** — `Idempotency-Key` per org, 24 h: same file → replay (`Idempotent-Replayed: true`), different →
+  409; concurrent duplicates → one extraction, losers' blobs removed; expired keys reusable and purged every 10 min.
+  *Proof: replay / conflict / race / expiry / purge-function tests.*
+- ✅ **Rate limits** — per-org buckets (120/min, uploads 30/min, `GET /{id}` 600/min), 20/min per IP without a valid key,
+  `RateLimit-*` on every `/v1` response (errors too), 429 + `Retry-After`; Valkey backend (redis-py, fails open).
+  *Proof: `test_extractions_api.py` against Postgres and Valkey, outage fail-open test.*
+- ✅ **Docs + contract** — Scalar at `/docs` (vendored, SHA-512-pinned) over `/v1/openapi.json`; public spec with bearer
+  security and no FastAPI 422s; CI workflow `api-contract` (oasdiff `breaking`, skipped by the `api-breaking` label) +
+  `make api-diff`. *Proof: `test_docs.py`; oasdiff verified locally (additive passes, removed path fails).*
+- ✅ **Docs-site** — `docs-site/api.md` (quick start, idempotency, rate limits, errors), `docs-site/storage.md`.
+- ✅ **End to end** on `docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up` (arm64 image): demo seed →
+  curl upload (202, rate-limit headers) → idempotent replay → GET (poll bucket, `Retry-After`, `12.50` exact) →
+  templates, usage → object at `org_…/ext_…/original.pdf` in SeaweedFS → doctor all green on S3 → DELETE → 404;
+  `/docs` rendered in headless Chrome. `make smoke` green.
+
+Deferred / follow-ups: periodic orphan-blob sweep (D-020; delete-on-failure is in place) → M4 with the pipeline's
+storage writes; template `regex` rules run Python `re` on built-in patterns only — decide ReDoS protection before custom
+templates (M7); per-org BYO storage (M10); Scalar's font console noise (blocked by CSP, harmless).
 
 ### M4 Pipeline & LLM router ⬜
 
@@ -240,3 +296,15 @@ Decisions: D-013, D-024 (matrix approved, open signup, `qrcode`).
   audit clean. End-to-end on `docker compose up` via Mailpit. PR #2 (stacked on #1) CI green.
   Merging was blocked by the session's permission policy; the maintainer merges #1 then #2.
   Next: M3 Storage & ingest.
+- 2026-09-29 — New workstation set up (uv 0.12 + Tesseract 5.5 via Homebrew, `make setup`); baseline on
+  merged master: 283 backend + 27 frontend tests pass, nothing skipped. M3 started on `m3-storage-ingest`;
+  kickoff questions answered (D-026).
+- 2026-09-29 — M3 complete on `m3-storage-ingest`: BlobStore (local + obstore S3/GCS/Azure, SeaweedFS in tests/CI/Compose),
+  template definition + compiler + rules engine + invoice built-in, migration 0003, streaming upload with sniffing /
+  page count / idempotency / test-key cap / transactional enqueue, the full `/v1` read + action surface, per-org rate
+  limits (Postgres + Valkey), Scalar `/docs`, oasdiff CI gate. Backend 530 passed (community 528), frontend 27; coverage
+  91 % (templates 97.5, billing 98.4, auth 92.5); audit clean; `make smoke` green; end to end on the dev stack with S3.
+  Found and fixed along the way: multipart part headers overwritten when one chunk held several parts; an expired
+  idempotency key blocked reuse until purged; `strip-ee.sh` was GNU-sed only. PR #8. Dependabot's five
+  major-upgrade PRs (#3–#7: Python 3.14, Node 26, PostgreSQL 18, TypeScript 7) conflicted with D-022/D-023 and were
+  closed; `dependabot.yml` now ignores those majors. Next: M4 Pipeline & LLM router.
