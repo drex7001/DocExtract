@@ -145,6 +145,16 @@ class ObjectBlobStore:
             _unavailable("delete under", self.url, exc)
         return len(paths)
 
+    async def list_folders(self, prefix: str = "") -> list[str]:
+        if prefix:
+            validate_prefix(prefix)
+        try:
+            listing = await obstore.list_with_delimiter_async(self._store, prefix=prefix or None)
+        except _FAILURES as exc:
+            _unavailable("list", self.url, exc)
+        folders = (str(common).rstrip("/") + "/" for common in listing["common_prefixes"])
+        return sorted(folder for folder in folders if not folder.startswith("."))
+
     async def signed_get_url(self, key: str, ttl_s: int = DEFAULT_SIGNED_URL_TTL_S) -> str:
         validate_key(key)
         try:

@@ -1,24 +1,32 @@
-"""Task declarations. Uploads enqueue `process_extraction` since M3 (the pipeline body lands in M4);
-the webhook task (`deliver_webhook`, M5) joins these. Every task that touches tenant data takes
-`org_id` in its args (D-004); account emails take `user_id` (user-owned rows)."""
+"""Task declarations. Uploads enqueue `process_extraction` (the pipeline, M4); the webhook task
+(`deliver_webhook`, M5) joins these. Every task that touches tenant data takes `org_id` in its args
+(D-004); account emails take `user_id` (user-owned rows)."""
 
 from __future__ import annotations
 
 import uuid
 
-from procrastinate import RetryStrategy
+from procrastinate import JobContext, RetryStrategy
 from sqlalchemy import text
 
 from docextract import clock, ratelimit
 from docextract.auth import emails
 from docextract.logs import get_logger
-from docextract.queue.app import QUEUE_EMAIL, QUEUE_EXTRACT, QUEUE_MAINTENANCE, procrastinate_app
+from docextract.observability import metrics
+from docextract.pipeline import sweep
+from docextract.pipeline import worker as pipeline_worker
+from docextract.queue.app import QUEUE_EMAIL, QUEUE_EXTRACT, QUEUE_MAINTENANCE, WORKER_QUEUES, procrastinate_app
 from docextract.queue.resources import resources
 
 log = get_logger("docextract.queue")
 
 # Email delivery: transient SMTP failures retry with backoff; each attempt mints a fresh link token.
 _EMAIL_RETRY = RetryStrategy(max_attempts=8, wait=30, exponential_wait=2)
+# The pipeline: infrastructure errors (database, storage) get 3 runs in all, 5 s and 25 s apart (§12.1);
+# document problems and provider outages are handled inside the task and never raise.
+EXTRACT_RETRY = RetryStrategy(max_attempts=2, exponential_wait=5)
+# Jobs of a worker silent for this long are retried (Procrastinate's worker heartbeat is every 10 s).
+STALLED_AFTER_S = 60
 
 
 @procrastinate_app.task(name="system.ping", queue=QUEUE_MAINTENANCE)
@@ -31,8 +39,39 @@ async def ping(message: str = "pong") -> str:
 @procrastinate_app.periodic(cron="* * * * *", periodic_id="scheduler-heartbeat")
 @procrastinate_app.task(name="system.heartbeat", queue=QUEUE_MAINTENANCE, queueing_lock="system.heartbeat")
 async def heartbeat(timestamp: int) -> None:
-    """Proves the scheduler is alive; M4/M9 add queue-depth metrics and stalled-job recovery here."""
-    log.info("scheduler_heartbeat", scheduled_for=timestamp)
+    """Proves the scheduler is alive and publishes queue depth (the worker autoscaling signal, §3.2)."""
+    async with resources().db.engine.connect() as connection:
+        rows = (
+            await connection.execute(
+                text(
+                    "SELECT queue_name, status::text, count(*) FROM procrastinate_jobs "
+                    "WHERE status IN ('todo', 'doing') GROUP BY queue_name, status"
+                )
+            )
+        ).all()
+    depth = {(str(queue), str(status)): int(count) for queue, status, count in rows}
+    for queue in WORKER_QUEUES:
+        for status in ("todo", "doing"):
+            metrics.QUEUE_JOBS.labels(queue, status).set(depth.get((queue, status), 0))
+    log.info("scheduler_heartbeat", scheduled_for=timestamp, queue_depth={f"{q}.{s}": n for (q, s), n in depth.items()})
+
+
+@procrastinate_app.periodic(cron="* * * * *", periodic_id="retry-stalled-jobs")
+@procrastinate_app.task(
+    name="system.retry_stalled_jobs", queue=QUEUE_MAINTENANCE, queueing_lock="retry-stalled-jobs", pass_context=True
+)
+async def retry_stalled_jobs(context: JobContext, timestamp: int) -> int:
+    """Jobs whose worker stopped heartbeating (killed, OOM, lost node) are put back in the queue
+    (D-015). The pipeline's claim rule makes a retried job safe even if the old worker lives on."""
+    stalled = await context.app.job_manager.get_stalled_jobs(seconds_since_heartbeat=STALLED_AFTER_S)
+    retried = 0
+    for job in stalled:
+        if job.queue in WORKER_QUEUES:
+            await context.app.job_manager.retry_job(job)
+            retried += 1
+    if retried:
+        log.warning("stalled_jobs_retried", count=retried)
+    return retried
 
 
 @procrastinate_app.periodic(cron="*/10 * * * *", periodic_id="purge-rate-limits")
@@ -76,8 +115,20 @@ async def purge_idempotency_keys(timestamp: int) -> None:
     log.info("idempotency_keys_purged", count=purged)
 
 
-@procrastinate_app.task(name="pipeline.process_extraction", queue=QUEUE_EXTRACT)
-async def process_extraction(org_id: str, extraction_id: str) -> None:
-    """Runs the extraction pipeline (Appendix C.1). The pipeline itself lands in M4; until then the job
-    is acknowledged and the extraction stays `queued`."""
-    log.info("extraction_pipeline_pending", org_id=org_id, extraction_id=extraction_id)
+@procrastinate_app.task(name=pipeline_worker.TASK_NAME, queue=QUEUE_EXTRACT, retry=EXTRACT_RETRY, pass_context=True)
+async def process_extraction(context: JobContext, org_id: str, extraction_id: str) -> None:
+    """Runs the extraction pipeline (Appendix C.1, `pipeline/worker.py`)."""
+    assert EXTRACT_RETRY.max_attempts is not None
+    final = context.job.attempts >= EXTRACT_RETRY.max_attempts
+    await pipeline_worker.process_extraction(
+        resources(), uuid.UUID(org_id), uuid.UUID(extraction_id), final_attempt=final
+    )
+
+
+@procrastinate_app.periodic(cron="17 * * * *", periodic_id="sweep-orphan-blobs")
+@procrastinate_app.task(name="system.sweep_orphan_blobs", queue=QUEUE_MAINTENANCE, queueing_lock="sweep-orphan-blobs")
+async def sweep_orphan_blobs(timestamp: int) -> int:
+    """Storage folders of extractions that don't exist (a failed upload whose cleanup also failed, pages
+    written after a delete) are removed once older than an hour (D-020)."""
+    res = resources()
+    return await sweep.sweep_orphans(res.db, res.blob_store, now=clock.utcnow())
