@@ -1,0 +1,23 @@
+# Evaluation dataset
+
+`eval/golden/` is intentionally ignored because it may contain evaluation documents.
+It follows the architecture contract: every case has a source document, `expected.json`,
+and `template.json`.
+
+Build synthetic invoice cases with:
+
+```sh
+/Users/ayodhya/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 scripts/build_eval_dataset.py
+```
+
+Fetch the two real receipt fixtures with:
+
+```sh
+bash scripts/fetch_eval_receipts.sh
+```
+
+The real fixtures are from `jsdnrs/ICDAR2019-SROIE`, an attributed CC-BY-4.0
+distribution of the ICDAR 2019 Scanned Receipts OCR and Information Extraction dataset.
+Each downloaded case includes `source.json` with its source record and attribution.
+Synthetic cases cover comma decimals, credit notes, multi-page lines, prompt injection,
+missing required data, arithmetic mismatch, and invalid date order.
