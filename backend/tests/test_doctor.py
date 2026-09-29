@@ -8,6 +8,8 @@ from pydantic import SecretStr
 
 from docextract import doctor
 from docextract.doctor import Status, check_secrets, check_tesseract, render_text, run_doctor
+from docextract.llm.base import ProviderAuthError
+from docextract.llm.providers.openai_compat import OpenAICompatProvider
 from docextract.plugins import PluginRegistry, load_plugins
 
 from .conftest import ADMIN_URL, TEST_DB, make_settings, recreate_database
@@ -136,3 +138,57 @@ def test_render_text() -> None:
     assert "→ install it" in text
     assert text.endswith("1 failed, 0 warning(s)")
     assert Path  # keep import used for type hints in parametrized helpers
+
+
+# ---- LLM providers (M4) ------------------------------------------------------------------------------
+
+
+async def test_llm_check_warns_when_no_provider_is_configured() -> None:
+    result = await doctor.check_llm(_ctx())
+    assert result.status is doctor.Status.WARN
+    assert "Fake provider" in result.message
+    assert result.hint is not None
+    assert "DOCEXTRACT_OPENAI_API_KEY" in result.hint
+
+
+async def test_llm_check_fails_on_an_invalid_configuration(tmp_path: Path) -> None:
+    routing = tmp_path / "llm.yaml"
+    routing.write_text("routes:\n  extract:\n    - { provider: nowhere, model: m }\n")
+    result = await doctor.check_llm(_ctx(llm_routing_file=routing))
+    assert result.status is doctor.Status.FAIL
+    assert "unknown provider 'nowhere'" in result.message
+    cloud = await doctor.check_llm(_ctx(deployment_mode="cloud"))
+    assert cloud.status is doctor.Status.FAIL
+    assert "no LLM provider is configured" in cloud.message
+
+
+async def test_llm_check_pings_every_configured_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    routing = tmp_path / "llm.yaml"
+    routing.write_text(
+        "providers:\n"
+        "  good: { type: openai_compat, base_url: 'http://good.test/v1' }\n"
+        "  bad: { type: openai_compat, base_url: 'http://bad.test/v1' }\n"
+        "routes:\n"
+        "  extract:\n    - { provider: good, model: m1 }\n    - { provider: bad, model: m2 }\n"
+        "  escalate:\n    - { provider: good, model: m1 }\n"
+    )
+    pinged: list[tuple[str, str]] = []
+
+    async def ping(self: OpenAICompatProvider, model: str) -> None:
+        pinged.append((self.name, model))
+        if self.name == "bad":
+            raise ProviderAuthError("401: invalid key")
+
+    monkeypatch.setattr(OpenAICompatProvider, "ping", ping)
+    result = await doctor.check_llm(_ctx(llm_routing_file=routing))
+    assert pinged == [("good", "m1"), ("bad", "m2")]  # each distinct (provider, model) once
+    assert result.status is doctor.Status.FAIL
+    assert "bad:m2: 401: invalid key" in result.message
+
+    routing.write_text(
+        "providers:\n  good: { type: openai_compat, base_url: 'http://good.test/v1' }\n"
+        "routes:\n  extract:\n    - { provider: good, model: m1 }\n"
+    )
+    result = await doctor.check_llm(_ctx(llm_routing_file=routing))
+    assert result.status is doctor.Status.OK
+    assert result.message == "1 model(s) answered: good:m1"

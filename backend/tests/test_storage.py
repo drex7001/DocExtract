@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import ValidationError
 
 from docextract.config import Settings
+from docextract.db.engine import Database
 from docextract.doctor import DoctorContext, Status, check_storage
 from docextract.ids import encode_public_id, uuid7
 from docextract.middleware import content_security_policy
@@ -363,3 +364,76 @@ async def test_readyz_checks_storage(make_client: ClientFactory, migrated_databa
     response = await down.get("/readyz")
     assert response.status_code == 503
     assert response.json()["checks"] == {"database": "ok", "storage": "unavailable"}
+
+
+# ---- folder listing and the orphan sweep (M4, D-020) --------------------------------------------------
+
+
+async def test_list_folders_walks_one_level(subject: StoreUnderTest) -> None:
+    store = subject.store
+    for key in ("org_a/ext_1/original.pdf", "org_a/ext_1/pages/p001.jpg", "org_a/ext_2/original.pdf", "org_b/x.txt"):
+        await store.put_stream(key, _chunks(b"x"), "application/octet-stream")
+    await store.healthcheck()  # the probe folder is hidden
+    assert await store.list_folders("") == ["org_a/", "org_b/"]
+    assert await store.list_folders("org_a/") == ["org_a/ext_1/", "org_a/ext_2/"]
+    assert await store.list_folders("org_b/") == []
+    assert await store.list_folders("org_missing/") == []
+    with pytest.raises(InvalidKeyError):
+        await store.list_folders("../")
+
+
+def _uuid7_at(when_ms: int) -> uuid.UUID:
+    random_bits = uuid.uuid4().int & ((1 << 74) - 1)
+    value = (when_ms << 80) | (0x7 << 76) | ((random_bits >> 62) << 64) | (0b10 << 62) | (random_bits & ((1 << 62) - 1))
+    return uuid.UUID(int=value)
+
+
+async def test_the_orphan_sweep_removes_only_dead_old_folders(
+    subject: StoreUnderTest, admin_db: Database, app_db: Database
+) -> None:
+    from datetime import UTC, datetime
+
+    from docextract.extractions.models import Extraction
+    from docextract.orgs.models import Organization
+    from docextract.pipeline.sweep import sweep_orphans
+
+    now = datetime.now(UTC)
+    old_ms = int((now - timedelta(hours=2)).timestamp() * 1000)
+    org_id = uuid7()
+    live, deleted, missing = _uuid7_at(old_ms), _uuid7_at(old_ms), _uuid7_at(old_ms)
+    young = uuid7()  # an upload still in flight: its row isn't committed yet
+    async with admin_db.sessionmaker() as session, session.begin():
+        session.add(Organization(id=org_id, name="Sweep", slug=f"sweep-{uuid.uuid4().hex[:10]}"))
+        await session.flush()
+        for extraction_id, deleted_at in ((live, None), (deleted, now)):
+            session.add(
+                Extraction(
+                    id=extraction_id,
+                    organization_id=org_id,
+                    source="api",
+                    mode="live",
+                    template_key="invoice",
+                    status="completed",
+                    file_mime="application/pdf",
+                    file_size=1,
+                    queued_at=now,
+                    created_at=now,
+                    deleted_at=deleted_at,
+                )
+            )
+    for extraction_id in (live, deleted, missing, young):
+        await subject.store.put_stream(original_key(org_id, extraction_id, "pdf"), _chunks(b"%PDF"), "application/pdf")
+        await subject.store.put_stream(page_image_key(org_id, extraction_id, 1), _chunks(b"jpg"), "image/jpeg")
+    await subject.store.put_stream("unrelated/file.txt", _chunks(b"keep"), "text/plain")
+
+    removed = await sweep_orphans(app_db, subject.store, now=now)
+    assert removed == 4  # two objects each for the deleted and the missing extraction
+    for extraction_id in (deleted, missing):
+        with pytest.raises(BlobNotFoundError):
+            await subject.store.get_bytes(original_key(org_id, extraction_id, "pdf"))
+    for extraction_id in (live, young):
+        assert await subject.store.get_bytes(original_key(org_id, extraction_id, "pdf")) == b"%PDF"
+    assert await subject.store.get_bytes("unrelated/file.txt") == b"keep"
+    # (SeaweedFS keeps empty "directories" listed; real S3 and the local store drop them. Either way a
+    # second sweep finds nothing left to remove.)
+    assert await sweep_orphans(app_db, subject.store, now=now) == 0
