@@ -13,7 +13,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 |---|---|---|---|
 | **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs ✅ | ✅ |
 | **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks ✅ | ✅ |
-| **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core · M7 Templates UI | ⬜ |
+| **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core ✅ · M7 Templates UI | 🟡 |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) · M9 Dashboards | ⬜ |
 | **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
 
@@ -314,12 +314,64 @@ per-plan limits on endpoints (M8).
 
 ## Phase 3 — Product UI
 
-### M6 Dashboard core ⬜
+### M6 Dashboard core ✅ (branch `m6-dashboard-core`)
 
-- ⬜ Overview, documents (filters, export), review screen (page viewer, generated form, line-item grid, server-side validation, diff, approve, re-run), review queue with J/K/A/E
-- ⬜ Upload playground, API keys, webhooks UI (delivery log, resend), settings (members, processing, retention)
-- ⬜ Money as decimal strings on internal routes (D-017); FakeProvider banner
-- ⬜ Playwright: login → upload → review → approve
+Decisions: D-017, D-033 (kickoff: XlsxWriter for XLSX export, re-run in place, re-run route = LLM route
+`extract`/`escalate`, retention 30 days by default with "keep forever" allowed on self-host), D-034 (build notes).
+Exit: a signed-in member works the whole document lifecycle in the dashboard — upload, watch it process, review
+(page viewer + generated form + line items + live server-side validation), save, approve, re-run, delete, export — and
+manages API keys, webhooks, members and processing/retention settings; Playwright proves login → upload → review →
+approve against a real server.
+
+- ✅ **Migration 0006** — extraction runs (`extractions.run`, `extraction_results.run`, `llm_route`, `run_llm_cost_usd`),
+  `search_text`, `purged_at` (+ partial retention index); SECURITY DEFINER `retention_due_extractions()` (ids only).
+  *Proof: `test_migrations.py` (models ↔ migrations), `test_rls.py`.*
+- ✅ **Shared actions** — approve / correct / re-run / delete in `extractions/actions.py`, used by `/v1` and the dashboard;
+  the pipeline appends results to the current run, can run the `escalate` route directly, bills pages across runs and
+  caps LLM cost per run. *Proof: the existing `/v1`, pipeline and webhook suites unchanged and green; re-run tests below.*
+- ✅ **Wire format (D-017)** — `number`/`money`/`integer` values (and every other Decimal) as decimal strings on the
+  internal API, accepted back as strings or numbers. *Proof: `test_wire_round_trip` (19-digit amounts, exponents,
+  integers beyond 2^53, bad input left for `conform`); Vitest checks the SPA never turns them into numbers.*
+- ✅ **Internal documents API** — list (status/template/source/date/search, cursor, oldest-first queue order), detail
+  (typed template definition, current result, machine result, run history), activity, signed file links (`/files`: an
+  `<img>` can't send the org header), dashboard upload, save correction, `/api/internal/validate`, approve, re-run
+  (template / version / route, new reservation, webhooks again), delete. *Proof: `test_dashboard_api.py` (16) —
+  review flow end to end through a real pipeline run, reviewer vs developer permissions, cross-org 404 on every route,
+  re-run lifecycle (escalate route used, history kept, billing doubled; a failed re-run releases only its pages).*
+- ✅ **Export** — CSV (stdlib, BOM, formula-injection guard, money verbatim) and XLSX (XlsxWriter constant-memory, one
+  sheet per array of objects), selected ids or every match (≤ 10,000), audited. *Proof: both parsed back in tests
+  (XLSX read from its XML), the injection guard, the limit, the union layout.*
+- ✅ **Overview + settings + templates API** — period usage + zero-filled 30-day `usage_daily` trend + review-queue /
+  in-progress counts; processing settings (default template, review mode, escalation, classification fallback) and
+  retention (`null` = forever on self-host), audited; read-only templates with published versions for pickers.
+  *Proof: `test_overview`, `test_processing_and_retention_settings`, `test_templates_for_pickers`.*
+- ✅ **Retention** — hourly purge (files detached, deleted, then results nulled and `purged_at` set; running documents
+  skipped; a storage failure is retried next hour); `purged_at` on the public API (oasdiff: additive).
+  *Proof: `test_storage.py` on local and S3 (SeaweedFS), `test_retention_purges_files_and_data` (API views after purge).*
+- ✅ **FakeProvider banner** — `/api/internal/meta` reports `llm: {fake, escalate}`. *Proof: `test_meta_reports_the_llm_setup`,
+  Vitest banner tests.*
+- ✅ **Frontend** — overview (Recharts trend), documents (URL-backed filters, search, selection, CSV/XLSX export), review
+  screen (page viewer with zoom/rotate/thumbnails, generated form with nested objects and a line-item grid, checks with
+  failing fields highlighted, live server-side validation, changes view, JSON as the API returns it, activity, save /
+  approve / re-run / delete), review queue (J/K/Enter; A/E/J/K/Esc in a document), upload playground (drag and drop,
+  template, metadata, live status), API keys, webhooks (endpoints, reveal/rotate secret, test event, delivery log with
+  response snippet and resend), settings (organization, members, invitations, processing, retention, audit log),
+  permission-aware navigation, dark mode. *Proof: 54 Vitest tests over the real route tree (25 new for M6).*
+- ✅ **Playwright** — login → upload → review (fix the injected total) → approve → documents list → empty queue, against
+  `docextract all` with the built SPA and the Fake provider (`scripts/e2e-server.sh`); CI job `e2e`, `make test-e2e`.
+- ✅ **Docs** — `docs-site/dashboard.md` (review workflow, shortcuts, re-runs, uploads, export, settings), API guide
+  (retention, `purged_at`, re-runs and saved corrections as seen by the API), CLAUDE.md layout/commands/conventions.
+- ✅ **End to end** on `docker compose up` (dev stack, no provider key → Fake provider): demo seed → two curl uploads
+  through `/v1` (`completed` with `"total":165.20` exact, `failed` `pdf_encrypted`, `purged_at` present) → the
+  Playwright spec through Vite (login, dashboard upload, review, fix the injected total, approve, documents list,
+  empty queue) → CSV and XLSX downloads (money verbatim in the CSV) → a dashboard re-run completing as run 2 with the
+  activity trail → retention changed to 90 days; no server errors in the logs; doctor green at migration 0006 (only
+  the dev-secrets and no-provider warnings). `make smoke` green.
+
+Deferred / follow-ups: p50/p95 processing time on the overview (needs its own rollup — M9 with the analytics pages);
+the credit ledger must key reservations per run (M8); a trigram index for document search if orgs grow large;
+storage / BYO LLM keys / security settings pages (M10); an email to admins when a webhook endpoint is auto-disabled
+(from M5).
 
 ### M7 Templates UI ⬜
 
@@ -437,4 +489,16 @@ per-plan limits on endpoints (M8).
   event, 30-day purge, docs. 796 backend tests pass (community build 794), coverage 92 % (webhooks 96.8 %, now in the
   per-package gate), frontend 29; dev stack end to end (host receiver, signature verified); `make smoke` green.
   Phase 2 (headless product) complete. Next: M6 Dashboard core.
+- 2026-09-30 — M6 started on branch `m6-dashboard-core`. Kickoff (D-033): XlsxWriter for XLSX exports, re-runs in place
+  as new runs of the same extraction, re-run route = LLM route (`extract` / `escalate`), retention 30 days by default
+  with "keep forever" on self-host.
+- 2026-10-01 — M6 done: migration 0006 (runs, search, retention), shared review actions, the internal documents /
+  validate / export / overview / settings / templates APIs, the hourly retention purge, and the dashboard (overview,
+  documents, review screen, review queue, upload, API keys, webhooks, settings) with Playwright login → approve in CI.
+  Backend 822 tests (community build 820), coverage 92 % (extractions 96.2 %, now in the per-package gate); frontend 54
+  Vitest + 1 Playwright; audit clean; oasdiff additive (`purged_at`); `make smoke` green; end to end on the dev stack.
+  Found along the way: JSONB reorders object keys (exports and the review form rebuild definition order); an
+  `<img>` can't send the org header (signed `/files` links instead of redirects); Node's fetch can't read jsdom's
+  File/FormData (upload tests stub Node's FormData); fieldsets default to `min-width: min-content`.
+  Next: M7 Templates UI.
 
