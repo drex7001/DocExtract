@@ -281,6 +281,27 @@ def load_llm_config(settings: Settings, environ: Mapping[str, str] | None = None
     return resolve(routing, pricing, environ=environ, deployment_mode=settings.deployment_mode, source=str(path))
 
 
+@dataclass(frozen=True)
+class LLMStatus:
+    """What the dashboard learns about the LLM setup (never keys or models): whether documents are answered
+    by the Fake provider (no provider configured, D-028 — the dashboard shows a banner) and whether the
+    `escalate` route exists (a re-run may use it, D-033)."""
+
+    fake: bool
+    escalate: bool
+    problem: str | None = None
+
+
+def llm_status(settings: Settings, environ: Mapping[str, str] | None = None) -> LLMStatus:
+    try:
+        config = load_llm_config(settings, environ)
+    except LLMConfigError as exc:  # the worker refuses to start; `docextract doctor` explains
+        return LLMStatus(fake=False, escalate=False, problem=str(exc))
+    extract = config.route("extract")
+    fake = config.auto_fake or any(config.providers[entry.provider].type == FAKE for entry in extract)
+    return LLMStatus(fake=fake, escalate=bool(config.route("escalate")))
+
+
 def single_entry(config: LLMConfig, purpose: Purpose, label: str) -> LLMConfig:
     """`docextract eval --model provider:model`: the config with `purpose` routed to that one entry."""
     provider, _, model = label.partition(":")
