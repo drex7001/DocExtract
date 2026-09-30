@@ -150,7 +150,10 @@ describe("document review", () => {
 
     await userEvent.keyboard("e");
     expect(screen.getByLabelText(/^Total/)).toHaveFocus();
-    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard("a"); // typing in the field: not a shortcut
+    expect(screen.getByLabelText(/^Total/)).toHaveValue("0a");
+    await userEvent.keyboard("{Backspace}{Escape}");
+    expect(screen.getByLabelText(/^Total/)).not.toHaveFocus();
 
     await userEvent.keyboard("a");
     await waitFor(() => {

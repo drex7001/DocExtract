@@ -275,6 +275,10 @@ function ReviewWorkspace({ document }: { document: DocumentDetail }) {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
+      if (event.key === "Escape" && isTyping(event.target) && !rerunOpen && !deleteOpen) {
+        (event.target as HTMLElement).blur(); // leave the field: the shortcuts work again
+        return;
+      }
       if (isTyping(event.target) || rerunOpen || deleteOpen) {
         return;
       }
