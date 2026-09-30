@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Fetch fifty attributed, CC-BY-4.0 receipt fixtures from the SROIE dataset.
-# It fetches a fresh manifest because image links are intentionally short-lived.
+# Fetch fifty real receipts (ICDAR 2019 SROIE, test split) into eval/golden/ — LOCAL ONLY, never committed.
+#
+# The Hugging Face mirror (jsdnrs/ICDAR2019-SROIE) labels them CC-BY-4.0, but the original competition data is
+# distributed after registration and we could not verify a licence that allows republishing them, so they stay
+# out of this public repository (eval/golden/ is gitignored; scripts/verify_eval_dataset.py refuses them in the
+# committed benchmark). Every teammate gets the same fifty cases by running this script. Needs curl and jq.
+# A fresh manifest is fetched each time because the mirror's image links are short-lived.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -25,6 +30,7 @@ for index in $(seq 0 49); do
   jq -n --arg key "$(jq -r ".rows[$index].row.key" "$tmp/rows.json")" '{source_dataset:"ICDAR2019 SROIE",source_repository:"https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE",licence:"CC-BY-4.0",split:"test",record_key:$key,attribution:"Huang et al. (2019), via the jsdnrs/ICDAR2019-SROIE CC-BY-4.0 distribution.",annotation_scope:"company, date, address, and total come from source entities; receipt_number is deliberately null unless it was independently transcribed."}' > "$case_dir/source.json"
 done
 
-python3 "$root/scripts/normalize_sroie_dates.py" "$golden"
+(cd "$root" && uv run python scripts/normalize_sroie_dates.py "$golden")
 
-echo "Installed fifty SROIE receipt fixtures in $golden."
+echo "Installed fifty SROIE receipt fixtures in $golden (local only)."
+(cd "$root" && uv run python scripts/verify_eval_dataset.py --local "$golden")

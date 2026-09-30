@@ -275,13 +275,27 @@ def rotate_keys(dry_run: bool) -> None:
     sys.exit(asyncio.run(run()))
 
 
+def default_cases_dir(model: str | None) -> Path:
+    """Local golden set first (real documents, never committed), then the committed benchmark; the Fake
+    provider only has canned answers for the seed fixtures."""
+    from docextract.config import SEED_FIXTURES_DIR
+
+    if model is not None and model.startswith("fake:"):
+        return SEED_FIXTURES_DIR
+    for candidate in (SEED_FIXTURES_DIR.parent / "golden", SEED_FIXTURES_DIR.parent / "benchmark"):
+        if candidate.is_dir() and any(candidate.glob("*/document.*")):
+            return candidate
+    return SEED_FIXTURES_DIR
+
+
 @main.command("eval")
 @click.option(
     "--cases",
     "cases_dir",
     type=click.Path(file_okay=False, path_type=Path),
     default=None,
-    help="Directory of cases (default: eval/golden when it has cases, else the seed fixtures in eval/seed).",
+    help="Directory of cases (default: your local eval/golden when it has cases, else the committed eval/benchmark; "
+    "eval/seed for --model fake:…).",
 )
 @click.option(
     "--route",
@@ -311,7 +325,6 @@ def eval_(
     """Run the pipeline on evaluation cases and print field accuracy, line-item recall/precision,
     validation pass rate, auto-completion rate, cost per 1k pages and latency (ARCHITECTURE.md §16).
     Calls real providers (and costs money) unless --model fake:…; no database is needed."""
-    from docextract.config import SEED_FIXTURES_DIR
     from docextract.evaluation import render, run_eval
     from docextract.llm.config import LLMConfigError
     from docextract.logs import configure_logging
@@ -332,8 +345,7 @@ def eval_(
             sys.exit(2)
     configure_logging("WARNING", settings.log_format)
     if cases_dir is None:
-        golden = SEED_FIXTURES_DIR.parent / "golden"
-        cases_dir = golden if golden.is_dir() and any(golden.glob("*/document.*")) else SEED_FIXTURES_DIR
+        cases_dir = default_cases_dir(model)
     try:
         report = asyncio.run(
             run_eval(

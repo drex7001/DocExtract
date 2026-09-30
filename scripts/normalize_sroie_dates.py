@@ -7,7 +7,6 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-
 FORMATS = ("%Y-%m-%d", "%y-%m-%d", "%d-%m-%y", "%d-%m-%Y", "%d.%m.%y", "%d %b %y", "%d %b %Y")
 
 
@@ -18,7 +17,7 @@ def main(root: Path) -> None:
         if not isinstance(value, str):
             continue
         raw = value.removeprefix("null-null-").strip()
-        if len(raw) == 10 and raw[4] == raw[7] == "-" and raw[0:4].isdigit() and raw[5:7].isdigit() and raw[8:10].isdigit():
+        if len(raw) == 10 and raw[4] == raw[7] == "-" and raw.replace("-", "").isdigit():
             continue
         for fmt in FORMATS:
             try:
