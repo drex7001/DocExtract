@@ -58,6 +58,18 @@ export function mockApi(routes: Record<string, unknown>) {
   return { calls, find };
 }
 
+/**
+ * Multipart uploads in tests: requests are built by Node's fetch, which can't read jsdom's File or
+ * FormData. Stubs FormData with Node's for this test (restored afterwards) and returns Node's File.
+ * Only for code that builds FormData from scratch — `new FormData(formElement)` needs jsdom's.
+ */
+export async function nodeMultipart(): Promise<typeof File> {
+  const { File: NodeFile } = await import("node:buffer");
+  const probe = await new Response(new URLSearchParams("probe=1")).formData();
+  vi.stubGlobal("FormData", probe.constructor);
+  return NodeFile as unknown as typeof File;
+}
+
 type User = components["schemas"]["UserOut"];
 
 export const meta = {
@@ -67,6 +79,7 @@ export const meta = {
   deployment_mode: "selfhost",
   plugins: ["ee"],
   oidc_providers: [],
+  llm: { fake: false, escalate: true },
 };
 
 export const user: User = {
@@ -83,12 +96,69 @@ export function session(signedIn: User | null = null) {
   return { user: signedIn, csrf_token: "csrf-from-session" };
 }
 
+/** An owner's permissions (backend/src/docextract/auth/permissions.py, D-024). */
+export const OWNER_PERMISSIONS = [
+  "analytics:read",
+  "api_keys:manage",
+  "audit:read",
+  "billing:manage",
+  "billing:read",
+  "documents:delete",
+  "documents:work",
+  "members:manage",
+  "org:delete",
+  "org:read",
+  "org:update",
+  "security:manage",
+  "templates:manage",
+  "templates:read",
+  "webhooks:manage",
+];
+
+export const REVIEWER_PERMISSIONS = [
+  "analytics:read",
+  "documents:work",
+  "org:read",
+  "templates:read",
+];
+
 export const acme = {
   id: "org_01J00000000000000000000000",
   slug: "acme",
   name: "Acme Accounting",
   role: "owner",
-  permissions: ["org:read", "org:update", "members:manage"],
+  permissions: OWNER_PERMISSIONS,
+};
+
+function day(offset: number) {
+  const date = new Date(Date.UTC(2026, 8, 1 + offset));
+  return date.toISOString().slice(0, 10);
+}
+
+export const overview = {
+  period: {
+    start: "2026-09-01T00:00:00Z",
+    end: "2026-10-01T00:00:00Z",
+    documents: 40,
+    pages: 52,
+    auto_completed: 31,
+    needs_review: 7,
+    failed: 2,
+    pages_used: 50,
+    pages_included: null,
+    credits_remaining: null,
+    unlimited: true,
+  },
+  trend: Array.from({ length: 30 }, (_, offset) => ({
+    date: day(offset),
+    documents: offset === 29 ? 4 : 1,
+    pages: 1,
+    auto_completed: 1,
+    needs_review: offset === 29 ? 3 : 0,
+    failed: 0,
+  })),
+  review_queue: 3,
+  in_progress: 1,
 };
 
 /** Routes a signed-in user with one organization needs to reach its overview. */
@@ -98,6 +168,7 @@ export function signedInRoutes(overrides: Record<string, unknown> = {}) {
     "GET /api/internal/auth/session": session(user),
     "GET /api/internal/orgs": [{ id: acme.id, slug: acme.slug, name: acme.name, role: acme.role }],
     "GET /api/internal/org": acme,
+    "GET /api/internal/org/overview": overview,
     ...overrides,
   };
 }

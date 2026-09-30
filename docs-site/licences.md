@@ -91,12 +91,13 @@ rate-limit backend tests), Mailpit (MIT, dev email).
 | `@tanstack/react-router` | MIT | Routing |
 | `@tanstack/react-query` | MIT | Server state |
 | `openapi-fetch` | MIT | Typed API client runtime |
-| `@radix-ui/react-slot`, `@radix-ui/react-label` | MIT | shadcn/ui primitives |
+| `@radix-ui/react-slot`, `@radix-ui/react-label`, `@radix-ui/react-dialog`, `@radix-ui/react-tabs` | MIT | shadcn/ui primitives (dialogs and tabs from M6) |
 | `class-variance-authority` | Apache-2.0 | shadcn/ui variants |
 | `clsx` | MIT | Class names |
 | `tailwind-merge` | MIT | Class conflict resolution |
 | `lucide-react` | ISC | Icons |
 | `qrcode` | MIT | 2FA enrolment QR code, rendered as SVG in the browser (D-024) |
+| `recharts` | MIT | Dashboard charts (overview trend, M6; analytics pages, M9). Pulls in redux-toolkit, immer, d3 modules via victory-vendor — MIT / ISC |
 
 ## Frontend — development (`devDependencies`)
 
@@ -115,6 +116,7 @@ rate-limit backend tests), Mailpit (MIT, dev email).
 | `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event` | MIT | Component tests |
 | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`, `globals` | MIT | Linting |
 | `prettier`, `prettier-plugin-tailwindcss` | MIT | Formatting |
+| `@playwright/test` | Apache-2.0 | End-to-end browser test (login → upload → review → approve, CI job `e2e`) |
 
 ## System components (Docker image, Compose)
 

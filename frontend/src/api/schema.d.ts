@@ -1244,7 +1244,7 @@ export interface components {
       /** Run */
       run?: number | null;
       /** Detail */
-      detail?: {
+      detail: {
         [key: string]: unknown;
       };
     };
@@ -1591,7 +1591,7 @@ export interface components {
        * @enum {string}
        */
       status: "queued" | "processing" | "completed" | "needs_review" | "approved" | "failed";
-      template: components["schemas"]["docextract__extractions__dashboard__TemplateRef"];
+      template: components["schemas"]["DocumentTemplateRef"];
       /** File Name */
       file_name: string | null;
       /** File Mime */
@@ -1662,8 +1662,7 @@ export interface components {
       approved_by: string | null;
       /** Waiting For Provider Since */
       waiting_for_provider_since: string | null;
-      template_detail:
-        components["schemas"]["docextract__extractions__dashboard__TemplateDetail"] | null;
+      template_detail: components["schemas"]["DocumentTemplate"] | null;
       /** @description The current result: corrected if saved, else validated. */
       result: components["schemas"]["ResultOut"] | null;
       /** @description The pipeline's validated result of the current run. */
@@ -1744,7 +1743,7 @@ export interface components {
        * @enum {string}
        */
       status: "queued" | "processing" | "completed" | "needs_review" | "approved" | "failed";
-      template: components["schemas"]["docextract__extractions__dashboard__TemplateRef"];
+      template: components["schemas"]["DocumentTemplateRef"];
       /** File Name */
       file_name: string | null;
       /** File Mime */
@@ -1786,6 +1785,33 @@ export interface components {
        * @description Files and result data removed by the retention period.
        */
       purged_at: string | null;
+    };
+    /** DocumentTemplate */
+    DocumentTemplate: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Version */
+      version: number;
+      /** Built In */
+      built_in: boolean;
+      /** @description Appendix B definition; decimals as strings. */
+      definition: components["schemas"]["TemplateDefinition"];
+    };
+    /** DocumentTemplateRef */
+    DocumentTemplateRef: {
+      /**
+       * Key
+       * @description The template key, or `auto` until classification picked one.
+       */
+      key: string;
+      /** Name */
+      name: string | null;
+      /** Version */
+      version: number | null;
     };
     /** Done */
     Done: {
@@ -1845,7 +1871,7 @@ export interface components {
        * @enum {string}
        */
       status: "queued" | "processing" | "completed" | "needs_review" | "approved" | "failed";
-      template: components["schemas"]["docextract__extractions__schemas__TemplateRef"];
+      template: components["schemas"]["TemplateRef"];
       document: components["schemas"]["DocumentInfo"];
       /**
        * Data
@@ -2647,10 +2673,47 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    /** TemplateDetail */
+    TemplateDetail: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Version */
+      version: number;
+      /** Built In */
+      built_in: boolean;
+      /**
+       * Definition
+       * @description The template definition (Appendix B).
+       */
+      definition: {
+        [key: string]: unknown;
+      };
+      /**
+       * Schema
+       * @description The compiled portable JSON Schema the extraction must match.
+       */
+      schema: {
+        [key: string]: unknown;
+      };
+    };
     /** TemplateList */
     TemplateList: {
       /** Data */
       data: components["schemas"]["TemplateSummary"][];
+    };
+    /** TemplateRef */
+    TemplateRef: {
+      /**
+       * Key
+       * @description Template key, or `auto` until classification picks one.
+       */
+      key: string;
+      /** Version */
+      version: number | null;
     };
     /** TemplateSummary */
     TemplateSummary: {
@@ -2898,7 +2961,7 @@ export interface components {
       /** Checks */
       checks: components["schemas"]["CheckOut"][];
       /** Missing Required */
-      missing_required?: string[];
+      missing_required: string[];
     };
     /** WebhookDeliveryDetail */
     WebhookDeliveryDetail: {
@@ -3063,70 +3126,6 @@ export interface components {
       secret: string;
       /** Previous Secret Expires At */
       previous_secret_expires_at: string | null;
-    };
-    /** TemplateDetail */
-    docextract__extractions__dashboard__TemplateDetail: {
-      /** Key */
-      key: string;
-      /** Name */
-      name: string;
-      /** Document Type */
-      document_type: string;
-      /** Version */
-      version: number;
-      /** Built In */
-      built_in: boolean;
-      /** @description Appendix B definition; decimals as strings. */
-      definition: components["schemas"]["TemplateDefinition"];
-    };
-    /** TemplateRef */
-    docextract__extractions__dashboard__TemplateRef: {
-      /**
-       * Key
-       * @description The template key, or `auto` until classification picked one.
-       */
-      key: string;
-      /** Name */
-      name: string | null;
-      /** Version */
-      version: number | null;
-    };
-    /** TemplateDetail */
-    docextract__extractions__schemas__TemplateDetail: {
-      /** Key */
-      key: string;
-      /** Name */
-      name: string;
-      /** Document Type */
-      document_type: string;
-      /** Version */
-      version: number;
-      /** Built In */
-      built_in: boolean;
-      /**
-       * Definition
-       * @description The template definition (Appendix B).
-       */
-      definition: {
-        [key: string]: unknown;
-      };
-      /**
-       * Schema
-       * @description The compiled portable JSON Schema the extraction must match.
-       */
-      schema: {
-        [key: string]: unknown;
-      };
-    };
-    /** TemplateRef */
-    docextract__extractions__schemas__TemplateRef: {
-      /**
-       * Key
-       * @description Template key, or `auto` until classification picks one.
-       */
-      key: string;
-      /** Version */
-      version: number | null;
     };
   };
   responses: never;
@@ -3730,7 +3729,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["docextract__extractions__schemas__TemplateDetail"];
+          "application/json": components["schemas"]["TemplateDetail"];
         };
       };
       /** @description `invalid_api_key` */

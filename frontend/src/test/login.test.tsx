@@ -37,9 +37,7 @@ describe("login page", () => {
     await fillAndSubmit();
 
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
-    expect(
-      screen.getByText("Acme Accounting", { selector: "[data-slot=card-title]" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Acme Accounting/)).toBeInTheDocument();
     const [login] = api.find("POST", "/api/internal/auth/login");
     expect(login?.headers.get("X-CSRF-Token")).toBe("csrf-from-session");
     expect(await login?.json()).toEqual({
