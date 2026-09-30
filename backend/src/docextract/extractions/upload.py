@@ -26,7 +26,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Literal
 
 from fastapi import Request
 from sqlalchemy.exc import IntegrityError
@@ -331,13 +331,28 @@ async def _resolve(session: AsyncSession, org_id: uuid.UUID, form: UploadForm) -
     return key, template
 
 
-async def create_from_upload(request: Request, api_key: ApiKeyContext) -> Response:
+@dataclass(frozen=True)
+class Uploader:
+    """Who uploads: an API key (`/v1`, source `api`) or a signed-in member (dashboard, always live)."""
+
+    org_id: uuid.UUID
+    source: Literal["api", "dashboard"]
+    mode: str
+    api_key_id: uuid.UUID | None = None
+    user_id: uuid.UUID | None = None
+
+    @classmethod
+    def api(cls, api_key: ApiKeyContext) -> Uploader:
+        return cls(org_id=api_key.org_id, source="api", mode=api_key.mode, api_key_id=api_key.key_id)
+
+
+async def create_from_upload(request: Request, uploader: Uploader) -> Response:
     app = request.app
     db: Database = app.state.db
     store: BlobStore = app.state.blob_store
     credits: Credits = app.state.credits
     job_queue: JobQueue = app.state.job_queue
-    org_id = api_key.org_id
+    org_id = uploader.org_id
 
     try:
         boundary = parse_boundary(request.headers.get("content-type"))
@@ -404,10 +419,10 @@ async def create_from_upload(request: Request, api_key: ApiKeyContext) -> Respon
                     new=service.NewExtraction(
                         id=extraction_id,
                         org_id=org_id,
-                        api_key_id=api_key.key_id,
-                        user_id=None,
-                        source="api",
-                        mode=api_key.mode,
+                        api_key_id=uploader.api_key_id,
+                        user_id=uploader.user_id,
+                        source=uploader.source,
+                        mode=uploader.mode,
                         template_key=template_key,
                         template=template,
                         file_name=received.file_name,

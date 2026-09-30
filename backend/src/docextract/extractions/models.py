@@ -31,6 +31,7 @@ from docextract.db.base import Base, CreatedAt, UUIDv7PrimaryKey
 STATUSES = ("queued", "processing", "completed", "needs_review", "approved", "failed")
 RUNNING_STATUSES = frozenset({"queued", "processing"})
 RESULT_KINDS = ("raw", "validated", "corrected")
+LLM_ROUTES = ("extract", "escalate")
 
 
 class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
@@ -42,9 +43,13 @@ class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
         CheckConstraint("source IN ('api', 'dashboard')", name="source"),
         CheckConstraint("mode IN ('live', 'test')", name="mode"),
         CheckConstraint("input_route IS NULL OR input_route IN ('text', 'image', 'mixed')", name="input_route"),
+        CheckConstraint("llm_route IN ('extract', 'escalate')", name="llm_route"),
         Index("ix_extractions_organization_id_id", "organization_id", "id"),
         Index("ix_extractions_organization_id_status_id", "organization_id", "status", "id"),
         Index("ix_extractions_organization_id_created_at", "organization_id", "created_at"),
+        Index(
+            "ix_extractions_retention", "created_at", postgresql_where=text("purged_at IS NULL AND deleted_at IS NULL")
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
@@ -82,6 +87,15 @@ class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
     classification: Mapped[dict[str, Any] | None]
     llm_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default=text("0"))
     unavailable_since: Mapped[datetime | None]
+    # Dashboard (M6): a user re-run reprocesses the extraction in place as a new run (results carry their
+    # run; the current run's are the extraction's result), optionally on the `escalate` route; the cost cap
+    # applies per run. `search_text`: file name and key field values for the documents search. `purged_at`:
+    # files and result data removed by the organization's retention period (§8.3).
+    run: Mapped[int] = mapped_column(server_default=text("1"))
+    llm_route: Mapped[str] = mapped_column(String(16), server_default=text("'extract'"))
+    run_llm_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default=text("0"))
+    search_text: Mapped[str | None] = mapped_column(Text)
+    purged_at: Mapped[datetime | None]
 
 
 class ExtractionResult(UUIDv7PrimaryKey, CreatedAt, Base):
@@ -96,6 +110,7 @@ class ExtractionResult(UUIDv7PrimaryKey, CreatedAt, Base):
     provider: Mapped[str | None] = mapped_column(String(32))
     model: Mapped[str | None] = mapped_column(String(128))
     fallback_depth: Mapped[int | None]  # > 0: produced by a fallback route entry
+    run: Mapped[int] = mapped_column(server_default=text("1"))
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
 

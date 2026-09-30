@@ -34,7 +34,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,6 +45,7 @@ from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
 from docextract.extractions.models import Extraction, ExtractionResult
 from docextract.extractions.sniff import SNIFF_BYTES, sniff
+from docextract.extractions.wire import search_text
 from docextract.llm.models import LlmCall
 from docextract.llm.router import Budget, CallRecord
 from docextract.logs import get_logger
@@ -269,8 +270,15 @@ async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> No
             candidates = [Candidate(t.key, t.name, t.document_type, t.parsed().instructions) for t in templates]
             default_key = await default_template_key(session, run.org_id)
     router = res.llm.router
-    budget = Budget(res.llm.config.policy.per_document_cost_cap_usd, spent=extraction.llm_cost_usd)
+    # The cost cap applies per run (retries of a run share it; a user re-run starts afresh).
+    budget = Budget(res.llm.config.policy.per_document_cost_cap_usd, spent=extraction.run_llm_cost_usd)
     sha = extraction.file_sha256
+    route: Literal["extract", "escalate"] = "extract"
+    if extraction.llm_route == "escalate":
+        if router.has_route("escalate"):
+            route = "escalate"
+        else:
+            log.warning("escalate_route_missing", extraction_id=str(run.extraction_id))
 
     if run.template is None:
         with tracer.start_as_current_span("pipeline.classify"):
@@ -293,7 +301,7 @@ async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> No
         run.template.key, run.template.parsed(), run.template.compiled_schema, run.template.version_id
     )
     with tracer.start_as_current_span("pipeline.extract"):
-        result = await engine.extract(router, run.prepared, template, options, budget, document_sha256=sha)
+        result = await engine.extract(router, run.prepared, template, options, budget, document_sha256=sha, route=route)
     run.calls.extend(result.calls)
     if result.status == "unavailable":
         await _unavailable(res, extraction, run, result.failure_message or "extract route unavailable")
@@ -380,7 +388,12 @@ async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome)
         else:
             deleted = False
             session.add_all(_call_rows(run))
-            common = {"provider": result.provider, "model": result.model, "fallback_depth": result.fallback_depth}
+            common = {
+                "provider": result.provider,
+                "model": result.model,
+                "fallback_depth": result.fallback_depth,
+                "run": extraction.run,
+            }
             session.add(
                 ExtractionResult(
                     organization_id=run.org_id,
@@ -403,6 +416,7 @@ async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome)
                 )
             )
             pages = run.prepared.page_count
+            reserved = extraction.page_count or 1  # what the upload (or re-run) reserved
             extraction.status = result.status
             extraction.review_reasons = result.reasons
             extraction.completed_at = now
@@ -413,11 +427,13 @@ async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome)
             extraction.template_version_id = run.template.version_id
             extraction.classification = run.classification
             extraction.llm_cost_usd += cost
+            extraction.run_llm_cost_usd += cost
             extraction.unavailable_since = None
             extraction.failure_code = None
             extraction.failure_message = None
+            extraction.search_text = search_text(extraction.file_name, run.template.parsed(), result.data)
             if extraction.mode == "live":
-                extraction.billed_pages = pages
+                extraction.billed_pages += pages - reserved  # settles the reservation; earlier runs stay billed
                 await res.credits.commit(session, org_id=run.org_id, extraction_id=run.extraction_id, pages=pages)
             await rollups.record_usage(
                 session,
@@ -471,13 +487,15 @@ async def _finish_failed(res: WorkerResources, run: Run, code: str, message: str
             extraction.review_reasons = []
             extraction.completed_at = now
             extraction.rendered_pages = run.rendered_pages
+            if extraction.mode == "live":  # failures are never charged (§14.4); earlier runs stay billed
+                extraction.billed_pages = max(0, extraction.billed_pages - (extraction.page_count or 1))
             if run.prepared is not None:
                 extraction.page_count = run.prepared.page_count
                 extraction.input_route = run.prepared.route
             if run.classification is not None:
                 extraction.classification = run.classification
             extraction.llm_cost_usd += cost
-            extraction.billed_pages = 0  # failures are never charged (§14.4)
+            extraction.run_llm_cost_usd += cost
             await res.credits.release(session, org_id=run.org_id, extraction_id=run.extraction_id)
             await rollups.record_usage(
                 session,
@@ -520,6 +538,7 @@ async def _unavailable(res: WorkerResources, extraction: Extraction, run: Run, d
         row.started_at = None
         row.unavailable_since = since
         row.llm_cost_usd += _cost(run)
+        row.run_llm_cost_usd += _cost(run)
         await res.job_queue.defer_in_tx(session, _job(run.org_id, run.extraction_id, now + delay))
     metrics.EXTRACTIONS_DEFERRED.labels("unavailable").inc()
     log.warning(
@@ -542,6 +561,7 @@ async def _requeue(res: WorkerResources, run: Run, *, redefer: bool) -> None:
             row.status = "queued"
             row.started_at = None
             row.llm_cost_usd += _cost(run)
+            row.run_llm_cost_usd += _cost(run)
             if redefer:
                 await res.job_queue.defer_in_tx(session, _job(run.org_id, run.extraction_id))
     except Exception:  # the stale-claim rule still recovers the extraction

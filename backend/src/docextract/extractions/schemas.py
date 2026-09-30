@@ -88,6 +88,10 @@ class Extraction(BaseModel):
     created_at: datetime
     completed_at: datetime | None
     approved_at: datetime | None
+    purged_at: datetime | None = Field(
+        description="When the organization's retention period removed the files and result data (`data` is "
+        "then null); null while they are kept."
+    )
 
 
 class ExtractionList(BaseModel):

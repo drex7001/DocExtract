@@ -54,6 +54,7 @@ def represent(
         "created_at": extraction.created_at,
         "completed_at": extraction.completed_at,
         "approved_at": extraction.approved_at,
+        "purged_at": extraction.purged_at,
     }
     if extraction.status == "failed":
         body["data"] = None
