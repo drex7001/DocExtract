@@ -9,7 +9,7 @@ FRONTEND := cd frontend &&
 PIP_AUDIT := uvx pip-audit==2.10.1
 
 .PHONY: help setup dev down test test-db test-db-down test-backend test-frontend test-community \
-        test-docker coverage lint fmt typecheck openapi api-diff migrate smoke smoke-image audit
+        test-docker test-e2e coverage lint fmt typecheck openapi api-diff migrate smoke smoke-image audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ test-backend: test-db ## Backend tests (pytest) against the test Postgres
 
 test-frontend: ## Frontend tests (vitest)
 	$(FRONTEND) npm test
+
+test-e2e: test-db ## Playwright: login → upload → review → approve against `docextract all` (builds the SPA)
+	$(FRONTEND) npm run build && npx playwright install chromium && npm run test:e2e
 
 test-community: test-db ## Core tests on a copy of the repo with ee/ deleted
 	sh scripts/test-community.sh
