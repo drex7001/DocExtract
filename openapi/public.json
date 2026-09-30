@@ -166,7 +166,7 @@
                   },
                   "webhook_url": {
                     "type": "string",
-                    "description": "https URL to notify for this extraction, signed with the default webhook endpoint's secret."
+                    "description": "https URL that receives this extraction's events instead of the default webhook endpoint, signed with its secret. Needs a default endpoint."
                   }
                 }
               }

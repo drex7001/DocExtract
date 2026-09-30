@@ -38,6 +38,7 @@ from docextract.responses import DecimalJSONResponse
 from docextract.storage.base import BlobStore, StorageUnavailableError
 from docextract.storage.keys import extraction_prefix, page_image_key
 from docextract.templates.validation import conform, normalize, validate
+from docextract.webhooks import service as webhooks
 
 router = APIRouter(prefix="/extractions", tags=["Extractions"])
 log = get_logger("docextract.extractions")
@@ -82,8 +83,8 @@ _UPLOAD_OPENAPI: dict[str, Any] = {
                         },
                         "webhook_url": {
                             "type": "string",
-                            "description": "https URL to notify for this extraction, signed with the default "
-                            "webhook endpoint's secret.",
+                            "description": "https URL that receives this extraction's events instead of the "
+                            "default webhook endpoint, signed with its secret. Needs a default endpoint.",
                         },
                     },
                 }
@@ -311,6 +312,9 @@ async def approve_extraction(extraction_id: ExtractionId, request: Request, api_
             )
         extraction.status = "approved"
         extraction.approved_at = now
+        await webhooks.enqueue_extraction_event(
+            session, request.app.state.job_queue, extraction=extraction, event="extraction.approved", now=now
+        )
         await record(
             session,
             "extraction.approved",

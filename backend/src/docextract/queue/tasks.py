@@ -1,5 +1,5 @@
 """Task declarations. Uploads enqueue `process_extraction` (the pipeline, M4); the webhook task
-(`deliver_webhook`, M5) joins these. Every task that touches tenant data takes `org_id` in its args
+(`webhooks.deliver`, M5) joins these. Every task that touches tenant data takes `org_id` in its args
 (D-004); account emails take `user_id` (user-owned rows)."""
 
 from __future__ import annotations
@@ -15,8 +15,17 @@ from docextract.logs import get_logger
 from docextract.observability import metrics
 from docextract.pipeline import sweep
 from docextract.pipeline import worker as pipeline_worker
-from docextract.queue.app import QUEUE_EMAIL, QUEUE_EXTRACT, QUEUE_MAINTENANCE, WORKER_QUEUES, procrastinate_app
+from docextract.queue.app import (
+    QUEUE_EMAIL,
+    QUEUE_EXTRACT,
+    QUEUE_MAINTENANCE,
+    QUEUE_WEBHOOKS,
+    WORKER_QUEUES,
+    procrastinate_app,
+)
 from docextract.queue.resources import resources
+from docextract.webhooks import delivery as webhook_delivery
+from docextract.webhooks import service as webhook_service
 
 log = get_logger("docextract.queue")
 
@@ -132,3 +141,28 @@ async def sweep_orphan_blobs(timestamp: int) -> int:
     written after a delete) are removed once older than an hour (D-020)."""
     res = resources()
     return await sweep.sweep_orphans(res.db, res.blob_store, now=clock.utcnow())
+
+
+# Infrastructure errors (database) get two more runs; HTTP failures are retried on the webhook schedule instead.
+_WEBHOOK_RETRY = RetryStrategy(max_attempts=2, exponential_wait=5)
+
+
+@procrastinate_app.task(name=webhook_service.TASK_NAME, queue=QUEUE_WEBHOOKS, retry=_WEBHOOK_RETRY)
+async def deliver_webhook(org_id: str, delivery_id: str) -> None:
+    """One attempt of one webhook delivery (`webhooks/delivery.py`)."""
+    await webhook_delivery.deliver(resources(), uuid.UUID(org_id), uuid.UUID(delivery_id))
+
+
+@procrastinate_app.periodic(cron="40 3 * * *", periodic_id="purge-webhook-deliveries")
+@procrastinate_app.task(
+    name="system.purge_webhook_deliveries", queue=QUEUE_MAINTENANCE, queueing_lock="purge-webhook-deliveries"
+)
+async def purge_webhook_deliveries(timestamp: int) -> int:
+    """The delivery log is kept 30 days (finished deliveries only; SECURITY DEFINER, migration 0005)."""
+    before = clock.utcnow() - webhook_service.DELIVERY_RETENTION
+    async with resources().db.sessionmaker() as session, session.begin():
+        purged: int = (
+            await session.execute(text("SELECT purge_old_webhook_deliveries(:before)"), {"before": before})
+        ).scalar_one()
+    log.info("webhook_deliveries_purged", count=purged)
+    return purged

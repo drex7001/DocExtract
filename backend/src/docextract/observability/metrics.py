@@ -85,6 +85,19 @@ QUEUE_JOBS = Gauge(
     registry=REGISTRY,
 )
 
+WEBHOOK_DELIVERIES = Counter(
+    "docextract_webhook_deliveries_total",
+    "Webhook delivery attempts by event and outcome (succeeded, retrying, failed, cancelled).",
+    ["event", "outcome"],
+    registry=REGISTRY,
+)
+WEBHOOK_LATENCY = Histogram(
+    "docextract_webhook_attempt_duration_seconds",
+    "Webhook HTTP attempt duration.",
+    buckets=(0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10),
+    registry=REGISTRY,
+)
+
 _BREAKER_VALUES = {"closed": 0, "half_open": 1, "open": 2}
 _started: set[int] = set()
 
