@@ -128,8 +128,9 @@ docextract eval --fail-under 0.95                 # exit 1 when field accuracy i
 It runs the pipeline directly (no database, no queue) and prints field accuracy, line-item recall and
 precision, validation pass rate, auto-completion rate, cost per 1,000 pages and p50/p95 latency. Cases are
 directories with `document.<pdf|jpg|png|webp|heic>`, `expected.json` and optionally `template.json` /
-`case.json` — see `eval/README.md`. Put your real documents in `eval/golden/` (never committed); eight
-synthetic cases ship in `eval/seed/`.
+`case.json` — see `eval/README.md`. The shared benchmark ships in `eval/benchmark/` (16 fictional, hand-checked
+cases: born-digital PDFs, handwriting, camera defects); put your real documents in `eval/golden/` (never
+committed); `eval/seed/` holds the offline self-test cases.
 
 ## Processing settings per organization
 

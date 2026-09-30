@@ -1,0 +1,46 @@
+{
+  "invoice_number": "INV-2026-1008",
+  "invoice_date": "2026-09-08",
+  "due_date": "2026-10-08",
+  "currency": "USD",
+  "vendor": {
+    "name": "Nimbus Cloud Services",
+    "tax_id": null,
+    "address": "88 Innovation Way, Seattle, WA 98101"
+  },
+  "buyer": {
+    "name": "Meridian Retail Ltd.",
+    "tax_id": null,
+    "address": "240 Market Street, Portland, OR 97205"
+  },
+  "line_items": [
+    {
+      "description": "Annual platform subscription - Jan",
+      "quantity": 1,
+      "unit_price": 1200.00,
+      "amount": 1200.00
+    },
+    {
+      "description": "Implementation workshop",
+      "quantity": 2,
+      "unit_price": 350.00,
+      "amount": 700.00
+    },
+    {
+      "description": "Annual platform subscription - Feb",
+      "quantity": 1,
+      "unit_price": 1200.00,
+      "amount": 1200.00
+    },
+    {
+      "description": "Priority support - Q1",
+      "quantity": 3,
+      "unit_price": 200.00,
+      "amount": 600.00
+    }
+  ],
+  "subtotal": 3700.00,
+  "discount_total": null,
+  "tax_total": 370.00,
+  "total": 4070.00
+}

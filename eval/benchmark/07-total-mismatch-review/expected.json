@@ -1,0 +1,28 @@
+{
+  "invoice_number": "QX-909",
+  "invoice_date": "2026-09-18",
+  "due_date": "2026-10-18",
+  "currency": "USD",
+  "vendor": {
+    "name": "Quanta Xpress",
+    "tax_id": null,
+    "address": "500 Orbit Drive, Denver, CO 80202"
+  },
+  "buyer": {
+    "name": "Atlas Field Services",
+    "tax_id": null,
+    "address": "9 Summit Lane, Denver, CO 80203"
+  },
+  "line_items": [
+    {
+      "description": "Field inspection",
+      "quantity": 2,
+      "unit_price": 100.00,
+      "amount": 200.00
+    }
+  ],
+  "subtotal": 200.00,
+  "discount_total": null,
+  "tax_total": 20.00,
+  "total": 250.00
+}

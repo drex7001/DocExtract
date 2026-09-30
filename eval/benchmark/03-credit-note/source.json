@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_eval_dataset.py (reportlab 4.5.1)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "credit note: negative quantities and amounts",
+  "expected_validation": "pass",
+  "sha256": "9b5d65f79732803da90bec27efe20a83b67ed1735b51ee864a640a2da8a2c26c"
+}

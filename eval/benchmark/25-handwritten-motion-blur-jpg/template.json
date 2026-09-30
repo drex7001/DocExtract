@@ -1,0 +1,57 @@
+{
+  "name": "Invoice",
+  "document_type": "invoice",
+  "instructions": "A supplier invoice or bill. Use null when a field is not printed on the document.",
+  "fields": [
+    { "key": "invoice_number", "type": "string", "description": "Invoice number or reference as printed.", "required": true },
+    { "key": "invoice_date", "type": "date", "description": "Date the invoice was issued.", "required": true },
+    { "key": "due_date", "type": "date", "description": "Payment due date." },
+    { "key": "currency", "type": "currency", "description": "Currency of the amounts; null if not determinable." },
+    {
+      "key": "vendor",
+      "type": "object",
+      "description": "The seller issuing the invoice.",
+      "required": true,
+      "fields": [
+        { "key": "name", "type": "string", "description": "Legal or trading name.", "required": true },
+        { "key": "tax_id", "type": "string", "description": "VAT, GST or other tax registration number." },
+        { "key": "address", "type": "string", "description": "Postal address as one line." }
+      ]
+    },
+    {
+      "key": "buyer",
+      "type": "object",
+      "description": "The customer being invoiced.",
+      "fields": [
+        { "key": "name", "type": "string", "description": "Legal or trading name." },
+        { "key": "tax_id", "type": "string", "description": "VAT, GST or other tax registration number." },
+        { "key": "address", "type": "string", "description": "Postal address as one line." }
+      ]
+    },
+    {
+      "key": "line_items",
+      "type": "array",
+      "description": "Every row of the line-item table, in order, across all pages.",
+      "items": {
+        "type": "object",
+        "fields": [
+          { "key": "description", "type": "string", "description": "Item or service description.", "required": true },
+          { "key": "quantity", "type": "number", "description": "Quantity, if printed." },
+          { "key": "unit_price", "type": "money", "description": "Price per unit, if printed." },
+          { "key": "amount", "type": "money", "description": "Line total.", "required": true }
+        ]
+      }
+    },
+    { "key": "subtotal", "type": "money", "description": "Total before tax and discounts." },
+    { "key": "discount_total", "type": "money", "description": "Total discount, as a positive number." },
+    { "key": "tax_total", "type": "money", "description": "Total tax (VAT, GST, sales tax)." },
+    { "key": "total", "type": "money", "description": "Amount due, including tax.", "required": true }
+  ],
+  "rules": [
+    { "id": "lines_sum", "type": "sum_equals", "array": "line_items", "item_field": "amount", "target": "subtotal", "tolerance": 0.02 },
+    { "id": "totals_add", "type": "add_equals", "operands": ["subtotal", "-discount_total", "tax_total"], "target": "total", "tolerance": 0.02 },
+    { "id": "line_amounts", "type": "multiply_equals", "array": "line_items", "factors": ["quantity", "unit_price"], "target": "amount", "tolerance": 0.02, "severity": "warning" },
+    { "id": "due_after_issue", "type": "date_order", "earlier": "invoice_date", "later": "due_date" }
+  ],
+  "review_policy": { "require_review_on": ["validation_error", "missing_required"] }
+}

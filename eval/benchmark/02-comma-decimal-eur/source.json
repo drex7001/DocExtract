@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_eval_dataset.py (reportlab 4.5.1)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "German invoice: comma decimals, DD.MM.YYYY dates",
+  "expected_validation": "pass",
+  "sha256": "9bed2d671b127aafc0bbf97829b55983877b14173dcbc39730914d15ee380dfe"
+}

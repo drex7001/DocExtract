@@ -1,0 +1,34 @@
+{
+  "invoice_number": "INV-2026-0419",
+  "invoice_date": "2026-09-14",
+  "due_date": "2026-10-14",
+  "currency": "USD",
+  "vendor": {
+    "name": "Acme Industrial Supplies LLC",
+    "tax_id": "US-98-7654321",
+    "address": "410 Harbor Avenue, Tacoma, WA 98402"
+  },
+  "buyer": {
+    "name": "Harbor Works Inc.",
+    "tax_id": "US-12-3456789",
+    "address": "22 Pier Street, Seattle, WA 98101"
+  },
+  "line_items": [
+    {
+      "description": "Stainless steel fasteners",
+      "quantity": 10,
+      "unit_price": 12.50,
+      "amount": 125.00
+    },
+    {
+      "description": "Shipping and handling",
+      "quantity": 1,
+      "unit_price": 15.00,
+      "amount": 15.00
+    }
+  ],
+  "subtotal": 140.00,
+  "discount_total": 10.00,
+  "tax_total": 26.00,
+  "total": 156.00
+}

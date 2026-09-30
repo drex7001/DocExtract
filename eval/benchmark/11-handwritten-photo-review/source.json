@@ -1,0 +1,10 @@
+{
+  "origin": "ai-generated",
+  "generator": "image model via ChatGPT (fictional note: no real person or business)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "photo of a handwritten invoice without a vendor name (only a signature): extract everything else, vendor.name stays null and sends it to review",
+  "expected_validation": "fail",
+  "labelled_by": "hand, from the image (dd/mm/yy date 14/06/24; the due-date note is crossed out; no currency printed)",
+  "sha256": "1caca5e44e73a99f1096884b8d6b5e86ec1cffa3a9cfb418d29d8ccb6710a711"
+}

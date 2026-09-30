@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_eval_dataset.py (reportlab 4.5.1)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "line items across two pages",
+  "expected_validation": "pass",
+  "sha256": "7da65bb5ad4eb01c971540fc3a589664eb7b0b37063ce7915a368410f756f20e"
+}

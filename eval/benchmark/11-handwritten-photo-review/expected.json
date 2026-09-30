@@ -1,0 +1,70 @@
+{
+  "invoice_number": "0273",
+  "invoice_date": "2024-06-14",
+  "due_date": null,
+  "currency": null,
+  "vendor": {
+    "name": null,
+    "tax_id": null,
+    "address": null
+  },
+  "buyer": {
+    "name": "Valued Customer",
+    "tax_id": null,
+    "address": "123 Market Lane, Riverside"
+  },
+  "line_items": [
+    {
+      "description": "Wooden planks (oak)",
+      "quantity": 10,
+      "unit_price": 12.50,
+      "amount": 125.00
+    },
+    {
+      "description": "Screws (box)",
+      "quantity": 2,
+      "unit_price": 8.00,
+      "amount": 16.00
+    },
+    {
+      "description": "Paint - white",
+      "quantity": 3,
+      "unit_price": 11.00,
+      "amount": 33.00
+    },
+    {
+      "description": "Brushes (medium)",
+      "quantity": 4,
+      "unit_price": 4.50,
+      "amount": 18.00
+    },
+    {
+      "description": "Sandpaper (mixed)",
+      "quantity": 5,
+      "unit_price": 1.20,
+      "amount": 6.00
+    },
+    {
+      "description": "Nails",
+      "quantity": 1,
+      "unit_price": 5.00,
+      "amount": 5.00
+    },
+    {
+      "description": "Adhesive",
+      "quantity": 2,
+      "unit_price": 6.50,
+      "amount": 13.00
+    },
+    {
+      "description": "Drop cloth",
+      "quantity": 1,
+      "unit_price": 9.00,
+      "amount": 9.00
+    }
+  ],
+  "subtotal": 225.00,
+  "discount_total": null,
+  "tax_total": 22.50,
+  "total": 247.50
+}

@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_image_eval_cases.py (Pillow, macOS Bradley Hand font)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "low-resolution camera upload",
+  "expected_validation": "pass",
+  "sha256": "dd86a332751d1ab76a6b000a99b5a1ee5daceb9e8d12abdfefb8e8cfcd945bc4"
+}
