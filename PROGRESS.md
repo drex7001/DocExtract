@@ -12,7 +12,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 | Phase | Goal | Milestones | Status |
 |---|---|---|---|
 | **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs ✅ | ✅ |
-| **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks | 🟡 |
+| **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks ✅ | ✅ |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core · M7 Templates UI | ⬜ |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) · M9 Dashboards | ⬜ |
 | **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
@@ -265,12 +265,52 @@ built-in templates (M7); webhook deliveries join the persist transaction (M5); `
 keys): the adapters are verified against the documented request/response shapes with mocked HTTP; run
 `docextract doctor` with keys set to confirm each model answers.
 
-### M5 Webhooks ⬜
+### M5 Webhooks ✅ (branch `m5-webhooks`)
 
-- ⬜ Endpoints (`is_default`, D-016), envelope-encrypted secrets, signing (`X-DocExtract-Timestamp`, `X-DocExtract-Signature: v1=`)
-- ⬜ SSRF guard: https only, DNS resolve, block private/loopback/link-local/CGNAT/metadata, re-check on connect, no redirects
-- ⬜ `deliver_webhook` task, retry schedule (+1 m, +5 m, +30 m, +2 h, +6 h), auto-disable after 50, test event, delivery log, resend
-- ⬜ Tests: each blocked range, redirects, signature against a reference implementation
+Decisions: D-016, D-031 (kickoff: `DOCEXTRACT_WEBHOOK_ALLOW_PRIVATE_NETWORKS` opt-in for LAN receivers, per-request
+`webhook_url` replaces the default endpoint, auto-disable counts failed deliveries, 24 h secret-rotation overlap),
+D-032 (build notes).
+Exit: every extraction event reaches the organization's endpoints signed (A.4), through an SSRF-safe sender, with the
+retry schedule, auto-disable, delivery log, resend and test event; endpoints are managed through the internal API.
+
+- ✅ **Migration 0005** — `webhook_endpoints` (encrypted secret + previous secret for the overlap, `is_default` unique
+  per org, events, enabled, consecutive failures), `webhook_deliveries` (url, nullable endpoint, kind, event id,
+  payload, status, attempts, next attempt, last status / error / 1 KB response snippet); RLS; both secret columns in
+  `rotate-keys`; SECURITY DEFINER purge of finished deliveries after 30 days (daily task).
+  *Proof: `test_migrations.py`, `test_rls.py`, `test_webhooks.py` (RLS on both tables, key_status, purge).*
+- ✅ **Signing** — `X-DocExtract-Timestamp`, `X-DocExtract-Signature: v1=<hex HMAC-SHA256(secret, ts + "." + body)>`
+  (`v1=<new>,v1=<old>` during the 24 h rotation overlap), plus `X-DocExtract-Event` / `X-DocExtract-Delivery`.
+  *Proof: `test_webhook_signing.py` and `frontend/src/test/webhook-signature.test.ts` check one fixed vector with
+  independent Python and Node implementations (the Node one is the documented receiver).*
+- ✅ **SSRF guard** — https only (http only with the private-network opt-in), no credentials, every resolved address
+  checked (private, loopback, link-local, CGNAT, multicast, reserved, broadcast, IPv4 inside IPv6 — mapped / 6to4 /
+  Teredo / NAT64 — and cloud metadata, always), connection pinned to the checked IP (TLS verified for the hostname
+  via SNI), no keep-alive, no redirects, no proxies from the environment. *Proof: `test_webhook_ssrf.py` (61 — every
+  blocked range with and without the opt-in, mixed DNS answers, pinning, redirects, timeout, snippet),
+  `test_webhooks.py` (a real TLS receiver reached by hostname with a throwaway CA; the same host refused once it
+  resolves privately).*
+- ✅ **Delivery** — `webhooks.deliver` task: POST, 10 s timeout, any 2xx = success; retries +1 m, +5 m, +30 m, +2 h,
+  +6 h as scheduled jobs; endpoint disabled after 50 consecutive failed deliveries (audited); disabled / deleted
+  endpoints cancel pending deliveries; metrics per event and outcome. *Proof: `test_webhooks.py` (schedule to the
+  second, auto-disable + re-enable, redirects, cancellations, a real Procrastinate worker).*
+- ✅ **Events** — `extraction.completed` / `needs_review` / `failed` in the pipeline's persist transaction,
+  `extraction.approved` in the approval transaction; per-request `webhook_url` replaces the default endpoint (signed
+  with its secret, D-016/D-031) and is SSRF-checked at upload. *Proof: `test_webhooks.py` (override, approval, upload
+  rules).*
+- ✅ **Internal API** — `/api/internal/org/webhooks`: list, create (secret in the response; first endpoint becomes the
+  default), get, update (events, URL, enable/disable, default), delete, reveal secret (audited), rotate, test event,
+  delivery log (filters, cursor) + detail, resend; `webhooks:manage`. *Proof: `test_webhooks.py` (403 for reviewers,
+  CSRF, cross-org 404, audit rows, secret encrypted at rest).*
+- ✅ **Docs** — `docs-site/webhooks.md` (events, payload, verification in Python / Node / PHP with the test vector,
+  retries and duplicates, disabling, rotation, per-upload URLs, SSRF rules and the private-network setting), API guide,
+  `.env.example` + Compose.
+- ✅ **End to end** on `docker compose up` with `DOCEXTRACT_WEBHOOK_ALLOW_PRIVATE_NETWORKS=true`: demo owner signs in
+  → creates an endpoint on the host (`http://host.docker.internal:18999/…`, becomes default; a metadata URL is
+  refused) → curl upload with metadata → worker → `extraction.completed` received on the host, signature verified with
+  the endpoint secret, A.4 body → delivery log `succeeded`. `make smoke` green.
+
+Deferred / follow-ups: webhooks UI (M6); an email to admins when an endpoint is auto-disabled (audit + log for now);
+per-plan limits on endpoints (M8).
 
 ## Phase 3 — Product UI
 
@@ -389,4 +429,12 @@ keys): the adapters are verified against the documented request/response shapes 
   committing (values the documents didn't print, a total off the page, an all-null photo label).
   `scripts/verify_eval_dataset.py` (origin, licence, sha256, rules agreement) runs in the test suite; the 50 SROIE
   receipts stay local (`scripts/fetch_eval_receipts.sh`).
+- 2026-09-30 — M5 started on branch `m5-webhooks`. Kickoff (D-031): private-network opt-in for self-hosted LAN
+  receivers, per-request `webhook_url` replaces the default endpoint, auto-disable after 50 failed deliveries, 24 h
+  rotation overlap.
+- 2026-09-30 — M5 done: migration 0005, signing (+ Node reference test), SSRF guard with IP pinning, delivery task with
+  the retry schedule and auto-disable, pipeline/approval events, internal management API, delivery log + resend + test
+  event, 30-day purge, docs. 796 backend tests pass (community build 794), coverage 92 % (webhooks 96.8 %, now in the
+  per-package gate), frontend 29; dev stack end to end (host receiver, signature verified); `make smoke` green.
+  Phase 2 (headless product) complete. Next: M6 Dashboard core.
 
