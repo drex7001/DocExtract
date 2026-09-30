@@ -148,7 +148,10 @@ async def test_login_failures_do_not_reveal_whether_the_account_exists(
     assert wrong_password.json()["error"]["code"] == "invalid_credentials"
 
 
-async def test_login_throttled_per_account_after_ten_failures(make_client: ClientFactory, admin_db: Database) -> None:
+async def test_login_throttled_per_account_after_ten_failures(
+    make_client: ClientFactory, admin_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    freeze_clock(monkeypatch)  # a fixed-window boundary mid-test would reset the counter
     user = await create_user(admin_db)
     for _ in range(10):
         client = await browser(make_client)  # fresh IPs: this is the per-account limit
@@ -160,7 +163,10 @@ async def test_login_throttled_per_account_after_ten_failures(make_client: Clien
     assert int(throttled.headers["Retry-After"]) > 0
 
 
-async def test_unauthenticated_auth_routes_limited_per_ip(make_client: ClientFactory) -> None:
+async def test_unauthenticated_auth_routes_limited_per_ip(
+    make_client: ClientFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    freeze_clock(monkeypatch)  # a fixed-window boundary mid-test would reset the counter
     client = await browser(make_client)
     statuses = [
         (await client.post(f"{API}/auth/password/forgot", json={"email": unique_email()})).status_code

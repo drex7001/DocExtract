@@ -126,6 +126,9 @@ class Settings(BaseSettings):
     # Extractions of one organization processed at the same time (plans set this from M8, §12.4).
     pipeline_org_concurrency: int = Field(default=10, ge=1, le=1000)
     telemetry_enabled: bool = False  # no-op until an endpoint is chosen (D-019)
+    # Webhook receivers on private / loopback networks and plain http:// (a self-hosted ERP on the LAN, D-031).
+    # Cloud mode refuses it; cloud-metadata addresses stay blocked either way.
+    webhook_allow_private_networks: bool = False
     # Prometheus /metrics on its own listener in every role (D-028); unset = not served.
     metrics_port: int | None = Field(default=None, ge=1, le=65535)
     metrics_host: str = "0.0.0.0"  # noqa: S104 - a container listener; publish the port privately
@@ -228,6 +231,8 @@ class Settings(BaseSettings):
                 secret = getattr(self, name)
                 if secret is not None and secret.get_secret_value().startswith(DEV_INSECURE_PREFIX):
                     raise ValueError(f"{ENV_PREFIX}{name.upper()} is a development value; not allowed in cloud mode")
+        if self.deployment_mode == "cloud" and self.webhook_allow_private_networks:
+            raise ValueError(f"{ENV_PREFIX}WEBHOOK_ALLOW_PRIVATE_NETWORKS is not allowed in cloud mode")
         if self.rate_limit_backend == "valkey" and self.valkey_url is None:
             raise ValueError(f"{ENV_PREFIX}VALKEY_URL is required when {ENV_PREFIX}RATE_LIMIT_BACKEND=valkey")
         if self.email_backend in ("smtp", "ses") and not self.smtp_host:

@@ -9,5 +9,6 @@ from docextract.extractions import models as _extractions  # noqa: F401
 from docextract.llm import models as _llm  # noqa: F401
 from docextract.orgs import models as _orgs  # noqa: F401
 from docextract.templates import models as _templates  # noqa: F401
+from docextract.webhooks import models as _webhooks  # noqa: F401
 
 metadata = Base.metadata

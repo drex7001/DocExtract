@@ -41,9 +41,12 @@ class EncryptedColumn:
     column: str
 
 
-# Later milestones add webhook_endpoints.secret_enc (M5), llm_credentials.api_key_enc and
-# storage_configs.options_enc (M10).
-ENCRYPTED_COLUMNS: tuple[EncryptedColumn, ...] = (EncryptedColumn("users", "totp_secret_enc"),)
+# M10 adds llm_credentials.api_key_enc and storage_configs.options_enc.
+ENCRYPTED_COLUMNS: tuple[EncryptedColumn, ...] = (
+    EncryptedColumn("users", "totp_secret_enc"),
+    EncryptedColumn("webhook_endpoints", "secret_enc"),
+    EncryptedColumn("webhook_endpoints", "previous_secret_enc"),
+)
 
 
 def _kek_from_secret(secret: str) -> bytes:

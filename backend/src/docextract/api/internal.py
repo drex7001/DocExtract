@@ -17,6 +17,7 @@ from docextract.auth.csrf import csrf_protect
 from docextract.auth.oidc import configured_providers
 from docextract.orgs import routes as org_routes
 from docextract.plugins import Edition, PluginRegistry
+from docextract.webhooks import routes as webhook_routes
 
 INTERNAL_PREFIX = "/api/internal"
 
@@ -60,3 +61,4 @@ router.include_router(account_routes.router)
 router.include_router(org_routes.router)
 router.include_router(api_key_routes.router)
 router.include_router(audit_routes.router)
+router.include_router(webhook_routes.router)

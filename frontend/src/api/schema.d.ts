@@ -789,6 +789,160 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/internal/org/webhooks/deliveries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Deliveries
+     * @description Newest first.
+     */
+    get: operations["listWebhookDeliveries"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/webhooks/deliveries/{delivery_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Delivery */
+    get: operations["getWebhookDelivery"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/webhooks/deliveries/{delivery_id}/resend": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resend Delivery
+     * @description Send the same event again (same `evt_` id) as a new delivery.
+     */
+    post: operations["resendWebhookDelivery"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/webhooks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Endpoints */
+    get: operations["listWebhookEndpoints"];
+    put?: never;
+    /** Create Endpoint */
+    post: operations["createWebhookEndpoint"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/webhooks/{endpoint_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Endpoint */
+    get: operations["getWebhookEndpoint"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Endpoint
+     * @description Pending deliveries to it are cancelled when their turn comes.
+     */
+    delete: operations["deleteWebhookEndpoint"];
+    options?: never;
+    head?: never;
+    /** Update Endpoint */
+    patch: operations["updateWebhookEndpoint"];
+    trace?: never;
+  };
+  "/api/internal/org/webhooks/{endpoint_id}/secret": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Reveal Secret */
+    get: operations["revealWebhookSecret"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/webhooks/{endpoint_id}/rotate-secret": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Rotate Secret
+     * @description A new secret signs from now on; the previous one also signs for the next 24 hours.
+     */
+    post: operations["rotateWebhookSecret"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/webhooks/{endpoint_id}/test": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send Test
+     * @description Queue a `webhook.test` event to this endpoint (also when it is disabled or not subscribed).
+     */
+    post: operations["sendWebhookTestEvent"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -916,6 +1070,25 @@ export interface components {
       /** Slug */
       slug?: string | null;
     };
+    /** CreateWebhookEndpointIn */
+    CreateWebhookEndpointIn: {
+      /** Url */
+      url: string;
+      /** Description */
+      description?: string | null;
+      /** Events */
+      events?: (
+        | "extraction.completed"
+        | "extraction.needs_review"
+        | "extraction.failed"
+        | "extraction.approved"
+      )[];
+      /**
+       * Is Default
+       * @description Default: true for the organization's first endpoint, else false.
+       */
+      is_default?: boolean | null;
+    };
     /** CreatedApiKey */
     CreatedApiKey: {
       /** Id */
@@ -947,6 +1120,55 @@ export interface components {
        * @description The full key. Shown only once — store it now.
        */
       key: string;
+    };
+    /** CreatedWebhookEndpoint */
+    CreatedWebhookEndpoint: {
+      /** Id */
+      id: string;
+      /** Url */
+      url: string;
+      /** Description */
+      description: string | null;
+      /** Events */
+      events: (
+        | "extraction.completed"
+        | "extraction.needs_review"
+        | "extraction.failed"
+        | "extraction.approved"
+      )[];
+      /** Enabled */
+      enabled: boolean;
+      /** Is Default */
+      is_default: boolean;
+      /**
+       * Consecutive Failures
+       * @description Failed deliveries in a row; 50 disable the endpoint.
+       */
+      consecutive_failures: number;
+      /** Disabled At */
+      disabled_at: string | null;
+      /** Disabled Reason */
+      disabled_reason: ("manual" | "consecutive_failures") | null;
+      /**
+       * Previous Secret Expires At
+       * @description After a rotation, the previous secret still signs until then.
+       */
+      previous_secret_expires_at: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /**
+       * Secret
+       * @description The signing secret. It can be revealed again later (audited).
+       */
+      secret: string;
     };
     /** CurrentOrgOut */
     CurrentOrgOut: {
@@ -1395,6 +1617,29 @@ export interface components {
       /** Slug */
       slug?: string | null;
     };
+    /** UpdateWebhookEndpointIn */
+    UpdateWebhookEndpointIn: {
+      /** Url */
+      url?: string | null;
+      /** Description */
+      description?: string | null;
+      /** Events */
+      events?:
+        | (
+            | "extraction.completed"
+            | "extraction.needs_review"
+            | "extraction.failed"
+            | "extraction.approved"
+          )[]
+        | null;
+      /**
+       * Enabled
+       * @description Enabling again resets the failure count.
+       */
+      enabled?: boolean | null;
+      /** Is Default */
+      is_default?: boolean | null;
+    };
     /** Usage */
     Usage: {
       /**
@@ -1485,6 +1730,170 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** WebhookDeliveryDetail */
+    WebhookDeliveryDetail: {
+      /** Id */
+      id: string;
+      /** Endpoint Id */
+      endpoint_id: string | null;
+      /** Extraction Id */
+      extraction_id: string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "endpoint" | "override" | "test";
+      /** Url */
+      url: string;
+      /** Event */
+      event: string;
+      /** Event Id */
+      event_id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "pending" | "succeeded" | "failed" | "cancelled";
+      /** Attempts */
+      attempts: number;
+      /** Next Attempt At */
+      next_attempt_at: string | null;
+      /** Last Attempt At */
+      last_attempt_at: string | null;
+      /** Last Status Code */
+      last_status_code: number | null;
+      /** Last Error */
+      last_error: string | null;
+      /** Response Ms */
+      response_ms: number | null;
+      /** Resend Of */
+      resend_of: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Delivered At */
+      delivered_at: string | null;
+      /** Payload */
+      payload: {
+        [key: string]: unknown;
+      };
+      /**
+       * Response Snippet
+       * @description The first 1 KB of the last response body.
+       */
+      response_snippet: string | null;
+    };
+    /** WebhookDeliveryOut */
+    WebhookDeliveryOut: {
+      /** Id */
+      id: string;
+      /** Endpoint Id */
+      endpoint_id: string | null;
+      /** Extraction Id */
+      extraction_id: string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "endpoint" | "override" | "test";
+      /** Url */
+      url: string;
+      /** Event */
+      event: string;
+      /** Event Id */
+      event_id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "pending" | "succeeded" | "failed" | "cancelled";
+      /** Attempts */
+      attempts: number;
+      /** Next Attempt At */
+      next_attempt_at: string | null;
+      /** Last Attempt At */
+      last_attempt_at: string | null;
+      /** Last Status Code */
+      last_status_code: number | null;
+      /** Last Error */
+      last_error: string | null;
+      /** Response Ms */
+      response_ms: number | null;
+      /** Resend Of */
+      resend_of: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Delivered At */
+      delivered_at: string | null;
+    };
+    /** WebhookDeliveryPage */
+    WebhookDeliveryPage: {
+      /** Data */
+      data: components["schemas"]["WebhookDeliveryOut"][];
+      /** Has More */
+      has_more: boolean;
+      /** Next Cursor */
+      next_cursor: string | null;
+    };
+    /** WebhookEndpointOut */
+    WebhookEndpointOut: {
+      /** Id */
+      id: string;
+      /** Url */
+      url: string;
+      /** Description */
+      description: string | null;
+      /** Events */
+      events: (
+        | "extraction.completed"
+        | "extraction.needs_review"
+        | "extraction.failed"
+        | "extraction.approved"
+      )[];
+      /** Enabled */
+      enabled: boolean;
+      /** Is Default */
+      is_default: boolean;
+      /**
+       * Consecutive Failures
+       * @description Failed deliveries in a row; 50 disable the endpoint.
+       */
+      consecutive_failures: number;
+      /** Disabled At */
+      disabled_at: string | null;
+      /** Disabled Reason */
+      disabled_reason: ("manual" | "consecutive_failures") | null;
+      /**
+       * Previous Secret Expires At
+       * @description After a rotation, the previous secret still signs until then.
+       */
+      previous_secret_expires_at: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /** WebhookSecret */
+    WebhookSecret: {
+      /**
+       * Secret
+       * @description The signing secret (`whsec_…`): HMAC-SHA256 key of `X-DocExtract-Signature`.
+       */
+      secret: string;
+      /** Previous Secret Expires At */
+      previous_secret_expires_at: string | null;
     };
   };
   responses: never;
@@ -1597,7 +2006,7 @@ export interface operations {
           template_version?: number;
           /** @description A JSON object (at most 4096 bytes) returned with the result and in webhooks. */
           metadata?: string;
-          /** @description https URL to notify for this extraction, signed with the default webhook endpoint's secret. */
+          /** @description https URL that receives this extraction's events instead of the default webhook endpoint, signed with its secret. Needs a default endpoint. */
           webhook_url?: string;
         };
       };
@@ -3430,6 +3839,390 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AuditPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listWebhookDeliveries: {
+    parameters: {
+      query?: {
+        /** @description Only this endpoint (`whk_…`). */
+        endpoint?: string | null;
+        status?: ("pending" | "succeeded" | "failed" | "cancelled") | null;
+        event?: string | null;
+        limit?: number;
+        /** @description `next_cursor` of the previous page. */
+        cursor?: string | null;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookDeliveryPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getWebhookDelivery: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        delivery_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookDeliveryDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  resendWebhookDelivery: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        delivery_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookDeliveryOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listWebhookEndpoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookEndpointOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  createWebhookEndpoint: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateWebhookEndpointIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CreatedWebhookEndpoint"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getWebhookEndpoint: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        endpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookEndpointOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  deleteWebhookEndpoint: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        endpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  updateWebhookEndpoint: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        endpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateWebhookEndpointIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookEndpointOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  revealWebhookSecret: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        endpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookSecret"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  rotateWebhookSecret: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        endpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookSecret"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  sendWebhookTestEvent: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        endpoint_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["WebhookDeliveryOut"];
         };
       };
       /** @description Validation Error */

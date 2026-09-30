@@ -11,7 +11,7 @@ One job run:
    (`auto`), extract/validate/escalate/decide (`pipeline/engine.py`). The whole run has a 10-minute
    deadline, well inside the 15-minute stale-claim window.
 4. **Persist** — one transaction: results, status, `llm_calls`, `usage_daily`, field-correction
-   baselines, credits commit (or release on failure). Webhook deliveries join it in M5.
+   baselines, credits commit (or release on failure), webhook deliveries (`extraction.<status>`).
 
 Outcomes other than success:
 
@@ -66,6 +66,7 @@ from docextract.templates.service import (
     resolve_template,
     version_by_id,
 )
+from docextract.webhooks import service as webhooks
 
 log = get_logger("docextract.pipeline")
 
@@ -434,6 +435,9 @@ async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome)
                 day=now.date(),
                 paths=rollups.field_paths(run.template.parsed()),
             )
+            await webhooks.enqueue_extraction_event(
+                session, res.job_queue, extraction=extraction, event=f"extraction.{result.status}", now=now
+            )
     if deleted:
         await _purge_if_deleted(res, run)
         return
@@ -483,6 +487,9 @@ async def _finish_failed(res: WorkerResources, run: Run, code: str, message: str
                 pages=extraction.page_count or 0,
                 llm_cost_usd=cost,
                 fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
+            )
+            await webhooks.enqueue_extraction_event(
+                session, res.job_queue, extraction=extraction, event="extraction.failed", now=now
             )
     if deleted:
         await _purge_if_deleted(res, run)

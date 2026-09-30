@@ -27,7 +27,6 @@ from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
-from urllib.parse import urlsplit
 
 from fastapi import Request
 from sqlalchemy.exc import IntegrityError
@@ -58,6 +57,7 @@ from docextract.responses import DecimalJSONResponse
 from docextract.storage.base import BlobStore, StorageUnavailableError
 from docextract.storage.keys import extraction_prefix, original_key
 from docextract.templates.service import AUTO, ResolvedTemplate, default_template_key, resolve_template
+from docextract.webhooks import ssrf
 from docextract.webhooks.service import has_default_endpoint
 
 log = get_logger("docextract.upload")
@@ -106,6 +106,7 @@ class UploadForm:
     template_version: int | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     webhook_url: str | None = None
+    allow_private_webhooks: bool = False  # DOCEXTRACT_WEBHOOK_ALLOW_PRIVATE_NETWORKS (D-031)
 
 
 def _text(name: str, raw: bytes) -> str:
@@ -136,9 +137,10 @@ def parse_field(form: UploadForm, name: str, raw: bytes) -> None:
         form.metadata = metadata
     elif name == "webhook_url":
         value = _text(name, raw)
-        parts = urlsplit(value)
-        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
-            raise APIError(400, "invalid_webhook_url", "`webhook_url` must be an https:// URL without credentials.")
+        try:  # syntax and literal addresses now; the host's addresses are checked on every send (ssrf.py)
+            ssrf.parse_target(value, allow_private=form.allow_private_webhooks)
+        except ssrf.BlockedTargetError as exc:
+            raise APIError(400, "invalid_webhook_url", f"`webhook_url` {exc}.") from None
         form.webhook_url = value
 
 
@@ -289,9 +291,14 @@ def _replay_or_conflict(extraction_id: uuid.UUID, recorded_sha256: str, sha256: 
 
 
 async def _read_form(
-    reader: MultipartReader, *, store: BlobStore, key_for: Callable[[FileKind], str], store_bytes: bool
+    reader: MultipartReader,
+    *,
+    store: BlobStore,
+    key_for: Callable[[FileKind], str],
+    store_bytes: bool,
+    allow_private_webhooks: bool = False,
 ) -> tuple[UploadForm, ReceivedFile]:
-    form = UploadForm()
+    form = UploadForm(allow_private_webhooks=allow_private_webhooks)
     received: ReceivedFile | None = None
     seen: set[str] = set()
     while (part := await reader.next_part()) is not None:
@@ -358,6 +365,7 @@ async def create_from_upload(request: Request, api_key: ApiKeyContext) -> Respon
                 store=store,
                 key_for=lambda kind: original_key(org_id, extraction_id, kind.extension),
                 store_bytes=earlier is None,
+                allow_private_webhooks=app.state.settings.webhook_allow_private_networks,
             )
         except MultipartError as exc:
             raise _invalid(str(exc)) from None

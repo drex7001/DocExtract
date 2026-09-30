@@ -38,7 +38,7 @@ Location: /v1/extractions/ext_01JAB3XK9V0Q5W3N7T2H8R4M6P
 | `template` | A template key (`GET /v1/templates`) or `auto` to classify. Default: your organization's default template, initially `invoice`. |
 | `template_version` | Pin a published version of `template`. |
 | `metadata` | A JSON object up to 4 KB, returned with the result and in webhooks. |
-| `webhook_url` | Per-request notification URL; needs a default webhook endpoint (webhooks arrive in a later release). |
+| `webhook_url` | Per-request notification URL: this extraction's events go there instead of your default webhook endpoint, signed with its secret ([webhooks.md](webhooks.md)). Needs a default endpoint. |
 
 ## 3. Get the result
 
@@ -48,7 +48,7 @@ curl https://docextract.example.com/v1/extractions/ext_01JAB3XK9V0Q5W3N7T2H8R4M6
 ```
 
 While the status is `queued` or `processing`, the response carries `Retry-After: 3`: poll no faster than
-that (or use webhooks). If every LLM provider is down, the document waits in `queued` (nothing is lost) and
+that (or use [webhooks](webhooks.md)). If every LLM provider is down, the document waits in `queued` (nothing is lost) and
 `Retry-After` becomes `30`. Final statuses: `completed`, `needs_review` (a human should look: see
 `review.reasons`), `approved`, `failed` (see `error.code`).
 

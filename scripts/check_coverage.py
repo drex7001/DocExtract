@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Per-package line-coverage gate (target ≥ 80 % for pipeline/, llm/, templates/, billing/, auth/).
+"""Per-package line-coverage gate (target ≥ 80 % for pipeline/, llm/, templates/, billing/, auth/, and
+webhooks/ — its SSRF guard is security-critical).
 
 coverage.py only supports a global threshold, so this reads `coverage.json` (pytest --cov
 --cov-report=json) and checks each package. Packages with fewer than MIN_STATEMENTS statements are
@@ -12,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-PACKAGES = ("pipeline", "llm", "templates", "billing", "auth")
+PACKAGES = ("pipeline", "llm", "templates", "billing", "auth", "webhooks")
 THRESHOLD = 80.0
 MIN_STATEMENTS = 20
 
