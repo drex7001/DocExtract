@@ -1,0 +1,109 @@
+# The dashboard
+
+Every organization member signs in at the instance's address and works in `/o/<organization>`. What each role
+may do is in [roles.md](roles.md); sections a role can't use are not shown.
+
+| Section | What it's for |
+|---|---|
+| Overview | This period's documents and pages, the auto-completion and failure rates, the 30-day trend, what is waiting for review |
+| Documents | Every document from the API and the dashboard: filters, search, CSV/XLSX export |
+| Review queue | Documents that need a person, oldest first |
+| Upload | Try documents and watch them process |
+| API keys | Keys for the public API (developers, admins, owners) |
+| Webhooks | Endpoints, signing secrets, test events and the delivery log ([webhooks.md](webhooks.md)) |
+| Settings | Organization, members and invitations, processing, retention, audit log |
+
+A yellow banner at the top means **no LLM provider is configured**: documents are answered by the built-in Fake
+provider, which knows only the sample documents in `eval/seed/` and returns empty results for anything else. Set a
+provider key and restart ([llm.md](llm.md)).
+
+## Reviewing a document
+
+A document needs review when an `error` rule of its template fails, a required field is missing, or the
+organization reviews everything (Settings → Processing). The review screen shows:
+
+- **Pages** on the left — zoom, rotate, and thumbnails for multi-page documents.
+- **Data** on the right: the template's checks (failing first) and a form generated from the template — nested
+  objects as groups, line items as an editable grid (add and remove rows). Fields a failing check points at are
+  outlined in red with the reason underneath. Every edit is checked on the server by the same rules engine the
+  pipeline uses, a moment after you stop typing.
+- **Changes**: the model's raw output, the validated result, the saved correction and your unsaved edits side by
+  side; only fields that differ, unless you ask for all.
+- **JSON**: the data exactly as `GET /v1/extractions/{id}` returns it (amounts are numbers with their printed digits).
+- **Activity**: upload, every model call (provider, model, latency, cost, fallbacks), results, corrections,
+  approvals, re-runs and webhook deliveries.
+
+**Save** stores your data as the corrected result without approving it; the public API already returns it as
+`data`. **Approve** (or **Save and approve**) finishes the document: status `approved`, the `extraction.approved`
+webhook fires, and the fields you changed count towards the correction statistics. Approved documents are read
+only; re-run one to process it again.
+
+Amounts are never converted to floating point anywhere on the way: the dashboard receives and sends them as
+decimal strings, so `12.50` stays `12.50`.
+
+### Keyboard
+
+| Key | Where | Does |
+|---|---|---|
+| `J` / `K` | Review queue, and a document opened from it | Next / previous |
+| `Enter` | Review queue | Open the highlighted document |
+| `A` | Document | Approve (with your edits), then — from the queue — go to the next one |
+| `E` | Document | Jump to the first failing field |
+
+Shortcuts don't fire while you are typing in a field: press `Esc` or click outside it first.
+
+### Re-running
+
+**Re-run** processes the same document again as a new *run*, optionally with another template, another
+published version, or directly on the stronger `escalate` route (when one is configured). Its pages are charged
+again. While it runs the document is `queued` / `processing` for the API too (`data` is `null` until the new result
+is in), then its webhooks fire again. The previous run's results — and corrections made to them — stay in the
+history (Changes, Activity).
+
+A document whose files were removed by the retention period can't be re-run.
+
+## Uploading from the dashboard
+
+Upload takes the same files as the API (PDF, JPEG, PNG, WEBP, HEIC; up to 20 MB and 10 pages), with a template
+(or the organization's default, or automatic classification) and optional metadata. Dashboard uploads are live
+uploads — charged like API uploads and counted against the organization's upload rate limit — and show `source`
+`dashboard` in the documents list.
+
+## Exporting
+
+**CSV** or **XLSX** from the documents page: the selected documents, or every document matching the filters
+(at most 10,000 per export — narrow the filters for more). One row per document: id, status, template and version,
+file name, source, pages, review reasons, failure code and the timestamps (UTC), then the data flattened to dotted
+columns (`vendor.name`). The columns are the union of the fields of every template in the export.
+
+- **CSV** (UTF-8 with a byte-order mark, so spreadsheet apps detect the encoding): arrays such as line items are a
+  JSON cell. Amounts are written exactly as stored. Text that starts with `=`, `+`, `-`, `@`, a tab or a carriage
+  return gets a leading `'` so spreadsheet apps don't run it as a formula.
+- **XLSX**: a *Documents* sheet plus one sheet per array of objects (`line_items`: one row per item with the
+  document id and position). Amounts are spreadsheet numbers — Excel stores numbers as binary floating point,
+  exact for amounts up to 15 significant digits; use the CSV (or the API) when you need every digit of larger
+  values. Text is always stored as text, never as a formula.
+
+Exports are recorded in the audit log.
+
+## Settings
+
+**Processing** (owners and admins):
+
+| Setting | |
+|---|---|
+| Default template | Used when an upload names no template (`auto`: classify) |
+| Review | When validation fails or a required field is missing (default), always, or never |
+| Escalation | Retry on the `escalate` route when an `error` rule fails, keeping the better answer (not charged) |
+| Automatic classification finds no template | Use the default template, or fail with `not_a_document` |
+
+**Retention**: the uploaded file, page images and extracted data are deleted this many days after upload —
+30 by default, 1 to 3,650. Self-hosted instances may keep documents forever. A purge runs every hour; the
+document's status, dates, metadata and usage stay, and the API reports `purged_at`
+([api.md](api.md#retention)).
+
+**Members**: owners and admins invite people by email with a role, change roles and remove members (only owners
+grant or remove the owner role; an organization always keeps one owner). Everyone can leave.
+
+**Audit log** (owners and admins): changes to members, invitations, API keys, webhooks and settings; approvals,
+corrections, re-runs, deletions and exports; webhook secret reveals.
