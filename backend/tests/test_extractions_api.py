@@ -23,6 +23,7 @@ from docextract.storage import open_blob_store
 from docextract.storage.keys import extraction_prefix
 
 from .apiutil import ApiOrg, bearer, create_api_key, create_api_org, extraction_uuid, pdf_with_pages, upload
+from .authutil import freeze_clock
 from .conftest import VALKEY_URL, make_settings, require_service
 
 ClientFactory = Callable[..., Awaitable[httpx.AsyncClient]]
@@ -404,12 +405,18 @@ async def _exercise_limits(client: httpx.AsyncClient, org: ApiOrg) -> None:
     assert poll.headers["ratelimit-limit"] == "5"
 
 
-async def test_org_buckets_postgres(make_client: ClientFactory, admin_db: Database, migrated_database: str) -> None:
+async def test_org_buckets_postgres(
+    make_client: ClientFactory, admin_db: Database, migrated_database: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    freeze_clock(monkeypatch)  # a fixed-window boundary mid-test would reset the counter
     client = await make_client(make_settings(rate_limit_org_per_min=3, rate_limit_poll_per_min=5))
     await _exercise_limits(client, await create_api_org(admin_db))
 
 
-async def test_org_buckets_valkey(make_client: ClientFactory, admin_db: Database, migrated_database: str) -> None:
+async def test_org_buckets_valkey(
+    make_client: ClientFactory, admin_db: Database, migrated_database: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    freeze_clock(monkeypatch)  # a fixed-window boundary mid-test would reset the counter
     probe = ValkeyRateLimiter(VALKEY_URL)
     try:
         await probe._client.ping()
@@ -432,15 +439,19 @@ async def test_valkey_outage_fails_open(make_client: ClientFactory, admin_db: Da
 
 
 async def test_uploads_have_their_own_bucket(
-    make_client: ClientFactory, admin_db: Database, migrated_database: str
+    make_client: ClientFactory, admin_db: Database, migrated_database: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    freeze_clock(monkeypatch)  # a fixed-window boundary mid-test would reset the counter
     client = await make_client(make_settings(rate_limit_uploads_per_min=2))
     org = await create_api_org(admin_db)
     assert [(await upload(client, org.key, pdf_with_pages(1))).status_code for _ in range(3)] == [202, 202, 429]
     assert (await client.get("/v1/extractions", headers=org.auth)).status_code == 200
 
 
-async def test_unauthenticated_requests_are_limited_per_ip(client: httpx.AsyncClient) -> None:
+async def test_unauthenticated_requests_are_limited_per_ip(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    freeze_clock(monkeypatch)  # a fixed-window boundary mid-test would reset the counter
     statuses = [
         (await client.get("/v1/extractions", headers={"Authorization": f"Bearer dx_live_{n:032d}"})).status_code
         for n in range(21)

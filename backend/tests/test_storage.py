@@ -202,7 +202,10 @@ async def test_files_token_tamper_expiry_and_sandbox(
     assert expired.json()["error"]["code"] == "not_found"
 
 
-async def test_invalid_file_tokens_are_rate_limited_per_ip(tmp_path: Path, make_client: ClientFactory) -> None:
+async def test_invalid_file_tokens_are_rate_limited_per_ip(
+    tmp_path: Path, make_client: ClientFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    freeze_clock(monkeypatch)  # a fixed-window boundary mid-test would reset the counter
     client = await make_client(make_settings(storage_url=f"file://{tmp_path}"))
     statuses = [(await client.get(f"/files/not-a-token-{n}")).status_code for n in range(21)]
     assert statuses[:20] == [404] * 20
