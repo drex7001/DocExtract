@@ -79,7 +79,11 @@ function ScalarControl({
     "aria-describedby": invalid ? `${id}-problems` : undefined,
     "aria-label": compact ? label : undefined,
     disabled: readOnly,
-    className: cn(compact && "h-8 min-w-24 px-2", invalid && "bg-destructive/5"),
+    className: cn(
+      compact && "h-8 px-2",
+      compact && (isNumericType(field.type) ? "min-w-20" : "min-w-40"),
+      invalid && "bg-destructive/5",
+    ),
   };
   const set = (next: unknown) => {
     onChange(setAt(data, path, next) as DataObject);
@@ -219,7 +223,7 @@ function ArrayField({ field, ...props }: FieldProps & { field: FieldDef }) {
       ];
 
   return (
-    <fieldset className="flex flex-col gap-2" aria-label={label}>
+    <fieldset className="flex min-w-0 flex-col gap-2" aria-label={label}>
       <legend className="mb-1 text-sm font-medium">
         {label}
         {field.required && <span className="text-destructive"> *</span>}
@@ -319,7 +323,7 @@ function Fields({ fields, ...props }: FieldProps & { fields: readonly FieldDef[]
       )}
       {groups.map((field) =>
         field.type === "object" && field.fields ? (
-          <fieldset key={field.key} className="flex flex-col gap-3 rounded-lg border p-4">
+          <fieldset key={field.key} className="flex min-w-0 flex-col gap-3 rounded-lg border p-4">
             <legend className="px-1 text-sm font-medium">{humanize(field.key)}</legend>
             <Fields {...props} fields={field.fields} path={[...props.path, field.key]} />
           </fieldset>

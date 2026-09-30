@@ -4,7 +4,7 @@ import type { ActivityEvent } from "@/api/client";
 import { FormError } from "@/components/auth-page";
 import { activityQuery } from "@/hooks/use-documents";
 import { errorMessage } from "@/lib/errors";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, plural } from "@/lib/format";
 
 function str(value: unknown): string {
   if (value === null || value === undefined) {
@@ -20,7 +20,9 @@ function describe(event: ActivityEvent): string {
   const by = event.actor ? ` by ${event.actor}` : "";
   switch (event.type) {
     case "uploaded":
-      return `Uploaded${by} (${str(detail.source)})${detail.pages ? ` · ${str(detail.pages)} pages` : ""}`;
+      return `Uploaded${by} (${str(detail.source)})${
+        typeof detail.pages === "number" ? ` · ${plural(detail.pages, "page")}` : ""
+      }`;
     case "llm_call": {
       const error = detail.error_class ? ` (${str(detail.error_class)})` : "";
       const fallback =

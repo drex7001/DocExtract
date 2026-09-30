@@ -5,6 +5,7 @@ const shortDay = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   timeZone: "UTC",
 });
+const utcDate = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
 
 export function formatDateTime(iso: string | null | undefined): string {
   return iso ? dateTime.format(new Date(iso)) : "—";
@@ -12,6 +13,17 @@ export function formatDateTime(iso: string | null | undefined): string {
 
 export function formatDate(iso: string | null | undefined): string {
   return iso ? dateOnly.format(new Date(iso)) : "—";
+}
+
+/** A period `[start, end)` of UTC days, e.g. a billing month: "Sep 1, 2026 – Sep 30, 2026". */
+export function formatPeriod(start: string, end: string): string {
+  const last = new Date(new Date(end).getTime() - 1);
+  return `${utcDate.format(new Date(start))} – ${utcDate.format(last)}`;
+}
+
+/** "1 page", "3 pages". */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** A UTC calendar day (`2026-09-30`) for chart axes. */

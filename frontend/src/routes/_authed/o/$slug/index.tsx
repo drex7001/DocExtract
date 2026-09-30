@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useMeta } from "@/hooks/use-meta";
 import { useOrg } from "@/hooks/use-org";
 import { errorMessage } from "@/lib/errors";
-import { formatDate, formatDay, formatShare } from "@/lib/format";
+import { formatDay, formatPeriod, formatShare } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/o/$slug/")({
   component: OverviewPage,
@@ -90,12 +90,7 @@ function OverviewPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
           <p className="text-sm text-muted-foreground">
             {org.name}
-            {period && (
-              <>
-                {" "}
-                · this period {formatDate(period.start)} – {formatDate(period.end)}
-              </>
-            )}
+            {period && <> · this period {formatPeriod(period.start, period.end)} (UTC)</>}
           </p>
         </div>
         {can("documents:work") && (
