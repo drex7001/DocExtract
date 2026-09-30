@@ -15,12 +15,11 @@ import os
 import tempfile
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi import Path as PathParam
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -102,12 +101,27 @@ class DocumentPage(BaseModel):
     next_cursor: str | None
 
 
+class CheckOut(BaseModel):
+    rule: str = Field(description="Rule id, or `format` for a format check.")
+    passed: bool
+    severity: Literal["error", "warning"] | None = None
+    field: str | None = Field(default=None, description="Path of the field at fault (`line_items[1].amount`).")
+    detail: str | None = None
+    skipped: bool = False
+
+
+class ValidationOut(BaseModel):
+    passed: bool
+    checks: list[CheckOut]
+    missing_required: list[str] = Field(default_factory=list)
+
+
 class ResultOut(BaseModel):
     id: str
     run: int
     kind: ResultKind
     data: dict[str, Any] | None = Field(description="Numbers as decimal strings (D-017).")
-    validation: dict[str, Any] | None
+    validation: ValidationOut | None
     provider: str | None
     model: str | None
     fallback_depth: int | None
@@ -121,7 +135,7 @@ class TemplateDetail(BaseModel):
     document_type: str
     version: int
     built_in: bool
-    definition: dict[str, Any] = Field(description="Appendix B definition; decimals as strings.")
+    definition: TemplateDefinition = Field(description="Appendix B definition; decimals as strings.")
 
 
 class ErrorOut(BaseModel):
@@ -181,7 +195,7 @@ class ValidateIn(BaseModel):
 class ValidateOut(BaseModel):
     problems: list[str] = Field(description="Structural problems (`path: message`); validation needs none.")
     data: dict[str, Any] | None = Field(description="The normalized data, numbers as strings.")
-    validation: dict[str, Any] | None
+    validation: ValidationOut | None
 
 
 class DocumentFilters(BaseModel):
@@ -288,7 +302,7 @@ def _result_out(row: ExtractionResult, template: ResolvedTemplate | None, names:
         run=row.run,
         kind=row.kind,  # type: ignore[arg-type]
         data=to_wire(definition, row.data) if row.data is not None else None,
-        validation=to_wire(None, row.validation) if row.validation is not None else None,
+        validation=ValidationOut.model_validate(row.validation) if row.validation is not None else None,
         provider=row.provider,
         model=row.model,
         fallback_depth=row.fallback_depth,
@@ -334,7 +348,7 @@ async def _detail(session: AsyncSession, extraction: Extraction) -> DocumentDeta
             document_type=template.document_type,
             version=template.version,
             built_in=template.built_in,
-            definition=to_wire(None, template.definition),
+            definition=template.parsed(),
         )
         if template
         else None,
@@ -549,44 +563,42 @@ async def get_document_activity(extraction_id: str, org: Worker) -> Activity:
 # ---- files -------------------------------------------------------------------------------------------
 
 
-async def _signed(request: Request, key: str) -> Response:
+class FileLink(BaseModel):
+    url: str
+
+
+class PageLink(FileLink):
+    number: int
+
+
+class DocumentFiles(BaseModel):
+    """Signed URLs (five minutes): the SPA can't send `X-DocExtract-Org` from an `<img>`, so it asks here."""
+
+    original: FileLink | None = Field(description="The uploaded file (downloads as an attachment); null once purged.")
+    pages: list[PageLink] = Field(description="Rendered page images (JPEG, long edge ≤ 2,000 px).")
+    expires_at: datetime
+
+
+@router.get("/extractions/{extraction_id}/files", operation_id="getDocumentFiles")
+async def get_document_files(extraction_id: str, request: Request, org: Worker) -> DocumentFiles:
+    async with org.session() as session:
+        extraction = await actions.load(session, _decode(extraction_id))
     store: BlobStore = request.app.state.blob_store
+    now = clock.utcnow()
     try:
-        url = await store.signed_get_url(key, URL_TTL_S)
+        original = (
+            FileLink(url=await store.signed_get_url(extraction.storage_key, URL_TTL_S))
+            if extraction.storage_key
+            else None
+        )
+        pages = [
+            PageLink(number=n, url=await store.signed_get_url(page_image_key(org.org_id, extraction.id, n), URL_TTL_S))
+            for n in range(1, extraction.rendered_pages + 1)
+        ]
     except StorageUnavailableError as exc:
         log.error("signed_url_storage_unavailable", error=str(exc))
         raise APIError(503, "storage_unavailable", "Storage is temporarily unavailable. Retry later.") from None
-    return Response(status_code=302, headers={"Location": url, "Cache-Control": "private, max-age=60"})
-
-
-@router.get(
-    "/extractions/{extraction_id}/pages/{page}",
-    status_code=302,
-    responses={302: {"description": "Redirect to a five-minute signed URL of the page image (JPEG)."}},
-    operation_id="getDocumentPage",
-)
-async def get_document_page(
-    extraction_id: str, page: Annotated[int, PathParam(ge=1, le=10)], request: Request, org: Worker
-) -> Response:
-    async with org.session() as session:
-        extraction = await actions.load(session, _decode(extraction_id))
-    if page > extraction.rendered_pages:
-        raise APIError(404, "not_found", "No page image is available for this page.")
-    return await _signed(request, page_image_key(org.org_id, extraction.id, page))
-
-
-@router.get(
-    "/extractions/{extraction_id}/original",
-    status_code=302,
-    responses={302: {"description": "Redirect to a five-minute signed download URL of the uploaded file."}},
-    operation_id="getDocumentOriginal",
-)
-async def get_document_original(extraction_id: str, request: Request, org: Worker) -> Response:
-    async with org.session() as session:
-        extraction = await actions.load(session, _decode(extraction_id))
-    if extraction.storage_key is None:
-        raise APIError(404, "not_found", "The original file is no longer stored.")
-    return await _signed(request, extraction.storage_key)
+    return DocumentFiles(original=original, pages=pages, expires_at=now + timedelta(seconds=URL_TTL_S))
 
 
 # ---- upload ------------------------------------------------------------------------------------------
@@ -691,7 +703,7 @@ async def validate_data(body: ValidateIn, org: Worker) -> ValidateOut:
     return ValidateOut(
         problems=[],
         data=to_wire(definition, normalized),
-        validation=to_wire(None, validate(definition, normalized).as_json()),
+        validation=ValidationOut.model_validate(validate(definition, normalized).as_json()),
     )
 
 

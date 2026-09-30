@@ -15,6 +15,7 @@ from docextract.auth.deps import OrgContext, require_permission
 from docextract.auth.permissions import Permission
 from docextract.errors import APIError
 from docextract.extractions.wire import to_wire
+from docextract.templates.definition import TemplateDefinition
 from docextract.templates.models import TemplateVersion
 from docextract.templates.service import default_template_key, list_templates, resolve_template
 
@@ -39,7 +40,7 @@ class TemplateDefinitionOut(BaseModel):
     document_type: str
     version: int
     built_in: bool
-    definition: dict[str, Any] = Field(description="Appendix B definition; decimals as strings (D-017).")
+    definition: TemplateDefinition = Field(description="Appendix B definition; decimals as strings (D-017).")
     schema_: dict[str, Any] = Field(alias="schema", description="The compiled portable JSON Schema.")
 
 
@@ -91,6 +92,6 @@ async def get_org_template(
         document_type=template.document_type,
         version=template.version,
         built_in=template.built_in,
-        definition=to_wire(None, template.definition),
+        definition=template.parsed(),
         schema=to_wire(None, template.compiled_schema),
     )

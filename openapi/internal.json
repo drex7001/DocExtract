@@ -4166,14 +4166,14 @@
         }
       }
     },
-    "/api/internal/extractions/{extraction_id}/pages/{page}": {
+    "/api/internal/extractions/{extraction_id}/files": {
       "get": {
         "tags": [
           "internal",
           "documents"
         ],
-        "summary": "Get Document Page",
-        "operationId": "getDocumentPage",
+        "summary": "Get Document Files",
+        "operationId": "getDocumentFiles",
         "parameters": [
           {
             "name": "extraction_id",
@@ -4182,17 +4182,6 @@
             "schema": {
               "type": "string",
               "title": "Extraction Id"
-            }
-          },
-          {
-            "name": "page",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "maximum": 10,
-              "minimum": 1,
-              "title": "Page"
             }
           },
           {
@@ -4208,63 +4197,13 @@
           }
         ],
         "responses": {
-          "302": {
-            "description": "Redirect to a five-minute signed URL of the page image (JPEG).",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
+          "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/DocumentFiles"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/internal/extractions/{extraction_id}/original": {
-      "get": {
-        "tags": [
-          "internal",
-          "documents"
-        ],
-        "summary": "Get Document Original",
-        "operationId": "getDocumentOriginal",
-        "parameters": [
-          {
-            "name": "extraction_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Extraction Id"
-            }
-          },
-          {
-            "name": "X-DocExtract-Org",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "description": "Slug of the organization to act in.",
-              "title": "X-Docextract-Org"
-            },
-            "description": "Slug of the organization to act in."
-          }
-        ],
-        "responses": {
-          "302": {
-            "description": "Redirect to a five-minute signed download URL of the uploaded file.",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },
@@ -4735,6 +4674,72 @@
         ],
         "title": "ActivityEvent"
       },
+      "AddEqualsRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "add_equals",
+            "title": "Type"
+          },
+          "operands": {
+            "items": {
+              "type": "string",
+              "pattern": "^-?[a-z][a-z0-9_.]{0,200}$"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Operands"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Target"
+          },
+          "tolerance": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tolerance",
+            "default": "0.01"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "operands",
+          "target"
+        ],
+        "title": "AddEqualsRule",
+        "description": "Σ operands = target; an operand prefixed with `-` is subtracted. Null operands count as 0."
+      },
       "ApiKeyOut": {
         "properties": {
           "id": {
@@ -4987,6 +4992,68 @@
           "new_password"
         ],
         "title": "ChangePasswordIn"
+      },
+      "CheckOut": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "title": "Rule",
+            "description": "Rule id, or `format` for a format check."
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "error",
+                  "warning"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field",
+            "description": "Path of the field at fault (`line_items[1].amount`)."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "skipped": {
+            "type": "boolean",
+            "title": "Skipped",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "passed"
+        ],
+        "title": "CheckOut"
       },
       "CorrectionIn": {
         "properties": {
@@ -5429,6 +5496,65 @@
         ],
         "title": "DailyCounts"
       },
+      "DateOrderRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "date_order",
+            "title": "Type"
+          },
+          "earlier": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Earlier"
+          },
+          "later": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Later"
+          },
+          "allow_equal": {
+            "type": "boolean",
+            "title": "Allow Equal",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "earlier",
+          "later"
+        ],
+        "title": "DateOrderRule"
+      },
       "DocumentDetail": {
         "properties": {
           "id": {
@@ -5721,6 +5847,42 @@
           "error"
         ],
         "title": "DocumentDetail"
+      },
+      "DocumentFiles": {
+        "properties": {
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The uploaded file (downloads as an attachment); null once purged."
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageLink"
+            },
+            "type": "array",
+            "title": "Pages",
+            "description": "Rendered page images (JPEG, long edge ≤ 2,000 px)."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "original",
+          "pages",
+          "expires_at"
+        ],
+        "title": "DocumentFiles",
+        "description": "Signed URLs (five minutes): the SPA can't send `X-DocExtract-Org` from an `<img>`, so it asks here."
       },
       "DocumentFilters": {
         "properties": {
@@ -6381,6 +6543,112 @@
         ],
         "title": "ExtractionList"
       },
+      "FieldDef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "integer",
+              "money",
+              "date",
+              "datetime",
+              "currency",
+              "boolean",
+              "enum",
+              "object",
+              "array"
+            ],
+            "title": "Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values",
+            "description": "Allowed values of an `enum` field."
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldDef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "Sub-fields of an `object` field."
+          },
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemDef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Element definition of an `array` field."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "type"
+        ],
+        "title": "FieldDef"
+      },
+      "FileLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "FileLink"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6488,6 +6756,124 @@
           "account_exists"
         ],
         "title": "InvitationPreview"
+      },
+      "IsoCurrencyRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "iso_currency",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field"
+        ],
+        "title": "IsoCurrencyRule"
+      },
+      "ItemDef": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "integer",
+              "money",
+              "date",
+              "datetime",
+              "currency",
+              "boolean",
+              "enum",
+              "object",
+              "array"
+            ],
+            "title": "Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldDef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ItemDef",
+        "description": "The element of an `array` field: an object with `fields`, or a scalar type."
       },
       "JobError": {
         "properties": {
@@ -6692,6 +7078,84 @@
         "title": "MetaResponse",
         "description": "Instance facts the SPA needs before login (edition badge, banners, sign-in buttons)."
       },
+      "MultiplyEqualsRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "multiply_equals",
+            "title": "Type"
+          },
+          "array": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Array"
+          },
+          "factors": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 2,
+            "title": "Factors"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Target"
+          },
+          "tolerance": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tolerance",
+            "default": "0.01"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "factors",
+          "target"
+        ],
+        "title": "MultiplyEqualsRule",
+        "description": "Π factors = target, per item of `array` (quantity * unit_price = amount), or on top-level\nfields when `array` is omitted."
+      },
       "OIDCProviderInfo": {
         "properties": {
           "id": {
@@ -6709,6 +7173,59 @@
           "name"
         ],
         "title": "OIDCProviderInfo"
+      },
+      "OneOfPresentRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "one_of_present",
+            "title": "Type"
+          },
+          "fields": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 2,
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "fields"
+        ],
+        "title": "OneOfPresentRule"
       },
       "OrgOut": {
         "properties": {
@@ -6815,6 +7332,24 @@
           "in_progress"
         ],
         "title": "Overview"
+      },
+      "PageLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "number"
+        ],
+        "title": "PageLink"
       },
       "PeriodUsage": {
         "properties": {
@@ -7016,6 +7551,78 @@
         ],
         "title": "ProfileIn"
       },
+      "RangeRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "range",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field"
+        ],
+        "title": "RangeRule"
+      },
       "RecoveryCodesOut": {
         "properties": {
           "recovery_codes": {
@@ -7031,6 +7638,61 @@
           "recovery_codes"
         ],
         "title": "RecoveryCodesOut"
+      },
+      "RegexRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "regex",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Pattern"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field",
+          "pattern"
+        ],
+        "title": "RegexRule"
       },
       "RegisterIn": {
         "properties": {
@@ -7058,6 +7720,79 @@
           "password"
         ],
         "title": "RegisterIn"
+      },
+      "RequiredIfRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "required_if",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          },
+          "if_field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "If Field"
+          },
+          "if_equals": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Equals"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field",
+          "if_field"
+        ],
+        "title": "RequiredIfRule",
+        "description": "`field` must be present when `if_field` is present (and equals `if_equals`, when given)."
       },
       "RerunIn": {
         "properties": {
@@ -7201,14 +7936,12 @@
           "validation": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ValidationOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Validation"
+            ]
           },
           "provider": {
             "anyOf": [
@@ -7334,6 +8067,25 @@
         ],
         "title": "Review"
       },
+      "ReviewPolicy": {
+        "properties": {
+          "require_review_on": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "validation_error",
+                "validation_warning",
+                "missing_required"
+              ]
+            },
+            "type": "array",
+            "title": "Require Review On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReviewPolicy"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -7422,6 +8174,169 @@
         ],
         "title": "SessionState"
       },
+      "SumEqualsRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "sum_equals",
+            "title": "Type"
+          },
+          "array": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Array"
+          },
+          "item_field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Item Field"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Target"
+          },
+          "tolerance": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tolerance",
+            "default": "0.01"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "array",
+          "item_field",
+          "target"
+        ],
+        "title": "SumEqualsRule",
+        "description": "Σ array[].item_field = target (e.g. line amounts add up to the subtotal)."
+      },
+      "TemplateDefinition": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Document Type"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDef"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Fields"
+          },
+          "rules": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SumEqualsRule"
+                },
+                {
+                  "$ref": "#/components/schemas/AddEqualsRule"
+                },
+                {
+                  "$ref": "#/components/schemas/MultiplyEqualsRule"
+                },
+                {
+                  "$ref": "#/components/schemas/DateOrderRule"
+                },
+                {
+                  "$ref": "#/components/schemas/RegexRule"
+                },
+                {
+                  "$ref": "#/components/schemas/RangeRule"
+                },
+                {
+                  "$ref": "#/components/schemas/RequiredIfRule"
+                },
+                {
+                  "$ref": "#/components/schemas/OneOfPresentRule"
+                },
+                {
+                  "$ref": "#/components/schemas/IsoCurrencyRule"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "add_equals": "#/components/schemas/AddEqualsRule",
+                  "date_order": "#/components/schemas/DateOrderRule",
+                  "iso_currency": "#/components/schemas/IsoCurrencyRule",
+                  "multiply_equals": "#/components/schemas/MultiplyEqualsRule",
+                  "one_of_present": "#/components/schemas/OneOfPresentRule",
+                  "range": "#/components/schemas/RangeRule",
+                  "regex": "#/components/schemas/RegexRule",
+                  "required_if": "#/components/schemas/RequiredIfRule",
+                  "sum_equals": "#/components/schemas/SumEqualsRule"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Rules"
+          },
+          "review_policy": {
+            "$ref": "#/components/schemas/ReviewPolicy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "document_type",
+          "fields"
+        ],
+        "title": "TemplateDefinition"
+      },
       "TemplateDefinitionOut": {
         "properties": {
           "key": {
@@ -7445,9 +8360,7 @@
             "title": "Built In"
           },
           "definition": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Definition",
+            "$ref": "#/components/schemas/TemplateDefinition",
             "description": "Appendix B definition; decimals as strings (D-017)."
           },
           "schema": {
@@ -8009,14 +8922,12 @@
           "validation": {
             "anyOf": [
               {
-                "additionalProperties": true,
-                "type": "object"
+                "$ref": "#/components/schemas/ValidationOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Validation"
+            ]
           }
         },
         "type": "object",
@@ -8161,6 +9072,34 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValidationOut": {
+        "properties": {
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckOut"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "checks"
+        ],
+        "title": "ValidationOut"
       },
       "WebhookDeliveryDetail": {
         "properties": {
@@ -8721,9 +9660,7 @@
             "title": "Built In"
           },
           "definition": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Definition",
+            "$ref": "#/components/schemas/TemplateDefinition",
             "description": "Appendix B definition; decimals as strings."
           }
         },

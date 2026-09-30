@@ -1072,32 +1072,15 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/internal/extractions/{extraction_id}/pages/{page}": {
+  "/api/internal/extractions/{extraction_id}/files": {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    /** Get Document Page */
-    get: operations["getDocumentPage"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/internal/extractions/{extraction_id}/original": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get Document Original */
-    get: operations["getDocumentOriginal"];
+    /** Get Document Files */
+    get: operations["getDocumentFiles"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1265,6 +1248,36 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    /**
+     * AddEqualsRule
+     * @description Σ operands = target; an operand prefixed with `-` is subtracted. Null operands count as 0.
+     */
+    AddEqualsRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "add_equals";
+      /** Operands */
+      operands: string[];
+      /** Target */
+      target: string;
+      /**
+       * Tolerance
+       * @default 0.01
+       */
+      tolerance: string;
+    };
     /** ApiKeyOut */
     ApiKeyOut: {
       /** Id */
@@ -1345,6 +1358,30 @@ export interface components {
       current_password: string;
       /** New Password */
       new_password: string;
+    };
+    /** CheckOut */
+    CheckOut: {
+      /**
+       * Rule
+       * @description Rule id, or `format` for a format check.
+       */
+      rule: string;
+      /** Passed */
+      passed: boolean;
+      /** Severity */
+      severity?: ("error" | "warning") | null;
+      /**
+       * Field
+       * @description Path of the field at fault (`line_items[1].amount`).
+       */
+      field?: string | null;
+      /** Detail */
+      detail?: string | null;
+      /**
+       * Skipped
+       * @default false
+       */
+      skipped: boolean;
     };
     /** CorrectionIn */
     CorrectionIn: {
@@ -1518,6 +1555,33 @@ export interface components {
        */
       date: string;
     };
+    /** DateOrderRule */
+    DateOrderRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "date_order";
+      /** Earlier */
+      earlier: string;
+      /** Later */
+      later: string;
+      /**
+       * Allow Equal
+       * @default true
+       */
+      allow_equal: boolean;
+    };
     /** DocumentDetail */
     DocumentDetail: {
       /** Id */
@@ -1610,6 +1674,24 @@ export interface components {
        */
       history: components["schemas"]["ResultOut"][];
       error: components["schemas"]["ErrorOut"] | null;
+    };
+    /**
+     * DocumentFiles
+     * @description Signed URLs (five minutes): the SPA can't send `X-DocExtract-Org` from an `<img>`, so it asks here.
+     */
+    DocumentFiles: {
+      /** @description The uploaded file (downloads as an attachment); null once purged. */
+      original: components["schemas"]["FileLink"] | null;
+      /**
+       * Pages
+       * @description Rendered page images (JPEG, long edge ≤ 2,000 px).
+       */
+      pages: components["schemas"]["PageLink"][];
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
     };
     /** DocumentFilters */
     DocumentFilters: {
@@ -1831,6 +1913,51 @@ export interface components {
        */
       next_cursor: string | null;
     };
+    /** FieldDef */
+    FieldDef: {
+      /** Key */
+      key: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type:
+        | "string"
+        | "number"
+        | "integer"
+        | "money"
+        | "date"
+        | "datetime"
+        | "currency"
+        | "boolean"
+        | "enum"
+        | "object"
+        | "array";
+      /** Description */
+      description?: string | null;
+      /**
+       * Required
+       * @default false
+       */
+      required: boolean;
+      /**
+       * Values
+       * @description Allowed values of an `enum` field.
+       */
+      values?: string[] | null;
+      /**
+       * Fields
+       * @description Sub-fields of an `object` field.
+       */
+      fields?: components["schemas"]["FieldDef"][] | null;
+      /** @description Element definition of an `array` field. */
+      items?: components["schemas"]["ItemDef"] | null;
+    };
+    /** FileLink */
+    FileLink: {
+      /** Url */
+      url: string;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -1873,6 +2000,54 @@ export interface components {
       expires_at: string;
       /** Account Exists */
       account_exists: boolean;
+    };
+    /** IsoCurrencyRule */
+    IsoCurrencyRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "iso_currency";
+      /** Field */
+      field: string;
+    };
+    /**
+     * ItemDef
+     * @description The element of an `array` field: an object with `fields`, or a scalar type.
+     */
+    ItemDef: {
+      /**
+       * Type
+       * @enum {string}
+       */
+      type:
+        | "string"
+        | "number"
+        | "integer"
+        | "money"
+        | "date"
+        | "datetime"
+        | "currency"
+        | "boolean"
+        | "enum"
+        | "object"
+        | "array";
+      /** Description */
+      description?: string | null;
+      /** Values */
+      values?: string[] | null;
+      /** Fields */
+      fields?: components["schemas"]["FieldDef"][] | null;
     };
     /** JobError */
     JobError: {
@@ -1970,12 +2145,65 @@ export interface components {
       oidc_providers: components["schemas"]["OIDCProviderInfo"][];
       llm: components["schemas"]["LLMInfo"];
     };
+    /**
+     * MultiplyEqualsRule
+     * @description Π factors = target, per item of `array` (quantity * unit_price = amount), or on top-level
+     *     fields when `array` is omitted.
+     */
+    MultiplyEqualsRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "multiply_equals";
+      /** Array */
+      array?: string | null;
+      /** Factors */
+      factors: string[];
+      /** Target */
+      target: string;
+      /**
+       * Tolerance
+       * @default 0.01
+       */
+      tolerance: string;
+    };
     /** OIDCProviderInfo */
     OIDCProviderInfo: {
       /** Id */
       id: string;
       /** Name */
       name: string;
+    };
+    /** OneOfPresentRule */
+    OneOfPresentRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "one_of_present";
+      /** Fields */
+      fields: string[];
     };
     /** OrgOut */
     OrgOut: {
@@ -2019,6 +2247,13 @@ export interface components {
        * @description Documents queued or processing now.
        */
       in_progress: number;
+    };
+    /** PageLink */
+    PageLink: {
+      /** Url */
+      url: string;
+      /** Number */
+      number: number;
     };
     /** PeriodUsage */
     PeriodUsage: {
@@ -2107,10 +2342,56 @@ export interface components {
       /** Name */
       name: string;
     };
+    /** RangeRule */
+    RangeRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "range";
+      /** Field */
+      field: string;
+      /** Min */
+      min?: string | null;
+      /** Max */
+      max?: string | null;
+    };
     /** RecoveryCodesOut */
     RecoveryCodesOut: {
       /** Recovery Codes */
       recovery_codes: string[];
+    };
+    /** RegexRule */
+    RegexRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "regex";
+      /** Field */
+      field: string;
+      /** Pattern */
+      pattern: string;
     };
     /** RegisterIn */
     RegisterIn: {
@@ -2120,6 +2401,33 @@ export interface components {
       email: string;
       /** Password */
       password: string;
+    };
+    /**
+     * RequiredIfRule
+     * @description `field` must be present when `if_field` is present (and equals `if_equals`, when given).
+     */
+    RequiredIfRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "required_if";
+      /** Field */
+      field: string;
+      /** If Field */
+      if_field: string;
+      /** If Equals */
+      if_equals?: string | boolean | null;
     };
     /** RerunIn */
     RerunIn: {
@@ -2176,10 +2484,7 @@ export interface components {
       data: {
         [key: string]: unknown;
       } | null;
-      /** Validation */
-      validation: {
-        [key: string]: unknown;
-      } | null;
+      validation: components["schemas"]["ValidationOut"] | null;
       /** Provider */
       provider: string | null;
       /** Model */
@@ -2227,6 +2532,11 @@ export interface components {
       /** Reasons */
       reasons: string[];
     };
+    /** ReviewPolicy */
+    ReviewPolicy: {
+      /** Require Review On */
+      require_review_on?: ("validation_error" | "validation_warning" | "missing_required")[];
+    };
     /**
      * Role
      * @enum {string}
@@ -2259,6 +2569,62 @@ export interface components {
       /** Csrf Token */
       csrf_token: string;
     };
+    /**
+     * SumEqualsRule
+     * @description Σ array[].item_field = target (e.g. line amounts add up to the subtotal).
+     */
+    SumEqualsRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "sum_equals";
+      /** Array */
+      array: string;
+      /** Item Field */
+      item_field: string;
+      /** Target */
+      target: string;
+      /**
+       * Tolerance
+       * @default 0.01
+       */
+      tolerance: string;
+    };
+    /** TemplateDefinition */
+    TemplateDefinition: {
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Instructions */
+      instructions?: string | null;
+      /** Fields */
+      fields: components["schemas"]["FieldDef"][];
+      /** Rules */
+      rules?: (
+        | components["schemas"]["SumEqualsRule"]
+        | components["schemas"]["AddEqualsRule"]
+        | components["schemas"]["MultiplyEqualsRule"]
+        | components["schemas"]["DateOrderRule"]
+        | components["schemas"]["RegexRule"]
+        | components["schemas"]["RangeRule"]
+        | components["schemas"]["RequiredIfRule"]
+        | components["schemas"]["OneOfPresentRule"]
+        | components["schemas"]["IsoCurrencyRule"]
+      )[];
+      review_policy?: components["schemas"]["ReviewPolicy"];
+    };
     /** TemplateDefinitionOut */
     TemplateDefinitionOut: {
       /** Key */
@@ -2271,13 +2637,8 @@ export interface components {
       version: number;
       /** Built In */
       built_in: boolean;
-      /**
-       * Definition
-       * @description Appendix B definition; decimals as strings (D-017).
-       */
-      definition: {
-        [key: string]: unknown;
-      };
+      /** @description Appendix B definition; decimals as strings (D-017). */
+      definition: components["schemas"]["TemplateDefinition"];
       /**
        * Schema
        * @description The compiled portable JSON Schema.
@@ -2488,10 +2849,7 @@ export interface components {
       data: {
         [key: string]: unknown;
       } | null;
-      /** Validation */
-      validation: {
-        [key: string]: unknown;
-      } | null;
+      validation: components["schemas"]["ValidationOut"] | null;
     };
     /** Validation */
     Validation: {
@@ -2532,6 +2890,15 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** ValidationOut */
+    ValidationOut: {
+      /** Passed */
+      passed: boolean;
+      /** Checks */
+      checks: components["schemas"]["CheckOut"][];
+      /** Missing Required */
+      missing_required?: string[];
     };
     /** WebhookDeliveryDetail */
     WebhookDeliveryDetail: {
@@ -2709,13 +3076,8 @@ export interface components {
       version: number;
       /** Built In */
       built_in: boolean;
-      /**
-       * Definition
-       * @description Appendix B definition; decimals as strings.
-       */
-      definition: {
-        [key: string]: unknown;
-      };
+      /** @description Appendix B definition; decimals as strings. */
+      definition: components["schemas"]["TemplateDefinition"];
     };
     /** TemplateRef */
     docextract__extractions__dashboard__TemplateRef: {
@@ -5467,42 +5829,7 @@ export interface operations {
       };
     };
   };
-  getDocumentPage: {
-    parameters: {
-      query?: never;
-      header: {
-        /** @description Slug of the organization to act in. */
-        "X-DocExtract-Org": string;
-      };
-      path: {
-        extraction_id: string;
-        page: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Redirect to a five-minute signed URL of the page image (JPEG). */
-      302: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  getDocumentOriginal: {
+  getDocumentFiles: {
     parameters: {
       query?: never;
       header: {
@@ -5516,13 +5843,13 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Redirect to a five-minute signed download URL of the uploaded file. */
-      302: {
+      /** @description Successful Response */
+      200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": unknown;
+          "application/json": components["schemas"]["DocumentFiles"];
         };
       };
       /** @description Validation Error */

@@ -316,16 +316,13 @@ async def test_pages_original_and_delete(make_client: ClientFactory, admin_db: D
     world = await make_world(make_client, admin_db)
     ext = await world.upload(case="born-digital", template="invoice")
     await process(world, app_db, ext)
-    page = await world.get(f"/extractions/{ext}/pages/1")
-    assert page.status_code == 302
-    assert "/files/" in page.headers["location"]
-    image = await world.client.get(page.headers["location"])
+    files = (await world.get(f"/extractions/{ext}/files")).json()
+    assert [page["number"] for page in files["pages"]] == [1]
+    assert "/files/" in files["pages"][0]["url"]
+    image = await world.client.get(files["pages"][0]["url"])
     assert image.status_code == 200
-    assert image.content[:3] == b"\xff\xd8\xff"
-    assert (await world.get(f"/extractions/{ext}/pages/2")).status_code == 404
-    original = await world.get(f"/extractions/{ext}/original")
-    assert original.status_code == 302
-    downloaded = await world.client.get(original.headers["location"])
+    assert image.content[:3] == b"\xff\xd8\xff"  # a JPEG
+    downloaded = await world.client.get(files["original"]["url"])
     assert downloaded.status_code == 200
     assert downloaded.headers["content-disposition"].startswith("attachment")
     assert downloaded.content == pipelineutil.seed_document("born-digital")
@@ -350,7 +347,7 @@ async def test_other_organizations_see_nothing(
     for method, path in (
         ("GET", f"/extractions/{ext}"),
         ("GET", f"/extractions/{ext}/activity"),
-        ("GET", f"/extractions/{ext}/original"),
+        ("GET", f"/extractions/{ext}/files"),
         ("POST", f"/extractions/{ext}/approve"),
         ("POST", f"/extractions/{ext}/rerun"),
         ("DELETE", f"/extractions/{ext}"),
@@ -704,8 +701,8 @@ async def test_retention_purges_files_and_data(
     detail = (await world.get(f"/extractions/{old}")).json()
     assert detail["purged_at"] is not None
     assert detail["result"]["data"] is None
-    assert (await world.get(f"/extractions/{old}/original")).status_code == 404
-    assert (await world.get(f"/extractions/{old}/pages/1")).status_code == 404
+    assert (await world.get(f"/extractions/{old}/files")).json()["original"] is None
+    assert (await world.get(f"/extractions/{old}/files")).json()["pages"] == []
     assert (await world.post(f"/extractions/{old}/rerun", json={"template": "invoice"})).status_code == 400
     key, _ = await apiutil.create_api_key(admin_db, world.org.id)
     api = await make_client(app=world.app)
