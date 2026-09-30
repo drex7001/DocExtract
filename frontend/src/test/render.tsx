@@ -59,15 +59,19 @@ export function mockApi(routes: Record<string, unknown>) {
 }
 
 /**
- * Multipart uploads in tests: requests are built by Node's fetch, which can't read jsdom's File or
- * FormData. Stubs FormData with Node's for this test (restored afterwards) and returns Node's File.
- * Only for code that builds FormData from scratch — `new FormData(formElement)` needs jsdom's.
+ * Multipart uploads in tests. Requests are built by Node's fetch, which can't read jsdom's File or
+ * FormData (and Node 24's can't parse multipart inside jsdom at all). For code that builds a FormData
+ * from scratch, this stubs FormData (restored after the test) with a recorder that Node's fetch sends as
+ * a urlencoded body: text fields as they are, a file as `file:<name>`. Read it back in the mocked route
+ * with `await request.formData()`. `new FormData(formElement)` still needs jsdom's own FormData.
  */
-export async function nodeMultipart(): Promise<typeof File> {
-  const { File: NodeFile } = await import("node:buffer");
-  const probe = await new Response(new URLSearchParams("probe=1")).formData();
-  vi.stubGlobal("FormData", probe.constructor);
-  return NodeFile as unknown as typeof File;
+export function recordUploads() {
+  class RecordingFormData extends URLSearchParams {
+    override append(name: string, value: string | Blob, fileName?: string) {
+      super.append(name, typeof value === "string" ? value : `file:${fileName ?? "blob"}`);
+    }
+  }
+  vi.stubGlobal("FormData", RecordingFormData);
 }
 
 type User = components["schemas"]["UserOut"];

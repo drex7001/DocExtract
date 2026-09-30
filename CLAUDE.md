@@ -233,7 +233,7 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   document data crosses the internal API through `extractions/wire.py` (`to_wire` / `from_wire`).
 - Page images and originals come from `GET /api/internal/extractions/{id}/files` (signed URLs): an `<img>` can't
   send `X-DocExtract-Org`. Shared pure helpers live in `src/lib/`, query options in `src/hooks/` (component files
-  export components only — react-refresh). Vitest multipart uploads use `nodeMultipart()` (`src/test/render.tsx`).
+  export components only — react-refresh). Vitest multipart uploads use `recordUploads()` (`src/test/render.tsx`): Node's fetch can't read jsdom's File/FormData.
 
 ## Decisions log
 

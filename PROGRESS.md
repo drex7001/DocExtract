@@ -499,6 +499,6 @@ storage / BYO LLM keys / security settings pages (M10); an email to admins when 
   Vitest + 1 Playwright; audit clean; oasdiff additive (`purged_at`); `make smoke` green; end to end on the dev stack.
   Found along the way: JSONB reorders object keys (exports and the review form rebuild definition order); an
   `<img>` can't send the org header (signed `/files` links instead of redirects); Node's fetch can't read jsdom's
-  File/FormData (upload tests stub Node's FormData); fieldsets default to `min-width: min-content`.
+  File/FormData, and Node 24's can't parse multipart under jsdom at all (upload tests record FormData fields instead); fieldsets default to `min-width: min-content`.
   Next: M7 Templates UI.
 

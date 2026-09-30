@@ -8,7 +8,7 @@ import {
   apiError,
   meta,
   mockApi,
-  nodeMultipart,
+  recordUploads,
   overview,
   renderRoute,
   REVIEWER_PERMISSIONS,
@@ -198,12 +198,12 @@ describe("upload playground", () => {
         },
       }),
     );
-    const NodeFile = await nodeMultipart();
+    recordUploads();
     await renderRoute("/o/acme/upload");
     await screen.findByRole("option", { name: "Receipt" });
     await userEvent.selectOptions(screen.getByLabelText("Template"), "receipt");
     await userEvent.type(screen.getByLabelText(/Metadata/), '{{"batch": "B-7"}');
-    const file = new NodeFile(["%PDF-1.7"], "receipt.pdf", { type: "application/pdf" });
+    const file = new File(["%PDF-1.7"], "receipt.pdf", { type: "application/pdf" });
     await userEvent.upload(screen.getByLabelText("Files to upload"), file);
 
     expect(await screen.findByText("receipt.pdf")).toBeInTheDocument();
@@ -214,7 +214,7 @@ describe("upload playground", () => {
     const form = await upload?.formData();
     expect(form?.get("template")).toBe("receipt");
     expect(form?.get("metadata")).toBe('{"batch": "B-7"}');
-    expect((form?.get("file") as File | null)?.name).toBe("receipt.pdf");
+    expect(form?.get("file")).toBe("file:receipt.pdf");
     expect(upload?.headers.get("X-CSRF-Token")).toBe("csrf-from-session");
     expect(await screen.findByText("Processing")).toBeInTheDocument();
     expect(await screen.findByText("Completed", {}, { timeout: 4000 })).toBeInTheDocument();
