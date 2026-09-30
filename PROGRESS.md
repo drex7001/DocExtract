@@ -382,3 +382,11 @@ keys): the adapters are verified against the documented request/response shapes 
   migration 0004, page-image redirect, doctor LLM check, metrics + traces, `docextract eval` with eight synthetic seed
   cases. 678 backend tests pass (community build 676), coverage 91 %, frontend 27; audit clean; oasdiff additive;
   dev stack end to end on the Fake provider; runtime image read-only green; `make smoke` green.
+- 2026-09-30 — Evaluation data (D-030): `eval/benchmark/` — the shared model benchmark, committed: 16 fictional
+  cases built on Codex's `codex/eval-dataset` work (born-digital PDFs incl. multi-page, comma decimals, credit note,
+  injection, missing fields, total mismatch, due-before-issue; handwriting ground truth + rotated, low-light, blur,
+  low-resolution, heavy-compression and HEIC copies; one AI-generated handwritten photo). Labels corrected before
+  committing (values the documents didn't print, a total off the page, an all-null photo label).
+  `scripts/verify_eval_dataset.py` (origin, licence, sha256, rules agreement) runs in the test suite; the 50 SROIE
+  receipts stay local (`scripts/fetch_eval_receipts.sh`).
+
