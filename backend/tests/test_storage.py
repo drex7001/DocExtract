@@ -440,3 +440,81 @@ async def test_the_orphan_sweep_removes_only_dead_old_folders(
     # (SeaweedFS keeps empty "directories" listed; real S3 and the local store drop them. Either way a
     # second sweep finds nothing left to remove.)
     assert await sweep_orphans(app_db, subject.store, now=now) == 0
+
+
+async def test_the_retention_purge_deletes_files_and_nulls_results(
+    subject: StoreUnderTest, admin_db: Database, app_db: Database
+) -> None:
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+
+    from docextract.extractions.models import Extraction, ExtractionResult
+    from docextract.extractions.retention import purge_expired
+    from docextract.orgs.models import Organization
+
+    now = datetime.now(UTC)
+    org_id = uuid7()
+    due, young = uuid7(), uuid7()
+    async with admin_db.sessionmaker() as session, session.begin():
+        session.add(
+            Organization(
+                id=org_id, name="Retention", slug=f"retention-{uuid.uuid4().hex[:10]}", settings={"retention_days": 7}
+            )
+        )
+        await session.flush()
+        for extraction_id, age in ((due, timedelta(days=8)), (young, timedelta(days=6))):
+            session.add(
+                Extraction(
+                    id=extraction_id,
+                    organization_id=org_id,
+                    source="api",
+                    mode="live",
+                    template_key="invoice",
+                    status="completed",
+                    file_name="invoice.pdf",
+                    file_mime="application/pdf",
+                    file_size=4,
+                    storage_key=original_key(org_id, extraction_id, "pdf"),
+                    rendered_pages=1,
+                    queued_at=now - age,
+                    created_at=now - age,
+                )
+            )
+            await session.flush()
+            session.add(
+                ExtractionResult(
+                    organization_id=org_id,
+                    extraction_id=extraction_id,
+                    kind="validated",
+                    data={"total": 1},
+                    validation={"passed": True, "checks": []},
+                    created_at=now - age,
+                )
+            )
+    for extraction_id in (due, young):
+        await subject.store.put_stream(original_key(org_id, extraction_id, "pdf"), _chunks(b"%PDF"), "application/pdf")
+        await subject.store.put_stream(page_image_key(org_id, extraction_id, 1), _chunks(b"jpg"), "image/jpeg")
+
+    assert await purge_expired(app_db, subject.store, now=now) >= 1
+    with pytest.raises(BlobNotFoundError):
+        await subject.store.get_bytes(original_key(org_id, due, "pdf"))
+    with pytest.raises(BlobNotFoundError):
+        await subject.store.get_bytes(page_image_key(org_id, due, 1))
+    assert await subject.store.get_bytes(original_key(org_id, young, "pdf")) == b"%PDF"
+    async with admin_db.sessionmaker() as session:
+        rows = {
+            row.id: row
+            for row in (await session.execute(select(Extraction).where(Extraction.organization_id == org_id))).scalars()
+        }
+        results = {
+            row.extraction_id: row
+            for row in (
+                await session.execute(select(ExtractionResult).where(ExtractionResult.organization_id == org_id))
+            ).scalars()
+        }
+    assert rows[due].purged_at == now
+    assert (rows[due].storage_key, rows[due].rendered_pages, rows[due].file_name) == (None, 0, "invoice.pdf")
+    assert (results[due].data, results[due].validation) == (None, None)
+    assert rows[young].purged_at is None
+    assert results[young].data == {"total": 1}
