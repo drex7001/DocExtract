@@ -3457,6 +3457,1080 @@
           }
         }
       }
+    },
+    "/api/internal/org/settings": {
+      "get": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Get Org Settings",
+        "operationId": "getOrgSettings",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Update Org Settings",
+        "operationId": "updateOrgSettings",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgSettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/overview": {
+      "get": {
+        "tags": [
+          "internal",
+          "analytics"
+        ],
+        "summary": "Get Overview",
+        "operationId": "getOverview",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/templates": {
+      "get": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "List Org Templates",
+        "operationId": "listOrgTemplates",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateSummaryOut"
+                  },
+                  "title": "Response Listorgtemplates"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/templates/{key}": {
+      "get": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Get Org Template",
+        "operationId": "getOrgTemplate",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A published version; default the latest.",
+              "title": "Version"
+            },
+            "description": "A published version; default the latest."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateDefinitionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions": {
+      "get": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "List Documents",
+        "operationId": "listDocuments",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "queued",
+                      "processing",
+                      "completed",
+                      "needs_review",
+                      "approved",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any of these statuses.",
+              "title": "Status"
+            },
+            "description": "Any of these statuses."
+          },
+          {
+            "name": "template",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Template"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "api",
+                    "dashboard"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "created_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created After"
+            }
+          },
+          {
+            "name": "created_before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Created Before"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "File name, key field values or `ext_…`.",
+              "title": "Q"
+            },
+            "description": "File name, key field values or `ext_…`."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "type": "string",
+              "description": "`oldest`: the review queue.",
+              "default": "newest",
+              "title": "Order"
+            },
+            "description": "`oldest`: the review queue."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page.",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous page."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Upload Document",
+        "description": "Upload from the dashboard (upload playground): the `/v1` upload with the member as uploader —\nalways live, counted against the organization's upload rate limit.",
+        "operationId": "uploadDocument",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "template": {
+                    "type": "string"
+                  },
+                  "template_version": {
+                    "type": "integer"
+                  },
+                  "metadata": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions/{extraction_id}": {
+      "get": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Get Document",
+        "operationId": "getDocument",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Delete Document",
+        "operationId": "deleteDocument",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions/{extraction_id}/activity": {
+      "get": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Get Document Activity",
+        "description": "Upload, processing runs (LLM calls, results), corrections, approvals, re-runs and webhook deliveries.",
+        "operationId": "getDocumentActivity",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Activity"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions/{extraction_id}/files": {
+      "get": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Get Document Files",
+        "operationId": "getDocumentFiles",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentFiles"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions/{extraction_id}/correction": {
+      "put": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Save Correction",
+        "description": "Save the reviewer's data as the corrected result (validated on the server) without approving.",
+        "operationId": "saveDocumentCorrection",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/validate": {
+      "post": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Validate Data",
+        "description": "Run the rules engine on edited data without saving it (§11: one implementation, on the server).",
+        "operationId": "validateData",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidateOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions/{extraction_id}/approve": {
+      "post": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Approve Document",
+        "operationId": "approveDocument",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions/{extraction_id}/rerun": {
+      "post": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Rerun Document",
+        "description": "Process the document again as a new run — optionally with another template / version, or directly on\nthe `escalate` route. The pages are reserved (charged) again.",
+        "operationId": "rerunDocument",
+        "parameters": [
+          {
+            "name": "extraction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Extraction Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RerunIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/extractions/export": {
+      "post": {
+        "tags": [
+          "internal",
+          "documents"
+        ],
+        "summary": "Export Documents",
+        "description": "Selected documents (`ids`) or every document matching `filters` (at most 10,000), as CSV or XLSX.",
+        "operationId": "exportDocuments",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The export file (attachment).",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3523,6 +4597,149 @@
           "organization"
         ],
         "title": "AcceptedInvitation"
+      },
+      "Activity": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "title": "Activity"
+      },
+      "ActivityEvent": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "uploaded",
+              "audit",
+              "llm_call",
+              "result",
+              "webhook"
+            ],
+            "title": "Type"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "e.g. `extraction.approved`, `extract`, `validated`, `extraction.completed`."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "type",
+          "action",
+          "actor",
+          "detail"
+        ],
+        "title": "ActivityEvent"
+      },
+      "AddEqualsRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "add_equals",
+            "title": "Type"
+          },
+          "operands": {
+            "items": {
+              "type": "string",
+              "pattern": "^-?[a-z][a-z0-9_.]{0,200}$"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Operands"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Target"
+          },
+          "tolerance": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tolerance",
+            "default": "0.01"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "operands",
+          "target"
+        ],
+        "title": "AddEqualsRule",
+        "description": "Σ operands = target; an operand prefixed with `-` is subtracted. Null operands count as 0."
       },
       "ApiKeyOut": {
         "properties": {
@@ -3612,6 +4829,25 @@
           "revoked_at"
         ],
         "title": "ApiKeyOut"
+      },
+      "ApproveIn": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data",
+            "description": "Corrected data to save before approving."
+          }
+        },
+        "type": "object",
+        "title": "ApproveIn"
       },
       "AuditActor": {
         "properties": {
@@ -3757,6 +4993,83 @@
           "new_password"
         ],
         "title": "ChangePasswordIn"
+      },
+      "CheckOut": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "title": "Rule",
+            "description": "Rule id, or `format` for a format check."
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "error",
+                  "warning"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field",
+            "description": "Path of the field at fault (`line_items[1].amount`)."
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "skipped": {
+            "type": "boolean",
+            "title": "Skipped",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "passed"
+        ],
+        "title": "CheckOut"
+      },
+      "CorrectionIn": {
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data",
+            "description": "The whole result in the template's shape; numbers may be strings."
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "CorrectionIn"
       },
       "CreateApiKeyIn": {
         "properties": {
@@ -4143,6 +5456,527 @@
         ],
         "title": "CurrentOrgOut"
       },
+      "DailyCounts": {
+        "properties": {
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "Processing runs finished (a re-run counts again)."
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "auto_completed": {
+            "type": "integer",
+            "title": "Auto Completed",
+            "description": "Completed without human review."
+          },
+          "needs_review": {
+            "type": "integer",
+            "title": "Needs Review"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "documents",
+          "pages",
+          "auto_completed",
+          "needs_review",
+          "failed",
+          "date"
+        ],
+        "title": "DailyCounts"
+      },
+      "DateOrderRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "date_order",
+            "title": "Type"
+          },
+          "earlier": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Earlier"
+          },
+          "later": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Later"
+          },
+          "allow_equal": {
+            "type": "boolean",
+            "title": "Allow Equal",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "earlier",
+          "later"
+        ],
+        "title": "DateOrderRule"
+      },
+      "DocumentDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "completed",
+              "needs_review",
+              "approved",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "template": {
+            "$ref": "#/components/schemas/DocumentTemplateRef"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "file_mime": {
+            "type": "string",
+            "title": "File Mime"
+          },
+          "file_size": {
+            "type": "integer",
+            "title": "File Size"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "api",
+              "dashboard"
+            ],
+            "title": "Source"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "live",
+              "test"
+            ],
+            "title": "Mode"
+          },
+          "review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Review Reasons"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "run": {
+            "type": "integer",
+            "title": "Run",
+            "description": "Processing runs so far (a re-run starts a new one)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At",
+            "description": "Files and result data removed by the retention period."
+          },
+          "input_route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Route"
+          },
+          "rendered_pages": {
+            "type": "integer",
+            "title": "Rendered Pages",
+            "description": "Page images available (`/pages/{n}`)."
+          },
+          "llm_route": {
+            "type": "string",
+            "enum": [
+              "extract",
+              "escalate"
+            ],
+            "title": "Llm Route"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metadata"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By",
+            "description": "The member, or `API key <name>`."
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "waiting_for_provider_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting For Provider Since"
+          },
+          "template_detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentTemplate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current result: corrected if saved, else validated."
+          },
+          "machine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pipeline's validated result of the current run."
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ResultOut"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Every result of every run, newest first."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "template",
+          "file_name",
+          "file_mime",
+          "file_size",
+          "pages",
+          "source",
+          "mode",
+          "review_reasons",
+          "failure_code",
+          "run",
+          "created_at",
+          "completed_at",
+          "approved_at",
+          "purged_at",
+          "input_route",
+          "rendered_pages",
+          "llm_route",
+          "metadata",
+          "classification",
+          "uploaded_by",
+          "approved_by",
+          "waiting_for_provider_since",
+          "template_detail",
+          "result",
+          "machine",
+          "history",
+          "error"
+        ],
+        "title": "DocumentDetail"
+      },
+      "DocumentFiles": {
+        "properties": {
+          "original": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileLink"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The uploaded file (downloads as an attachment); null once purged."
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PageLink"
+            },
+            "type": "array",
+            "title": "Pages",
+            "description": "Rendered page images (JPEG, long edge ≤ 2,000 px)."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "original",
+          "pages",
+          "expires_at"
+        ],
+        "title": "DocumentFiles",
+        "description": "Signed URLs (five minutes): the SPA can't send `X-DocExtract-Org` from an `<img>`, so it asks here."
+      },
+      "DocumentFilters": {
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "processing",
+                    "completed",
+                    "needs_review",
+                    "approved",
+                    "failed"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "api",
+                  "dashboard"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "created_after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created After"
+          },
+          "created_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Before"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q",
+            "description": "File name, key field values or `ext_…` id."
+          }
+        },
+        "type": "object",
+        "title": "DocumentFilters"
+      },
       "DocumentInfo": {
         "properties": {
           "type": {
@@ -4205,6 +6039,269 @@
         ],
         "title": "DocumentInfo"
       },
+      "DocumentPage": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "has_more",
+          "next_cursor"
+        ],
+        "title": "DocumentPage"
+      },
+      "DocumentSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "completed",
+              "needs_review",
+              "approved",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "template": {
+            "$ref": "#/components/schemas/DocumentTemplateRef"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "file_mime": {
+            "type": "string",
+            "title": "File Mime"
+          },
+          "file_size": {
+            "type": "integer",
+            "title": "File Size"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "api",
+              "dashboard"
+            ],
+            "title": "Source"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "live",
+              "test"
+            ],
+            "title": "Mode"
+          },
+          "review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Review Reasons"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "run": {
+            "type": "integer",
+            "title": "Run",
+            "description": "Processing runs so far (a re-run starts a new one)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At",
+            "description": "Files and result data removed by the retention period."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "template",
+          "file_name",
+          "file_mime",
+          "file_size",
+          "pages",
+          "source",
+          "mode",
+          "review_reasons",
+          "failure_code",
+          "run",
+          "created_at",
+          "completed_at",
+          "approved_at",
+          "purged_at"
+        ],
+        "title": "DocumentSummary"
+      },
+      "DocumentTemplate": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/TemplateDefinition",
+            "description": "Appendix B definition; decimals as strings."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "document_type",
+          "version",
+          "built_in",
+          "definition"
+        ],
+        "title": "DocumentTemplate"
+      },
+      "DocumentTemplateRef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The template key, or `auto` until classification picked one."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "version"
+        ],
+        "title": "DocumentTemplateRef"
+      },
       "Done": {
         "properties": {
           "status": {
@@ -4265,6 +6362,58 @@
           "error"
         ],
         "title": "ErrorEnvelope"
+      },
+      "ErrorOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorOut"
+      },
+      "ExportIn": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "xlsx"
+            ],
+            "title": "Format",
+            "default": "csv"
+          },
+          "ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ids",
+            "description": "Export exactly these documents (else every match)."
+          },
+          "filters": {
+            "$ref": "#/components/schemas/DocumentFilters"
+          }
+        },
+        "type": "object",
+        "title": "ExportIn"
       },
       "Extraction": {
         "properties": {
@@ -4363,6 +6512,19 @@
               }
             ],
             "title": "Approved At"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At",
+            "description": "When the organization's retention period removed the files and result data (`data` is then null); null while they are kept."
           }
         },
         "type": "object",
@@ -4378,7 +6540,8 @@
           "meta",
           "created_at",
           "completed_at",
-          "approved_at"
+          "approved_at",
+          "purged_at"
         ],
         "title": "Extraction"
       },
@@ -4456,6 +6619,112 @@
           "next_cursor"
         ],
         "title": "ExtractionList"
+      },
+      "FieldDef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "integer",
+              "money",
+              "date",
+              "datetime",
+              "currency",
+              "boolean",
+              "enum",
+              "object",
+              "array"
+            ],
+            "title": "Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values",
+            "description": "Allowed values of an `enum` field."
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldDef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields",
+            "description": "Sub-fields of an `object` field."
+          },
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ItemDef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Element definition of an `array` field."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "type"
+        ],
+        "title": "FieldDef"
+      },
+      "FileLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "FileLink"
       },
       "HTTPValidationError": {
         "properties": {
@@ -4565,6 +6834,124 @@
         ],
         "title": "InvitationPreview"
       },
+      "IsoCurrencyRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "iso_currency",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field"
+        ],
+        "title": "IsoCurrencyRule"
+      },
+      "ItemDef": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "integer",
+              "money",
+              "date",
+              "datetime",
+              "currency",
+              "boolean",
+              "enum",
+              "object",
+              "array"
+            ],
+            "title": "Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "minLength": 1
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldDef"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "ItemDef",
+        "description": "The element of an `array` field: an object with `fields`, or a scalar type."
+      },
       "JobError": {
         "properties": {
           "code": {
@@ -4591,6 +6978,26 @@
           "message"
         ],
         "title": "JobError"
+      },
+      "LLMInfo": {
+        "properties": {
+          "fake": {
+            "type": "boolean",
+            "title": "Fake",
+            "description": "Documents are answered by the Fake provider: no LLM provider is configured."
+          },
+          "escalate": {
+            "type": "boolean",
+            "title": "Escalate",
+            "description": "An `escalate` route is configured (re-runs may use it)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fake",
+          "escalate"
+        ],
+        "title": "LLMInfo"
       },
       "LoginIn": {
         "properties": {
@@ -4731,6 +7138,9 @@
             },
             "type": "array",
             "title": "Oidc Providers"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/LLMInfo"
           }
         },
         "type": "object",
@@ -4739,10 +7149,89 @@
           "edition",
           "deployment_mode",
           "plugins",
-          "oidc_providers"
+          "oidc_providers",
+          "llm"
         ],
         "title": "MetaResponse",
         "description": "Instance facts the SPA needs before login (edition badge, banners, sign-in buttons)."
+      },
+      "MultiplyEqualsRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "multiply_equals",
+            "title": "Type"
+          },
+          "array": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Array"
+          },
+          "factors": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 2,
+            "title": "Factors"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Target"
+          },
+          "tolerance": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tolerance",
+            "default": "0.01"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "factors",
+          "target"
+        ],
+        "title": "MultiplyEqualsRule",
+        "description": "Π factors = target, per item of `array` (quantity * unit_price = amount), or on top-level\nfields when `array` is omitted."
       },
       "OIDCProviderInfo": {
         "properties": {
@@ -4761,6 +7250,59 @@
           "name"
         ],
         "title": "OIDCProviderInfo"
+      },
+      "OneOfPresentRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "one_of_present",
+            "title": "Type"
+          },
+          "fields": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 2,
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "fields"
+        ],
+        "title": "OneOfPresentRule"
       },
       "OrgOut": {
         "properties": {
@@ -4789,6 +7331,288 @@
         ],
         "title": "OrgOut"
       },
+      "OrgSettingsIn": {
+        "properties": {
+          "processing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProcessingUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3650.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days",
+            "description": "Send null to keep documents forever (self-host)."
+          }
+        },
+        "type": "object",
+        "title": "OrgSettingsIn"
+      },
+      "OrgSettingsOut": {
+        "properties": {
+          "processing": {
+            "$ref": "#/components/schemas/ProcessingSettings"
+          },
+          "retention": {
+            "$ref": "#/components/schemas/RetentionSettings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "processing",
+          "retention"
+        ],
+        "title": "OrgSettingsOut"
+      },
+      "Overview": {
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/PeriodUsage"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCounts"
+            },
+            "type": "array",
+            "title": "Trend",
+            "description": "The last 30 days (UTC), oldest first, zero-filled."
+          },
+          "review_queue": {
+            "type": "integer",
+            "title": "Review Queue",
+            "description": "Documents waiting for review now."
+          },
+          "in_progress": {
+            "type": "integer",
+            "title": "In Progress",
+            "description": "Documents queued or processing now."
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "trend",
+          "review_queue",
+          "in_progress"
+        ],
+        "title": "Overview"
+      },
+      "PageLink": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "number"
+        ],
+        "title": "PageLink"
+      },
+      "PeriodUsage": {
+        "properties": {
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "Processing runs finished (a re-run counts again)."
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "auto_completed": {
+            "type": "integer",
+            "title": "Auto Completed",
+            "description": "Completed without human review."
+          },
+          "needs_review": {
+            "type": "integer",
+            "title": "Needs Review"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "pages_used": {
+            "type": "integer",
+            "title": "Pages Used",
+            "description": "Pages billed in the period."
+          },
+          "pages_included": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Included",
+            "description": "null: unlimited."
+          },
+          "credits_remaining": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credits Remaining",
+            "description": "null: unlimited."
+          },
+          "unlimited": {
+            "type": "boolean",
+            "title": "Unlimited"
+          }
+        },
+        "type": "object",
+        "required": [
+          "documents",
+          "pages",
+          "auto_completed",
+          "needs_review",
+          "failed",
+          "start",
+          "end",
+          "pages_used",
+          "pages_included",
+          "credits_remaining",
+          "unlimited"
+        ],
+        "title": "PeriodUsage"
+      },
+      "ProcessingSettings": {
+        "properties": {
+          "default_template": {
+            "type": "string",
+            "title": "Default Template",
+            "description": "Template key used when an upload names none, or `auto`."
+          },
+          "review_mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "always",
+              "never"
+            ],
+            "title": "Review Mode",
+            "description": "`auto`: review when validation asks; `always`; `never`."
+          },
+          "escalation": {
+            "type": "boolean",
+            "title": "Escalation",
+            "description": "Retry on the stronger `escalate` route when an error rule fails."
+          },
+          "classify_fallback": {
+            "type": "string",
+            "enum": [
+              "default_template",
+              "not_a_document"
+            ],
+            "title": "Classify Fallback",
+            "description": "`auto` uploads that match no template: use the default template, or fail `not_a_document`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "default_template",
+          "review_mode",
+          "escalation",
+          "classify_fallback"
+        ],
+        "title": "ProcessingSettings"
+      },
+      "ProcessingUpdate": {
+        "properties": {
+          "default_template": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Template"
+          },
+          "review_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "always",
+                  "never"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Mode"
+          },
+          "escalation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalation"
+          },
+          "classify_fallback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "default_template",
+                  "not_a_document"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classify Fallback"
+          }
+        },
+        "type": "object",
+        "title": "ProcessingUpdate"
+      },
       "ProfileIn": {
         "properties": {
           "name": {
@@ -4803,6 +7627,78 @@
           "name"
         ],
         "title": "ProfileIn"
+      },
+      "RangeRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "range",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field"
+        ],
+        "title": "RangeRule"
       },
       "RecoveryCodesOut": {
         "properties": {
@@ -4819,6 +7715,61 @@
           "recovery_codes"
         ],
         "title": "RecoveryCodesOut"
+      },
+      "RegexRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "regex",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Pattern"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field",
+          "pattern"
+        ],
+        "title": "RegexRule"
       },
       "RegisterIn": {
         "properties": {
@@ -4846,6 +7797,116 @@
           "password"
         ],
         "title": "RegisterIn"
+      },
+      "RequiredIfRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "required_if",
+            "title": "Type"
+          },
+          "field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Field"
+          },
+          "if_field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "If Field"
+          },
+          "if_equals": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "If Equals"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "field",
+          "if_field"
+        ],
+        "title": "RequiredIfRule",
+        "description": "`field` must be present when `if_field` is present (and equals `if_equals`, when given)."
+      },
+      "RerunIn": {
+        "properties": {
+          "template": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Template",
+            "description": "Template key, or `auto` to classify again."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "A published version; default the latest."
+          },
+          "route": {
+            "type": "string",
+            "enum": [
+              "extract",
+              "escalate"
+            ],
+            "title": "Route",
+            "default": "extract"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template"
+        ],
+        "title": "RerunIn"
       },
       "ResetPasswordIn": {
         "properties": {
@@ -4917,6 +7978,151 @@
         ],
         "title": "ResultMeta"
       },
+      "ResultOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "run": {
+            "type": "integer",
+            "title": "Run"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "raw",
+              "validated",
+              "corrected"
+            ],
+            "title": "Kind"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data",
+            "description": "Numbers as decimal strings (D-017)."
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "fallback_depth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Depth"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By",
+            "description": "Name or email of the member who saved a correction."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run",
+          "kind",
+          "data",
+          "validation",
+          "provider",
+          "model",
+          "fallback_depth",
+          "created_at",
+          "created_by"
+        ],
+        "title": "ResultOut"
+      },
+      "RetentionSettings": {
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days",
+            "description": "Days after upload before files and results are purged; null: never."
+          },
+          "default_days": {
+            "type": "integer",
+            "title": "Default Days",
+            "default": 30
+          },
+          "max_days": {
+            "type": "integer",
+            "title": "Max Days",
+            "default": 3650
+          },
+          "allow_forever": {
+            "type": "boolean",
+            "title": "Allow Forever",
+            "description": "Whether `days` may be null (self-hosted instances)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "allow_forever"
+        ],
+        "title": "RetentionSettings"
+      },
       "Review": {
         "properties": {
           "required": {
@@ -4937,6 +8143,25 @@
           "reasons"
         ],
         "title": "Review"
+      },
+      "ReviewPolicy": {
+        "properties": {
+          "require_review_on": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "validation_error",
+                "validation_warning",
+                "missing_required"
+              ]
+            },
+            "type": "array",
+            "title": "Require Review On"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReviewPolicy"
       },
       "Role": {
         "type": "string",
@@ -5025,6 +8250,214 @@
           "csrf_token"
         ],
         "title": "SessionState"
+      },
+      "SumEqualsRule": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity",
+            "default": "error"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "sum_equals",
+            "title": "Type"
+          },
+          "array": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Array"
+          },
+          "item_field": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Item Field"
+          },
+          "target": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){0,2}$",
+            "title": "Target"
+          },
+          "tolerance": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tolerance",
+            "default": "0.01"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "array",
+          "item_field",
+          "target"
+        ],
+        "title": "SumEqualsRule",
+        "description": "Σ array[].item_field = target (e.g. line amounts add up to the subtotal)."
+      },
+      "TemplateDefinition": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Document Type"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDef"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Fields"
+          },
+          "rules": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SumEqualsRule"
+                },
+                {
+                  "$ref": "#/components/schemas/AddEqualsRule"
+                },
+                {
+                  "$ref": "#/components/schemas/MultiplyEqualsRule"
+                },
+                {
+                  "$ref": "#/components/schemas/DateOrderRule"
+                },
+                {
+                  "$ref": "#/components/schemas/RegexRule"
+                },
+                {
+                  "$ref": "#/components/schemas/RangeRule"
+                },
+                {
+                  "$ref": "#/components/schemas/RequiredIfRule"
+                },
+                {
+                  "$ref": "#/components/schemas/OneOfPresentRule"
+                },
+                {
+                  "$ref": "#/components/schemas/IsoCurrencyRule"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "add_equals": "#/components/schemas/AddEqualsRule",
+                  "date_order": "#/components/schemas/DateOrderRule",
+                  "iso_currency": "#/components/schemas/IsoCurrencyRule",
+                  "multiply_equals": "#/components/schemas/MultiplyEqualsRule",
+                  "one_of_present": "#/components/schemas/OneOfPresentRule",
+                  "range": "#/components/schemas/RangeRule",
+                  "regex": "#/components/schemas/RegexRule",
+                  "required_if": "#/components/schemas/RequiredIfRule",
+                  "sum_equals": "#/components/schemas/SumEqualsRule"
+                }
+              }
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Rules"
+          },
+          "review_policy": {
+            "$ref": "#/components/schemas/ReviewPolicy"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "document_type",
+          "fields"
+        ],
+        "title": "TemplateDefinition"
+      },
+      "TemplateDefinitionOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/TemplateDefinition",
+            "description": "Appendix B definition; decimals as strings (D-017)."
+          },
+          "schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema",
+            "description": "The compiled portable JSON Schema."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "document_type",
+          "version",
+          "built_in",
+          "definition",
+          "schema"
+        ],
+        "title": "TemplateDefinitionOut"
       },
       "TemplateDetail": {
         "properties": {
@@ -5147,6 +8580,55 @@
           "built_in"
         ],
         "title": "TemplateSummary"
+      },
+      "TemplateSummaryOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The latest published version."
+          },
+          "versions": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Versions",
+            "description": "Every published version, newest first."
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In"
+          },
+          "is_org_default": {
+            "type": "boolean",
+            "title": "Is Org Default",
+            "description": "Uploads without a template use it (processing settings)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "document_type",
+          "version",
+          "versions",
+          "built_in",
+          "is_org_default"
+        ],
+        "title": "TemplateSummaryOut"
       },
       "TokenIn": {
         "properties": {
@@ -5403,6 +8885,25 @@
         "type": "object",
         "title": "UpdateWebhookEndpointIn"
       },
+      "UploadAccepted": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "const": "queued",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "UploadAccepted"
+      },
       "Usage": {
         "properties": {
           "period_start": {
@@ -5512,6 +9013,80 @@
           "is_platform_admin"
         ],
         "title": "UserOut"
+      },
+      "ValidateIn": {
+        "properties": {
+          "template": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Template"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template",
+          "data"
+        ],
+        "title": "ValidateIn"
+      },
+      "ValidateOut": {
+        "properties": {
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "Structural problems (`path: message`); validation needs none."
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data",
+            "description": "The normalized data, numbers as strings."
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "problems",
+          "data",
+          "validation"
+        ],
+        "title": "ValidateOut"
       },
       "Validation": {
         "properties": {
@@ -5647,6 +9222,35 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValidationOut": {
+        "properties": {
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckOut"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "missing_required": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "checks",
+          "missing_required"
+        ],
+        "title": "ValidationOut"
       },
       "WebhookDeliveryDetail": {
         "properties": {

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from docextract.billing.credits import Credits
 from docextract.errors import APIError
 from docextract.extractions.models import Extraction, ExtractionResult, IdempotencyKey
+from docextract.extractions.wire import search_text
 from docextract.queue.jobqueue import JobQueue, job_for
 from docextract.templates.models import Template, TemplateVersion
 from docextract.templates.service import ResolvedTemplate
@@ -123,6 +124,7 @@ async def insert_extraction(
         storage_key=new.storage_key,
         page_count=new.page_count,
         idempotency_key=new.idempotency_key,
+        search_text=search_text(new.file_name, None, None),
         meta_data=new.metadata,
         webhook_url=new.webhook_url,
         billed_pages=billed,
@@ -168,11 +170,16 @@ class CurrentResult:
 
 
 async def current_results(session: AsyncSession, extraction_ids: list[uuid.UUID]) -> dict[uuid.UUID, CurrentResult]:
+    """Results of each extraction's current run (a re-run starts a new one, D-033)."""
     if not extraction_ids:
         return {}
     rows = (
         await session.execute(
             select(ExtractionResult)
+            .join(
+                Extraction,
+                (Extraction.id == ExtractionResult.extraction_id) & (Extraction.run == ExtractionResult.run),
+            )
             .where(
                 ExtractionResult.extraction_id.in_(extraction_ids),
                 ExtractionResult.kind.in_(("validated", "corrected")),
@@ -229,3 +236,4 @@ async def tombstone(session: AsyncSession, extraction: Extraction, now: datetime
     extraction.storage_key = None
     extraction.meta_data = {}
     extraction.webhook_url = None
+    extraction.search_text = None

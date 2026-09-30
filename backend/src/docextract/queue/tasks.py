@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from docextract import clock, ratelimit
 from docextract.auth import emails
+from docextract.extractions import retention
 from docextract.logs import get_logger
 from docextract.observability import metrics
 from docextract.pipeline import sweep
@@ -132,6 +133,14 @@ async def process_extraction(context: JobContext, org_id: str, extraction_id: st
     await pipeline_worker.process_extraction(
         resources(), uuid.UUID(org_id), uuid.UUID(extraction_id), final_attempt=final
     )
+
+
+@procrastinate_app.periodic(cron="23 * * * *", periodic_id="purge-retention")
+@procrastinate_app.task(name="system.purge_retention", queue=QUEUE_MAINTENANCE, queueing_lock="purge-retention")
+async def purge_retention(timestamp: int) -> int:
+    """Files and result data past each organization's retention period are purged (§8.3, D-033)."""
+    res = resources()
+    return await retention.purge_expired(res.db, res.blob_store, now=clock.utcnow())
 
 
 @procrastinate_app.periodic(cron="17 * * * *", periodic_id="sweep-orphan-blobs")

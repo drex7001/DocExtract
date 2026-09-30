@@ -4,7 +4,8 @@ Product documentation (Markdown). The API reference itself is served by every in
 
 | Guide | |
 |---|---|
-| [api.md](api.md) | Public API quick start: keys, upload, polling, idempotency, rate limits, errors |
+| [api.md](api.md) | Public API quick start: keys, upload, polling, retention, idempotency, rate limits, errors |
+| [dashboard.md](dashboard.md) | The dashboard: review workflow and shortcuts, re-runs, uploads, export, processing and retention settings |
 | [webhooks.md](webhooks.md) | Events, payload, signature verification (Python, Node, PHP), retries, rotation, per-upload URLs, private networks |
 | [llm.md](llm.md) | LLM providers and keys, routes and fallback, local models, cost cap, certification, `docextract eval`, metrics and traces |
 | [storage.md](storage.md) | Storage backends (local, S3-compatible, GCS, Azure), presigned URLs, the SeaweedFS profile |

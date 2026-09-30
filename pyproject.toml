@@ -51,7 +51,7 @@ plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["procrastinate.*"]
+module = ["procrastinate.*", "xlsxwriter.*"]  # annotated, no py.typed marker
 follow_untyped_imports = true
 
 [[tool.mypy.overrides]]

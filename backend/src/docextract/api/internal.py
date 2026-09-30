@@ -7,16 +7,21 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from docextract import __version__
+from docextract.analytics import routes as analytics_routes
 from docextract.audit import routes as audit_routes
 from docextract.auth import account_routes, api_key_routes, oidc_routes
 from docextract.auth import routes as auth_routes
 from docextract.auth.csrf import csrf_protect
 from docextract.auth.oidc import configured_providers
+from docextract.extractions import dashboard as document_routes
+from docextract.llm.config import LLMStatus
 from docextract.orgs import routes as org_routes
+from docextract.orgs import settings_routes as org_settings_routes
 from docextract.plugins import Edition, PluginRegistry
+from docextract.templates import internal_routes as template_routes
 from docextract.webhooks import routes as webhook_routes
 
 INTERNAL_PREFIX = "/api/internal"
@@ -29,6 +34,11 @@ class OIDCProviderInfo(BaseModel):
     name: str
 
 
+class LLMInfo(BaseModel):
+    fake: bool = Field(description="Documents are answered by the Fake provider: no LLM provider is configured.")
+    escalate: bool = Field(description="An `escalate` route is configured (re-runs may use it).")
+
+
 class MetaResponse(BaseModel):
     """Instance facts the SPA needs before login (edition badge, banners, sign-in buttons)."""
 
@@ -38,11 +48,13 @@ class MetaResponse(BaseModel):
     deployment_mode: Literal["selfhost", "cloud"]
     plugins: list[str]
     oidc_providers: list[OIDCProviderInfo]
+    llm: LLMInfo
 
 
 @router.get("/meta", operation_id="getMeta")
 async def get_meta(request: Request) -> MetaResponse:
     registry: PluginRegistry = request.app.state.plugins
+    status: LLMStatus = request.app.state.llm_status
     return MetaResponse(
         version=__version__,
         edition=registry.edition,
@@ -52,6 +64,7 @@ async def get_meta(request: Request) -> MetaResponse:
             OIDCProviderInfo(id=provider.id, name=provider.name)
             for provider in configured_providers(registry.settings).values()
         ],
+        llm=LLMInfo(fake=status.fake, escalate=status.escalate),
     )
 
 
@@ -62,3 +75,7 @@ router.include_router(org_routes.router)
 router.include_router(api_key_routes.router)
 router.include_router(audit_routes.router)
 router.include_router(webhook_routes.router)
+router.include_router(org_settings_routes.router)
+router.include_router(analytics_routes.router)
+router.include_router(template_routes.router)
+router.include_router(document_routes.router)

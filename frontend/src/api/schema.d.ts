@@ -943,6 +943,250 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/internal/org/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Org Settings */
+    get: operations["getOrgSettings"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update Org Settings */
+    patch: operations["updateOrgSettings"];
+    trace?: never;
+  };
+  "/api/internal/org/overview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Overview */
+    get: operations["getOverview"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/templates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Org Templates */
+    get: operations["listOrgTemplates"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/templates/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Org Template */
+    get: operations["getOrgTemplate"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Documents */
+    get: operations["listDocuments"];
+    put?: never;
+    /**
+     * Upload Document
+     * @description Upload from the dashboard (upload playground): the `/v1` upload with the member as uploader —
+     *     always live, counted against the organization's upload rate limit.
+     */
+    post: operations["uploadDocument"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions/{extraction_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Document */
+    get: operations["getDocument"];
+    put?: never;
+    post?: never;
+    /** Delete Document */
+    delete: operations["deleteDocument"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions/{extraction_id}/activity": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Document Activity
+     * @description Upload, processing runs (LLM calls, results), corrections, approvals, re-runs and webhook deliveries.
+     */
+    get: operations["getDocumentActivity"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions/{extraction_id}/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Document Files */
+    get: operations["getDocumentFiles"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions/{extraction_id}/correction": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Correction
+     * @description Save the reviewer's data as the corrected result (validated on the server) without approving.
+     */
+    put: operations["saveDocumentCorrection"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/validate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Validate Data
+     * @description Run the rules engine on edited data without saving it (§11: one implementation, on the server).
+     */
+    post: operations["validateData"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions/{extraction_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Approve Document */
+    post: operations["approveDocument"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions/{extraction_id}/rerun": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Rerun Document
+     * @description Process the document again as a new run — optionally with another template / version, or directly on
+     *     the `escalate` route. The pages are reserved (charged) again.
+     */
+    post: operations["rerunDocument"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/extractions/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Export Documents
+     * @description Selected documents (`ids`) or every document matching `filters` (at most 10,000), as CSV or XLSX.
+     */
+    post: operations["exportDocuments"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -973,6 +1217,67 @@ export interface components {
       organization: components["schemas"]["OrgOut"];
       user?: components["schemas"]["UserOut"] | null;
     };
+    /** Activity */
+    Activity: {
+      /** Events */
+      events: components["schemas"]["ActivityEvent"][];
+    };
+    /** ActivityEvent */
+    ActivityEvent: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "uploaded" | "audit" | "llm_call" | "result" | "webhook";
+      /**
+       * Action
+       * @description e.g. `extraction.approved`, `extract`, `validated`, `extraction.completed`.
+       */
+      action: string;
+      /** Actor */
+      actor: string | null;
+      /** Run */
+      run?: number | null;
+      /** Detail */
+      detail: {
+        [key: string]: unknown;
+      };
+    };
+    /**
+     * AddEqualsRule
+     * @description Σ operands = target; an operand prefixed with `-` is subtracted. Null operands count as 0.
+     */
+    AddEqualsRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "add_equals";
+      /** Operands */
+      operands: string[];
+      /** Target */
+      target: string;
+      /**
+       * Tolerance
+       * @default 0.01
+       */
+      tolerance: string;
+    };
     /** ApiKeyOut */
     ApiKeyOut: {
       /** Id */
@@ -999,6 +1304,16 @@ export interface components {
       last_used_at: string | null;
       /** Revoked At */
       revoked_at: string | null;
+    };
+    /** ApproveIn */
+    ApproveIn: {
+      /**
+       * Data
+       * @description Corrected data to save before approving.
+       */
+      data?: {
+        [key: string]: unknown;
+      } | null;
     };
     /** AuditActor */
     AuditActor: {
@@ -1043,6 +1358,40 @@ export interface components {
       current_password: string;
       /** New Password */
       new_password: string;
+    };
+    /** CheckOut */
+    CheckOut: {
+      /**
+       * Rule
+       * @description Rule id, or `format` for a format check.
+       */
+      rule: string;
+      /** Passed */
+      passed: boolean;
+      /** Severity */
+      severity?: ("error" | "warning") | null;
+      /**
+       * Field
+       * @description Path of the field at fault (`line_items[1].amount`).
+       */
+      field?: string | null;
+      /** Detail */
+      detail?: string | null;
+      /**
+       * Skipped
+       * @default false
+       */
+      skipped: boolean;
+    };
+    /** CorrectionIn */
+    CorrectionIn: {
+      /**
+       * Data
+       * @description The whole result in the template's shape; numbers may be strings.
+       */
+      data: {
+        [key: string]: unknown;
+      };
     };
     /** CreateApiKeyIn */
     CreateApiKeyIn: {
@@ -1182,6 +1531,186 @@ export interface components {
       /** Permissions */
       permissions: string[];
     };
+    /** DailyCounts */
+    DailyCounts: {
+      /**
+       * Documents
+       * @description Processing runs finished (a re-run counts again).
+       */
+      documents: number;
+      /** Pages */
+      pages: number;
+      /**
+       * Auto Completed
+       * @description Completed without human review.
+       */
+      auto_completed: number;
+      /** Needs Review */
+      needs_review: number;
+      /** Failed */
+      failed: number;
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+    };
+    /** DateOrderRule */
+    DateOrderRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "date_order";
+      /** Earlier */
+      earlier: string;
+      /** Later */
+      later: string;
+      /**
+       * Allow Equal
+       * @default true
+       */
+      allow_equal: boolean;
+    };
+    /** DocumentDetail */
+    DocumentDetail: {
+      /** Id */
+      id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "queued" | "processing" | "completed" | "needs_review" | "approved" | "failed";
+      template: components["schemas"]["DocumentTemplateRef"];
+      /** File Name */
+      file_name: string | null;
+      /** File Mime */
+      file_mime: string;
+      /** File Size */
+      file_size: number;
+      /** Pages */
+      pages: number | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "api" | "dashboard";
+      /**
+       * Mode
+       * @enum {string}
+       */
+      mode: "live" | "test";
+      /** Review Reasons */
+      review_reasons: string[];
+      /** Failure Code */
+      failure_code: string | null;
+      /**
+       * Run
+       * @description Processing runs so far (a re-run starts a new one).
+       */
+      run: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Completed At */
+      completed_at: string | null;
+      /** Approved At */
+      approved_at: string | null;
+      /**
+       * Purged At
+       * @description Files and result data removed by the retention period.
+       */
+      purged_at: string | null;
+      /** Input Route */
+      input_route: string | null;
+      /**
+       * Rendered Pages
+       * @description Page images available (`/pages/{n}`).
+       */
+      rendered_pages: number;
+      /**
+       * Llm Route
+       * @enum {string}
+       */
+      llm_route: "extract" | "escalate";
+      /** Metadata */
+      metadata: {
+        [key: string]: unknown;
+      };
+      /** Classification */
+      classification: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * Uploaded By
+       * @description The member, or `API key <name>`.
+       */
+      uploaded_by: string | null;
+      /** Approved By */
+      approved_by: string | null;
+      /** Waiting For Provider Since */
+      waiting_for_provider_since: string | null;
+      template_detail: components["schemas"]["DocumentTemplate"] | null;
+      /** @description The current result: corrected if saved, else validated. */
+      result: components["schemas"]["ResultOut"] | null;
+      /** @description The pipeline's validated result of the current run. */
+      machine: components["schemas"]["ResultOut"] | null;
+      /**
+       * History
+       * @description Every result of every run, newest first.
+       */
+      history: components["schemas"]["ResultOut"][];
+      error: components["schemas"]["ErrorOut"] | null;
+    };
+    /**
+     * DocumentFiles
+     * @description Signed URLs (five minutes): the SPA can't send `X-DocExtract-Org` from an `<img>`, so it asks here.
+     */
+    DocumentFiles: {
+      /** @description The uploaded file (downloads as an attachment); null once purged. */
+      original: components["schemas"]["FileLink"] | null;
+      /**
+       * Pages
+       * @description Rendered page images (JPEG, long edge ≤ 2,000 px).
+       */
+      pages: components["schemas"]["PageLink"][];
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
+    };
+    /** DocumentFilters */
+    DocumentFilters: {
+      /** Status */
+      status?:
+        ("queued" | "processing" | "completed" | "needs_review" | "approved" | "failed")[] | null;
+      /** Template */
+      template?: string | null;
+      /** Source */
+      source?: ("api" | "dashboard") | null;
+      /** Created After */
+      created_after?: string | null;
+      /** Created Before */
+      created_before?: string | null;
+      /**
+       * Q
+       * @description File name, key field values or `ext_…` id.
+       */
+      q?: string | null;
+    };
     /** DocumentInfo */
     DocumentInfo: {
       /**
@@ -1195,6 +1724,94 @@ export interface components {
       input_route: ("text" | "image" | "mixed") | null;
       /** File Name */
       file_name: string | null;
+    };
+    /** DocumentPage */
+    DocumentPage: {
+      /** Data */
+      data: components["schemas"]["DocumentSummary"][];
+      /** Has More */
+      has_more: boolean;
+      /** Next Cursor */
+      next_cursor: string | null;
+    };
+    /** DocumentSummary */
+    DocumentSummary: {
+      /** Id */
+      id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "queued" | "processing" | "completed" | "needs_review" | "approved" | "failed";
+      template: components["schemas"]["DocumentTemplateRef"];
+      /** File Name */
+      file_name: string | null;
+      /** File Mime */
+      file_mime: string;
+      /** File Size */
+      file_size: number;
+      /** Pages */
+      pages: number | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "api" | "dashboard";
+      /**
+       * Mode
+       * @enum {string}
+       */
+      mode: "live" | "test";
+      /** Review Reasons */
+      review_reasons: string[];
+      /** Failure Code */
+      failure_code: string | null;
+      /**
+       * Run
+       * @description Processing runs so far (a re-run starts a new one).
+       */
+      run: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Completed At */
+      completed_at: string | null;
+      /** Approved At */
+      approved_at: string | null;
+      /**
+       * Purged At
+       * @description Files and result data removed by the retention period.
+       */
+      purged_at: string | null;
+    };
+    /** DocumentTemplate */
+    DocumentTemplate: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Version */
+      version: number;
+      /** Built In */
+      built_in: boolean;
+      /** @description Appendix B definition; decimals as strings. */
+      definition: components["schemas"]["TemplateDefinition"];
+    };
+    /** DocumentTemplateRef */
+    DocumentTemplateRef: {
+      /**
+       * Key
+       * @description The template key, or `auto` until classification picked one.
+       */
+      key: string;
+      /** Name */
+      name: string | null;
+      /** Version */
+      version: number | null;
     };
     /** Done */
     Done: {
@@ -1222,6 +1839,28 @@ export interface components {
     /** ErrorEnvelope */
     ErrorEnvelope: {
       error: components["schemas"]["ErrorBody"];
+    };
+    /** ErrorOut */
+    ErrorOut: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+    };
+    /** ExportIn */
+    ExportIn: {
+      /**
+       * Format
+       * @default csv
+       * @enum {string}
+       */
+      format: "csv" | "xlsx";
+      /**
+       * Ids
+       * @description Export exactly these documents (else every match).
+       */
+      ids?: string[] | null;
+      filters?: components["schemas"]["DocumentFilters"];
     };
     /** Extraction */
     Extraction: {
@@ -1259,6 +1898,11 @@ export interface components {
       completed_at: string | null;
       /** Approved At */
       approved_at: string | null;
+      /**
+       * Purged At
+       * @description When the organization's retention period removed the files and result data (`data` is then null); null while they are kept.
+       */
+      purged_at: string | null;
     };
     /** ExtractionCreated */
     ExtractionCreated: {
@@ -1294,6 +1938,51 @@ export interface components {
        * @description Pass as `cursor` to get the next page.
        */
       next_cursor: string | null;
+    };
+    /** FieldDef */
+    FieldDef: {
+      /** Key */
+      key: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type:
+        | "string"
+        | "number"
+        | "integer"
+        | "money"
+        | "date"
+        | "datetime"
+        | "currency"
+        | "boolean"
+        | "enum"
+        | "object"
+        | "array";
+      /** Description */
+      description?: string | null;
+      /**
+       * Required
+       * @default false
+       */
+      required: boolean;
+      /**
+       * Values
+       * @description Allowed values of an `enum` field.
+       */
+      values?: string[] | null;
+      /**
+       * Fields
+       * @description Sub-fields of an `object` field.
+       */
+      fields?: components["schemas"]["FieldDef"][] | null;
+      /** @description Element definition of an `array` field. */
+      items?: components["schemas"]["ItemDef"] | null;
+    };
+    /** FileLink */
+    FileLink: {
+      /** Url */
+      url: string;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1338,6 +2027,54 @@ export interface components {
       /** Account Exists */
       account_exists: boolean;
     };
+    /** IsoCurrencyRule */
+    IsoCurrencyRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "iso_currency";
+      /** Field */
+      field: string;
+    };
+    /**
+     * ItemDef
+     * @description The element of an `array` field: an object with `fields`, or a scalar type.
+     */
+    ItemDef: {
+      /**
+       * Type
+       * @enum {string}
+       */
+      type:
+        | "string"
+        | "number"
+        | "integer"
+        | "money"
+        | "date"
+        | "datetime"
+        | "currency"
+        | "boolean"
+        | "enum"
+        | "object"
+        | "array";
+      /** Description */
+      description?: string | null;
+      /** Values */
+      values?: string[] | null;
+      /** Fields */
+      fields?: components["schemas"]["FieldDef"][] | null;
+    };
     /** JobError */
     JobError: {
       /**
@@ -1354,6 +2091,19 @@ export interface components {
         | "provider_unavailable";
       /** Message */
       message: string;
+    };
+    /** LLMInfo */
+    LLMInfo: {
+      /**
+       * Fake
+       * @description Documents are answered by the Fake provider: no LLM provider is configured.
+       */
+      fake: boolean;
+      /**
+       * Escalate
+       * @description An `escalate` route is configured (re-runs may use it).
+       */
+      escalate: boolean;
     };
     /** LoginIn */
     LoginIn: {
@@ -1419,6 +2169,40 @@ export interface components {
       plugins: string[];
       /** Oidc Providers */
       oidc_providers: components["schemas"]["OIDCProviderInfo"][];
+      llm: components["schemas"]["LLMInfo"];
+    };
+    /**
+     * MultiplyEqualsRule
+     * @description Π factors = target, per item of `array` (quantity * unit_price = amount), or on top-level
+     *     fields when `array` is omitted.
+     */
+    MultiplyEqualsRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "multiply_equals";
+      /** Array */
+      array?: string | null;
+      /** Factors */
+      factors: string[];
+      /** Target */
+      target: string;
+      /**
+       * Tolerance
+       * @default 0.01
+       */
+      tolerance: string;
     };
     /** OIDCProviderInfo */
     OIDCProviderInfo: {
@@ -1426,6 +2210,26 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+    };
+    /** OneOfPresentRule */
+    OneOfPresentRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "one_of_present";
+      /** Fields */
+      fields: string[];
     };
     /** OrgOut */
     OrgOut: {
@@ -1437,15 +2241,183 @@ export interface components {
       name: string;
       role: components["schemas"]["Role"];
     };
+    /** OrgSettingsIn */
+    OrgSettingsIn: {
+      processing?: components["schemas"]["ProcessingUpdate"] | null;
+      /**
+       * Retention Days
+       * @description Send null to keep documents forever (self-host).
+       */
+      retention_days?: number | null;
+    };
+    /** OrgSettingsOut */
+    OrgSettingsOut: {
+      processing: components["schemas"]["ProcessingSettings"];
+      retention: components["schemas"]["RetentionSettings"];
+    };
+    /** Overview */
+    Overview: {
+      period: components["schemas"]["PeriodUsage"];
+      /**
+       * Trend
+       * @description The last 30 days (UTC), oldest first, zero-filled.
+       */
+      trend: components["schemas"]["DailyCounts"][];
+      /**
+       * Review Queue
+       * @description Documents waiting for review now.
+       */
+      review_queue: number;
+      /**
+       * In Progress
+       * @description Documents queued or processing now.
+       */
+      in_progress: number;
+    };
+    /** PageLink */
+    PageLink: {
+      /** Url */
+      url: string;
+      /** Number */
+      number: number;
+    };
+    /** PeriodUsage */
+    PeriodUsage: {
+      /**
+       * Documents
+       * @description Processing runs finished (a re-run counts again).
+       */
+      documents: number;
+      /** Pages */
+      pages: number;
+      /**
+       * Auto Completed
+       * @description Completed without human review.
+       */
+      auto_completed: number;
+      /** Needs Review */
+      needs_review: number;
+      /** Failed */
+      failed: number;
+      /**
+       * Start
+       * Format: date-time
+       */
+      start: string;
+      /**
+       * End
+       * Format: date-time
+       */
+      end: string;
+      /**
+       * Pages Used
+       * @description Pages billed in the period.
+       */
+      pages_used: number;
+      /**
+       * Pages Included
+       * @description null: unlimited.
+       */
+      pages_included: number | null;
+      /**
+       * Credits Remaining
+       * @description null: unlimited.
+       */
+      credits_remaining: number | null;
+      /** Unlimited */
+      unlimited: boolean;
+    };
+    /** ProcessingSettings */
+    ProcessingSettings: {
+      /**
+       * Default Template
+       * @description Template key used when an upload names none, or `auto`.
+       */
+      default_template: string;
+      /**
+       * Review Mode
+       * @description `auto`: review when validation asks; `always`; `never`.
+       * @enum {string}
+       */
+      review_mode: "auto" | "always" | "never";
+      /**
+       * Escalation
+       * @description Retry on the stronger `escalate` route when an error rule fails.
+       */
+      escalation: boolean;
+      /**
+       * Classify Fallback
+       * @description `auto` uploads that match no template: use the default template, or fail `not_a_document`.
+       * @enum {string}
+       */
+      classify_fallback: "default_template" | "not_a_document";
+    };
+    /** ProcessingUpdate */
+    ProcessingUpdate: {
+      /** Default Template */
+      default_template?: string | null;
+      /** Review Mode */
+      review_mode?: ("auto" | "always" | "never") | null;
+      /** Escalation */
+      escalation?: boolean | null;
+      /** Classify Fallback */
+      classify_fallback?: ("default_template" | "not_a_document") | null;
+    };
     /** ProfileIn */
     ProfileIn: {
       /** Name */
       name: string;
     };
+    /** RangeRule */
+    RangeRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "range";
+      /** Field */
+      field: string;
+      /** Min */
+      min?: string | null;
+      /** Max */
+      max?: string | null;
+    };
     /** RecoveryCodesOut */
     RecoveryCodesOut: {
       /** Recovery Codes */
       recovery_codes: string[];
+    };
+    /** RegexRule */
+    RegexRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "regex";
+      /** Field */
+      field: string;
+      /** Pattern */
+      pattern: string;
     };
     /** RegisterIn */
     RegisterIn: {
@@ -1455,6 +2427,52 @@ export interface components {
       email: string;
       /** Password */
       password: string;
+    };
+    /**
+     * RequiredIfRule
+     * @description `field` must be present when `if_field` is present (and equals `if_equals`, when given).
+     */
+    RequiredIfRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "required_if";
+      /** Field */
+      field: string;
+      /** If Field */
+      if_field: string;
+      /** If Equals */
+      if_equals?: string | boolean | null;
+    };
+    /** RerunIn */
+    RerunIn: {
+      /**
+       * Template
+       * @description Template key, or `auto` to classify again.
+       */
+      template: string;
+      /**
+       * Version
+       * @description A published version; default the latest.
+       */
+      version?: number | null;
+      /**
+       * Route
+       * @default extract
+       * @enum {string}
+       */
+      route: "extract" | "escalate";
     };
     /** ResetPasswordIn */
     ResetPasswordIn: {
@@ -1474,12 +2492,76 @@ export interface components {
       /** Schema Version */
       schema_version: string;
     };
+    /** ResultOut */
+    ResultOut: {
+      /** Id */
+      id: string;
+      /** Run */
+      run: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "raw" | "validated" | "corrected";
+      /**
+       * Data
+       * @description Numbers as decimal strings (D-017).
+       */
+      data: {
+        [key: string]: unknown;
+      } | null;
+      validation: components["schemas"]["ValidationOut"] | null;
+      /** Provider */
+      provider: string | null;
+      /** Model */
+      model: string | null;
+      /** Fallback Depth */
+      fallback_depth: number | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Created By
+       * @description Name or email of the member who saved a correction.
+       */
+      created_by: string | null;
+    };
+    /** RetentionSettings */
+    RetentionSettings: {
+      /**
+       * Days
+       * @description Days after upload before files and results are purged; null: never.
+       */
+      days: number | null;
+      /**
+       * Default Days
+       * @default 30
+       */
+      default_days: number;
+      /**
+       * Max Days
+       * @default 3650
+       */
+      max_days: number;
+      /**
+       * Allow Forever
+       * @description Whether `days` may be null (self-hosted instances).
+       */
+      allow_forever: boolean;
+    };
     /** Review */
     Review: {
       /** Required */
       required: boolean;
       /** Reasons */
       reasons: string[];
+    };
+    /** ReviewPolicy */
+    ReviewPolicy: {
+      /** Require Review On */
+      require_review_on?: ("validation_error" | "validation_warning" | "missing_required")[];
     };
     /**
      * Role
@@ -1512,6 +2594,84 @@ export interface components {
       user: components["schemas"]["UserOut"] | null;
       /** Csrf Token */
       csrf_token: string;
+    };
+    /**
+     * SumEqualsRule
+     * @description Σ array[].item_field = target (e.g. line amounts add up to the subtotal).
+     */
+    SumEqualsRule: {
+      /** Id */
+      id: string;
+      /**
+       * Severity
+       * @default error
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Description */
+      description?: string | null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "sum_equals";
+      /** Array */
+      array: string;
+      /** Item Field */
+      item_field: string;
+      /** Target */
+      target: string;
+      /**
+       * Tolerance
+       * @default 0.01
+       */
+      tolerance: string;
+    };
+    /** TemplateDefinition */
+    TemplateDefinition: {
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Instructions */
+      instructions?: string | null;
+      /** Fields */
+      fields: components["schemas"]["FieldDef"][];
+      /** Rules */
+      rules?: (
+        | components["schemas"]["SumEqualsRule"]
+        | components["schemas"]["AddEqualsRule"]
+        | components["schemas"]["MultiplyEqualsRule"]
+        | components["schemas"]["DateOrderRule"]
+        | components["schemas"]["RegexRule"]
+        | components["schemas"]["RangeRule"]
+        | components["schemas"]["RequiredIfRule"]
+        | components["schemas"]["OneOfPresentRule"]
+        | components["schemas"]["IsoCurrencyRule"]
+      )[];
+      review_policy?: components["schemas"]["ReviewPolicy"];
+    };
+    /** TemplateDefinitionOut */
+    TemplateDefinitionOut: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Version */
+      version: number;
+      /** Built In */
+      built_in: boolean;
+      /** @description Appendix B definition; decimals as strings (D-017). */
+      definition: components["schemas"]["TemplateDefinition"];
+      /**
+       * Schema
+       * @description The compiled portable JSON Schema.
+       */
+      schema: {
+        [key: string]: unknown;
+      };
     };
     /** TemplateDetail */
     TemplateDetail: {
@@ -1567,6 +2727,32 @@ export interface components {
       version: number;
       /** Built In */
       built_in: boolean;
+    };
+    /** TemplateSummaryOut */
+    TemplateSummaryOut: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /**
+       * Version
+       * @description The latest published version.
+       */
+      version: number;
+      /**
+       * Versions
+       * @description Every published version, newest first.
+       */
+      versions: number[];
+      /** Built In */
+      built_in: boolean;
+      /**
+       * Is Org Default
+       * @description Uploads without a template use it (processing settings).
+       */
+      is_org_default: boolean;
     };
     /** TokenIn */
     TokenIn: {
@@ -1640,6 +2826,16 @@ export interface components {
       /** Is Default */
       is_default?: boolean | null;
     };
+    /** UploadAccepted */
+    UploadAccepted: {
+      /** Id */
+      id: string;
+      /**
+       * Status
+       * @constant
+       */
+      status: "queued";
+    };
     /** Usage */
     Usage: {
       /**
@@ -1691,6 +2887,33 @@ export interface components {
       /** Is Platform Admin */
       is_platform_admin: boolean;
     };
+    /** ValidateIn */
+    ValidateIn: {
+      /** Template */
+      template: string;
+      /** Version */
+      version?: number | null;
+      /** Data */
+      data: {
+        [key: string]: unknown;
+      };
+    };
+    /** ValidateOut */
+    ValidateOut: {
+      /**
+       * Problems
+       * @description Structural problems (`path: message`); validation needs none.
+       */
+      problems: string[];
+      /**
+       * Data
+       * @description The normalized data, numbers as strings.
+       */
+      data: {
+        [key: string]: unknown;
+      } | null;
+      validation: components["schemas"]["ValidationOut"] | null;
+    };
     /** Validation */
     Validation: {
       /** Passed */
@@ -1730,6 +2953,15 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** ValidationOut */
+    ValidationOut: {
+      /** Passed */
+      passed: boolean;
+      /** Checks */
+      checks: components["schemas"]["CheckOut"][];
+      /** Missing Required */
+      missing_required: string[];
     };
     /** WebhookDeliveryDetail */
     WebhookDeliveryDetail: {
@@ -4223,6 +5455,587 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["WebhookDeliveryOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getOrgSettings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrgSettingsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  updateOrgSettings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OrgSettingsIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrgSettingsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getOverview: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Overview"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listOrgTemplates: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateSummaryOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getOrgTemplate: {
+    parameters: {
+      query?: {
+        /** @description A published version; default the latest. */
+        version?: number | null;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateDefinitionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listDocuments: {
+    parameters: {
+      query?: {
+        /** @description Any of these statuses. */
+        status?:
+          ("queued" | "processing" | "completed" | "needs_review" | "approved" | "failed")[] | null;
+        template?: string | null;
+        source?: ("api" | "dashboard") | null;
+        created_after?: string | null;
+        created_before?: string | null;
+        /** @description File name, key field values or `ext_…`. */
+        q?: string | null;
+        /** @description `oldest`: the review queue. */
+        order?: "newest" | "oldest";
+        limit?: number;
+        /** @description `next_cursor` of the previous page. */
+        cursor?: string | null;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  uploadDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": {
+          /** Format: binary */
+          file: string;
+          template?: string;
+          template_version?: number;
+          metadata?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UploadAccepted"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  deleteDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getDocumentActivity: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Activity"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getDocumentFiles: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentFiles"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  saveDocumentCorrection: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CorrectionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  validateData: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ValidateIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ValidateOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  approveDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApproveIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  rerunDocument: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        extraction_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RerunIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DocumentDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  exportDocuments: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExportIn"];
+      };
+    };
+    responses: {
+      /** @description The export file (attachment). */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/csv": string;
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
         };
       };
       /** @description Validation Error */

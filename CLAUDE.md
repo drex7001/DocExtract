@@ -25,10 +25,10 @@ Progress is tracked in `PROGRESS.md` (whole roadmap, phased). Update it whenever
 
 | Area | Choice |
 |---|---|
-| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.x async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI), Authlib + joserfc, argon2-cffi, pyotp, cryptography, httpx, obstore (S3/GCS/Azure), pypdfium2, python-multipart (streaming uploads, D-026), redis-py (Valkey rate limits, D-026), Pillow + pi-heif (not pillow-heif — D-012) + pytesseract (OSD), PyYAML, official `openai` / `anthropic` / `google-genai` SDKs (their HTTP stack is `httpx2`), prometheus-client + OpenTelemetry (D-028) |
-| Frontend | React + TypeScript (`strict`), Vite, TanStack Router + Query, Tailwind v4, shadcn/ui, Recharts (M6+), `openapi-typescript` + `openapi-fetch` generated client |
+| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.x async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI), Authlib + joserfc, argon2-cffi, pyotp, cryptography, httpx, obstore (S3/GCS/Azure), pypdfium2, python-multipart (streaming uploads, D-026), redis-py (Valkey rate limits, D-026), Pillow + pi-heif (not pillow-heif — D-012) + pytesseract (OSD), PyYAML, official `openai` / `anthropic` / `google-genai` SDKs (their HTTP stack is `httpx2`), prometheus-client + OpenTelemetry (D-028), XlsxWriter (XLSX export, D-033) |
+| Frontend | React + TypeScript (`strict`), Vite, TanStack Router + Query, Tailwind v4, shadcn/ui (Radix dialog/tabs), Recharts, `openapi-typescript` + `openapi-fetch` generated client |
 | Infra | PostgreSQL 16+ (data + queue + rate limits + breaker state), BlobStore (local / S3 / GCS / Azure), Valkey (optional rate-limit backend), Mailpit (dev only), SeaweedFS (optional S3 profile + S3 test suite) |
-| Tooling | ruff, mypy (strict on `src/`), pytest + pytest-asyncio, ESLint, Prettier, Vitest, Playwright (M6) |
+| Tooling | ruff, mypy (strict on `src/`), pytest + pytest-asyncio, ESLint, Prettier, Vitest, Playwright (`frontend/e2e/`) |
 
 **Forbidden dependencies**: PyMuPDF/fitz, LiteLLM or any LLM meta-router, MinIO in default Compose
 files, pillow-heif (bundles GPL x265), anything licence-incompatible with dual licensing.
@@ -62,23 +62,27 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     db/                      # engine/session, Base, RLS helpers, migration helpers
     queue/                   # Procrastinate app, JobQueue (defer_in_tx), tasks, runners
     storage/                 # BlobStore protocol, local_store (+ /files routes), obstore_store, keys (§8.3)
-    extractions/             # /v1/extractions routes, streaming upload, multipart reader, sniffing, service
-    templates/               # definition model, compiler (portable schema), rules engine, built-ins, /v1/templates
+    extractions/             # /v1/extractions routes, streaming upload, multipart reader, sniffing, service,
+                             #   actions (approve/correct/re-run/delete, shared by /v1 and the dashboard), dashboard
+                             #   (/api/internal/extractions + /validate), wire (decimal strings, D-017), export
+                             #   (CSV/XLSX), retention (hourly purge)
+    templates/               # definition model, compiler (portable schema), rules engine, built-ins, /v1/templates,
+                             #   internal_routes (read-only /api/internal/templates for the dashboard)
     llm/                     # base (types, error taxonomy), config (llm.yaml/pricing.yaml, both shipped here),
                              #   schema_translate, router, breakers (provider_health), pricing, runtime,
                              #   providers/ (openai, anthropic, gemini, openai_compat, fake), models (llm_calls)
     pipeline/                # preprocess, prompting + prompts/*_NNN.md, engine (DB-free), worker (claim/persist), sweep
-    analytics/               # usage_daily + field_corrections models and rollup upserts (dashboards in M9)
+    analytics/               # usage_daily + field_corrections models, rollup upserts, /api/internal/org/overview
     observability/           # metrics (Prometheus, own listener), tracing (OpenTelemetry)
     webhooks/                # models, service (events → deliveries), delivery (task), sender + ssrf (the only
                              #   outbound HTTP to customer URLs), signing, routes (/api/internal/org/webhooks)
     billing/                 # credits hook (NoopCredits: reserve/commit/release; ledger in M8), /v1/usage
     static/scalar/           # vendored Scalar bundle (scripts/vendor-scalar.sh)
-    auth/ orgs/ email/
+    auth/ orgs/ email/       # orgs/settings_routes: processing + retention settings
   migrations/                # Alembic (forward-only; revision ids 0001, 0002, …)
   tests/
 ee/                          # uv workspace member: package `docextract_ee` (LICENSE-EE)
-frontend/                    # React SPA (Vite); build output frontend/dist served by FastAPI
+frontend/                    # React SPA (Vite); build output frontend/dist served by FastAPI; e2e/ (Playwright)
 templates/                   # builtin/<key>.json, template.schema.json (meta-schema), rule_tests.json (vectors)
 openapi/                     # public.json (public API snapshot), internal.json (dashboard client)
 eval/                        # seed/ (canned Fake answers) + benchmark/ (shared model benchmark): committed;
@@ -88,7 +92,7 @@ deploy/                      # docker-compose.yml (self-host), docker-compose.de
                              # (test Postgres + SeaweedFS + Valkey + `tests`), postgres/init, .env.example, helm/, terraform/
 docs-site/                   # product docs (Markdown), licences.md
 scripts/                     # strip-ee.sh, test-community.sh, check_licences.py, check_coverage.py,
-                             # smoke-image.sh, smoke-compose.sh, vendor-scalar.sh, make_seed_fixtures.py,
+                             # smoke-image.sh, smoke-compose.sh, e2e-server.sh, vendor-scalar.sh, make_seed_fixtures.py,
                              # build_eval_dataset.py, build_image_eval_cases.py, verify_eval_dataset.py,
                              # fetch_eval_receipts.sh (+ normalize_sroie_dates.py)
 .github/                     # workflows/ci.yml, workflows/api-contract.yml (oasdiff; SHA-pinned actions),
@@ -115,6 +119,7 @@ make test-backend     # test-db + pytest (backend/tests, ee/tests)
 make test-community   # copy of the repo with ee/ deleted → core suite (what CI's `community` job does)
 make test-docker      # backend suite inside the dev image (Tesseract included, nothing skipped)
 make test-frontend    # vitest
+make test-e2e         # Playwright: builds the SPA, scripts/e2e-server.sh (fresh DB, demo seed, `all`), login → approve
 make coverage         # pytest --cov + scripts/check_coverage.py (80 % per package once it exists)
 make lint             # ruff check + ruff format --check + eslint + prettier --check
 make fmt              # ruff format + ruff check --fix + prettier --write
@@ -135,7 +140,7 @@ uv run docextract create-admin --email a@b.c --org-name Ops   # verified platfor
 docker compose exec app docextract create-admin --demo       # demo org, owner@example.com / password, live key
 uv run docextract rotate-keys [--dry-run]       # re-wrap stored secrets after changing ENCRYPTION_MASTER_KEY
 uv run ruff check . && uv run mypy              # lint + types (mypy config in pyproject.toml)
-cd frontend && npm run dev | npm test | npm run lint | npm run typecheck | npm run gen:api
+cd frontend && npm run dev | npm test | npm run lint | npm run typecheck | npm run gen:api | npm run test:e2e
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d   # self-host production stack
 docker compose -f compose.yaml -f deploy/docker-compose.s3.yml up          # dev stack on SeaweedFS (export
                                                 # DOCEXTRACT_S3_ACCESS_KEY_ID / _SECRET_ACCESS_KEY first)
@@ -224,7 +229,11 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   The client adds `X-CSRF-Token` itself; org-scoped calls pass `params: orgHeader(slug)`.
 - Signed-in pages live under `routes/_authed` (session guard); org pages under `/o/$slug`.
   Component tests use `src/test/render.tsx` (`renderRoute`, `mockApi`).
-- Money arriving from the internal API is a decimal string (D-017); never convert it to `number`.
+- Money arriving from the internal API is a decimal string (D-017); never convert it to `number`. Backend side:
+  document data crosses the internal API through `extractions/wire.py` (`to_wire` / `from_wire`).
+- Page images and originals come from `GET /api/internal/extractions/{id}/files` (signed URLs): an `<img>` can't
+  send `X-DocExtract-Org`. Shared pure helpers live in `src/lib/`, query options in `src/hooks/` (component files
+  export components only — react-refresh). Vitest multipart uploads use `recordUploads()` (`src/test/render.tsx`): Node's fetch can't read jsdom's File/FormData.
 
 ## Decisions log
 
@@ -264,3 +273,5 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-030 | Evaluation data (approved 2026-09-30): the benchmark is shared through git — `eval/benchmark/` holds fictional or openly licensed cases (origin, licence, `sha256`, `expected_validation` in `source.json`, enforced by `scripts/verify_eval_dataset.py` in the test suite); `eval/golden/` stays gitignored for real and unverified-licence documents because the repository is public; the 50 SROIE receipts (a mirror's CC-BY-4.0 label, original licence unverified) are fetched locally by `scripts/fetch_eval_receipts.sh`, never committed. Labels contain only what is printed (`null` otherwise; a `$` sign is not a currency). Codex's first dataset was corrected before committing: its PDFs printed no buyer/address/tax id/currency that `expected.json` claimed, the handwritten total ran off the page, and the AI-generated photo was labelled all-null. reportlab (BSD) regenerates the PDFs via `uv run --with`, not as a dependency. `docextract eval` defaults to local `eval/golden/`, then `eval/benchmark/`; `fake:` models use `eval/seed/`. |
 | D-031 | M5 (approved 2026-09-30): **`DOCEXTRACT_WEBHOOK_ALLOW_PRIVATE_NETWORKS`** (default false; cloud refuses it) lets self-hosters deliver to private / loopback addresses and plain `http://` — cloud-metadata and link-local addresses stay blocked; an upload's **`webhook_url` replaces the default endpoint** for that extraction (same secret, same event subscription; other endpoints still notified); **auto-disable counts failed deliveries** (all retries exhausted), not attempts — 50 in a row, any success resets; **secret rotation keeps the previous secret signing for 24 h** (`v1=<new>,v1=<old>`). |
 | D-032 | M5 build notes. Signature: HMAC-SHA256 keyed with the whole `whsec_` secret string over `<ts>.<raw body>`, several signatures comma-separated; extra headers `X-DocExtract-Event`, `X-DocExtract-Delivery` (`whd_`), payload `id` (`evt_`) shared by retries and resends (at-least-once; receivers deduplicate). Retries are new jobs scheduled +1 m, +5 m, +30 m, +2 h, +6 h (6 attempts; `next_attempt_at` visible); Procrastinate retries only infrastructure errors. Test event type `webhook.test` (sent even to disabled or unsubscribed endpoints, never counted). A deleted or disabled endpoint cancels its pending deliveries when they come up. The first endpoint becomes the default; ≤ 20 endpoints per org; the delivery log keeps 30 days (SECURITY DEFINER purge, finished deliveries only); the payload is rendered in documented key order (JSONB reorders keys). SSRF: every resolved address must pass (a mixed answer is refused); IPv4 embedded in IPv6 (mapped, 6to4, Teredo, NAT64) is judged as IPv4; the sender connects to the checked IP with `sni_hostname` + `Host` for the name, no keep-alive (a pooled connection is keyed by IP), `trust_env=False`, 10 s timeout, first 1 KB of the response kept. Reference receivers in Python and Node (vitest) share a fixed test vector. |
+| D-033 | M6 (approved 2026-09-30): **XlsxWriter** (BSD-2-Clause, pure Python) writes XLSX exports, CSV uses the stdlib; **re-run in place** — the same extraction is processed again as a new *run* (`extractions.run`; results carry `run`; the current run's results are the extraction's result, earlier runs and their corrections stay in the history), with a new page reservation, status back to `queued`, approval cleared and webhooks firing again; re-run options are template / version / **LLM route** (`extract`, or `escalate` run directly as the primary route — then no second escalation); **retention** is 30 days by default everywhere, 1–3,650 days, and self-hosted organizations may keep documents forever (`settings.retention_days: null`; cloud caps by plan in M8). |
+| D-034 | M6 build notes. Internal wire format: `number`/`money`/`integer` values in `data` and every other Decimal (validation, metadata, classification, template definitions via Pydantic JSON mode) are decimal strings; strings or numbers are accepted back, exponents are left for `conform` to reject. The SPA gets page/original URLs from `GET …/files` (signed, 5 min) because `<img>` can't send the org header. A dashboard *save* stores a `corrected` result (`created_by`, audited `extraction.corrected` with the changed fields) without approving; any approval counts the current run's corrected fields against the machine result (also `/v1` approvals after a dashboard save). Billing across runs: `billed_pages` accumulates (re-run adds the reservation, finish settles `+= pages − reserved`, failure releases the run's pages); the per-document cost cap applies per run (`run_llm_cost_usd`); `usage_daily` counts every finished run; M8's ledger must key reservations per run. Search: `extractions.search_text` (file name + scalar values outside arrays, lower-cased, ≤ 2,000 chars) with ILIKE inside the org (no trigram index yet); an `ext_…` id matches exactly. Export: ≤ 10,000 matches (≤ 1,000 selected ids), newest first, keyset batches of 200, CSV streamed with a BOM and a formula-injection guard, XLSX through a constant-memory temp file, columns = union of the templates' fields, audited `extractions.exported`. Retention: SECURITY DEFINER `retention_due_extractions()` (ids only) + one tenant transaction per extraction, hourly at :23, ≤ 2,000 per run; files are detached (`storage_key` NULL) before deletion and `purged_at` set after, so a storage failure is retried; queued/processing documents are skipped; results' `data`/`validation` nulled, file name and metadata kept; `purged_at` joins the public extraction (additive). Overview: period counts from `usage_daily`, a zero-filled 30-day UTC trend, review-queue / in-progress from indexed status counts; p50/p95 processing time moves to M9 (percentiles need their own rollup). `/api/internal/meta` gains `llm: {fake, escalate}` (no keys or models). Dashboard uploads are live, `source=dashboard`, attributed to the member and counted in the org's upload rate-limit bucket. UI: Radix Dialog/Tabs, native selects, dark mode from `prefers-color-scheme`, document filters in the URL, review queue = `needs_review` oldest first (J/K/Enter), review screen A/E/J/K and Esc to leave a field. E2E: `scripts/e2e-server.sh` (fresh `docextract_e2e` database on the test Postgres, demo seed, `docextract all` with the built SPA and the Fake provider) started by Playwright; CI job `e2e`. |

@@ -1152,6 +1152,19 @@
               }
             ],
             "title": "Approved At"
+          },
+          "purged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purged At",
+            "description": "When the organization's retention period removed the files and result data (`data` is then null); null while they are kept."
           }
         },
         "type": "object",
@@ -1167,7 +1180,8 @@
           "meta",
           "created_at",
           "completed_at",
-          "approved_at"
+          "approved_at",
+          "purged_at"
         ],
         "title": "Extraction"
       },

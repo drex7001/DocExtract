@@ -77,6 +77,11 @@ Failed extractions are never charged.
 they appear on the document (`12.50` stays `12.50`). Parse them as decimals (Python
 `json.loads(body, parse_float=Decimal)`, a decimal library in JavaScript), never as binary floats.
 
+People work on documents in the dashboard too ([dashboard.md](dashboard.md)): a reviewer's saved correction is
+returned as `data` as soon as it is saved (before approval), and a **re-run** processes the same extraction again —
+it goes back to `queued` with `data: null` and `approved_at: null`, keeps its id and metadata, and fires its
+webhooks again when it finishes.
+
 ## Other endpoints
 
 | | |
@@ -87,6 +92,13 @@ they appear on the document (`12.50` stays `12.50`). Parse them as decimals (Pyt
 | `GET /v1/extractions/{id}/pages/{n}` | `302` to a five-minute URL of page `n` as a JPEG (long edge at most 2,000 px), once processing has rendered it; `404` before that. |
 | `GET /v1/templates`, `GET /v1/templates/{key}` | Available templates; the detail includes the JSON Schema the result matches. |
 | `GET /v1/usage` | Pages used this period, what's included and remaining, test-key pages today. |
+
+## Retention
+
+Your organization keeps documents for a number of days after upload (Settings → Processing → Retention; 30 by
+default, or forever on self-hosted instances). After that the stored file, page images and `data` are deleted:
+`GET /v1/extractions/{id}` still answers with the status, template, timestamps and `metadata`, `data` is `null`,
+and `purged_at` says when the purge happened (`null` while everything is kept). Page images return `404`.
 
 ## Retries and idempotency
 

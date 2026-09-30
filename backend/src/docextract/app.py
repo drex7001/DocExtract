@@ -18,6 +18,7 @@ from docextract.billing.credits import credits_for
 from docextract.config import Settings, get_settings
 from docextract.db.engine import app_database
 from docextract.errors import install_error_handlers
+from docextract.llm.config import llm_status
 from docextract.logs import configure_logging, get_logger
 from docextract.middleware import RequestContextMiddleware, SecurityHeadersMiddleware, content_security_policy
 from docextract.observability.metrics import start_metrics_server
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.oidc = OIDCClient()
     app.state.blob_store = open_blob_store(settings)
     app.state.credits = credits_for(settings)
+    app.state.llm_status = llm_status(settings)
 
     install_error_handlers(app)
     app.include_router(health.router)

@@ -214,7 +214,10 @@ async def extract(
     budget: Budget,
     *,
     document_sha256: str | None = None,
+    route: Literal["extract", "escalate"] = "extract",
 ) -> ExtractOutcome:
+    """`route`: `escalate` runs the stronger route directly (a user re-run, D-033); there is then no
+    second, escalation call."""
     definition = template.definition
     request = ExtractionRequest(
         system=extraction_system(definition.instructions),
@@ -226,7 +229,7 @@ async def extract(
         document_sha256=document_sha256,
     )
     accept = _accept_template(definition)
-    outcome = await router.run("extract", request, accept, budget)
+    outcome = await router.run(route, request, accept, budget)
     calls = list(outcome.calls)
     if outcome.success is None:
         assert outcome.failure is not None
@@ -244,7 +247,8 @@ async def extract(
     data = normalize(definition, raw)
     report = validate(definition, data)
     escalated = False
-    if report.errors and options.escalation and router.has_route("escalate") and not budget.exhausted:
+    can_escalate = route == "extract" and options.escalation and router.has_route("escalate")
+    if report.errors and can_escalate and not budget.exhausted:
         second = await router.run("escalate", _with_feedback(request, report), accept, budget)
         calls.extend(second.calls)
         if second.success is not None:

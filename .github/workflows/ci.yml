@@ -172,6 +172,52 @@ jobs:
           git diff --exit-code src/api/schema.d.ts src/routeTree.gen.ts \
             || { echo "::error::generated frontend files are stale: run 'make openapi' / 'npm run build' and commit"; exit 1; }
 
+  e2e:
+    name: End to end (Playwright against docextract all)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+          enable-cache: true
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Create database roles
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+          DOCEXTRACT_DB_APP_PASSWORD: app
+        run: sh deploy/postgres/init/01-roles.sh
+      - run: uv sync --locked --all-packages
+      - name: Build the SPA
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Login → upload → review → approve (scripts/e2e-server.sh starts the server)
+        working-directory: frontend
+        run: npm run test:e2e
+
   supply-chain:
     name: Supply chain (lockfiles, audits, licences)
     runs-on: ubuntu-24.04

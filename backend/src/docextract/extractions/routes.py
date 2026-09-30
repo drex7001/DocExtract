@@ -13,15 +13,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.responses import Response
 
 from docextract import clock, jsonutil
-from docextract.analytics import rollups
-from docextract.audit.service import record
 from docextract.auth.api_keys import ApiKeyContext, require_scope
 from docextract.auth.deps import client_ip
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
 from docextract.errors import APIError
-from docextract.extractions import service
-from docextract.extractions.models import Extraction, ExtractionResult
+from docextract.extractions import actions, service
+from docextract.extractions.models import Extraction
 from docextract.extractions.representation import poll_headers, public_id, represent
 from docextract.extractions.schemas import Extraction as ExtractionOut
 from docextract.extractions.schemas import (
@@ -31,14 +29,12 @@ from docextract.extractions.schemas import (
     Status,
     error_responses,
 )
-from docextract.extractions.upload import MAX_METADATA_BYTES, create_from_upload
+from docextract.extractions.upload import MAX_METADATA_BYTES, Uploader, create_from_upload
 from docextract.ids import InvalidPublicIdError, decode_public_id
 from docextract.logs import get_logger
 from docextract.responses import DecimalJSONResponse
 from docextract.storage.base import BlobStore, StorageUnavailableError
-from docextract.storage.keys import extraction_prefix, page_image_key
-from docextract.templates.validation import conform, normalize, validate
-from docextract.webhooks import service as webhooks
+from docextract.storage.keys import page_image_key
 
 router = APIRouter(prefix="/extractions", tags=["Extractions"])
 log = get_logger("docextract.extractions")
@@ -136,11 +132,11 @@ def _uuid(extraction_id: str) -> uuid.UUID:
 
 
 async def _load(session: AsyncSession, extraction_id: str, *, for_update: bool = False) -> Extraction:
-    query = select(Extraction).where(Extraction.id == _uuid(extraction_id), Extraction.deleted_at.is_(None))
-    extraction = (await session.execute(query.with_for_update() if for_update else query)).scalar_one_or_none()
-    if extraction is None:
-        raise APIError(404, "not_found", _NOT_FOUND)
-    return extraction
+    return await actions.load(session, _uuid(extraction_id), for_update=for_update)
+
+
+def _actor(request: Request, api_key: ApiKeyContext) -> actions.Actor:
+    return actions.Actor(api_key_id=api_key.key_id, ip=client_ip(request))
 
 
 async def _represent_one(session: AsyncSession, extraction: Extraction) -> dict[str, Any]:
@@ -169,7 +165,7 @@ async def _represent_one(session: AsyncSession, extraction: Extraction) -> dict[
 async def create_extraction(request: Request, api_key: UploadKey) -> Response:
     """Upload a document as `multipart/form-data`. Returns `202` with the extraction id; poll
     `GET /v1/extractions/{id}` (or use a webhook) for the result."""
-    return await create_from_upload(request, api_key)
+    return await create_from_upload(request, Uploader.api(api_key))
 
 
 @router.get(
@@ -267,64 +263,16 @@ async def approve_extraction(extraction_id: ExtractionId, request: Request, api_
     checked against the template and stored as the corrected result. Approving again without data
     is a no-op."""
     data = _approval_data(await request.body())
-    now = clock.utcnow()
     async with tenant_session(_db(request), api_key.org_id) as session:
         extraction = await _load(session, extraction_id, for_update=True)
-        if extraction.status == "approved" and data is None:
-            return DecimalJSONResponse(await _represent_one(session, extraction))
-        if extraction.status not in ("completed", "needs_review"):
-            raise APIError(
-                400,
-                "invalid_request",
-                f"Only completed or needs_review extractions can be approved (this one is {extraction.status}).",
-                status=extraction.status,
-            )
-        if data is not None:
-            versions = await service.template_versions(
-                session, {extraction.template_version_id} if extraction.template_version_id else set()
-            )
-            template = versions.get(extraction.template_version_id) if extraction.template_version_id else None
-            if template is None:
-                raise APIError(400, "invalid_request", "This extraction has no template to validate data against.")
-            definition = template.parsed()
-            problems = conform(definition, data)
-            if problems:
-                raise APIError(400, "invalid_request", "`data` does not match the template.", details=problems)
-            normalized = normalize(definition, data)
-            current = (await service.current_results(session, [extraction.id])).get(extraction.id)
-            baseline = current.machine.data if current and current.machine else None
-            await rollups.record_corrected_fields(
-                session,
-                org_id=api_key.org_id,
-                template_version_id=template.version_id,
-                day=now.date(),
-                paths=rollups.corrected_paths(definition, baseline, normalized),
-            )
-            session.add(
-                ExtractionResult(
-                    organization_id=api_key.org_id,
-                    extraction_id=extraction.id,
-                    kind="corrected",
-                    data=normalized,
-                    validation=validate(definition, normalized).as_json(),
-                    created_at=now,
-                )
-            )
-        extraction.status = "approved"
-        extraction.approved_at = now
-        await webhooks.enqueue_extraction_event(
-            session, request.app.state.job_queue, extraction=extraction, event="extraction.approved", now=now
-        )
-        await record(
+        await actions.approve(
             session,
-            "extraction.approved",
-            organization_id=api_key.org_id,
-            actor_api_key_id=api_key.key_id,
-            subject=public_id(extraction),
-            meta={"corrected": data is not None},
-            ip=client_ip(request),
+            request.app.state.job_queue,
+            extraction=extraction,
+            data=data,
+            actor=_actor(request, api_key),
+            now=clock.utcnow(),
         )
-        await session.flush()
         body = await _represent_one(session, extraction)
     return DecimalJSONResponse(body)
 
@@ -338,25 +286,14 @@ async def approve_extraction(extraction_id: ExtractionId, request: Request, api_
 )
 async def delete_extraction(extraction_id: ExtractionId, request: Request, api_key: WriteKey) -> Response:
     """Delete the stored files and results now. The extraction then no longer exists for the API."""
-    store: BlobStore = request.app.state.blob_store
-    async with tenant_session(_db(request), api_key.org_id) as session:
-        extraction = await _load(session, extraction_id)
-    try:
-        await store.delete_prefix(extraction_prefix(api_key.org_id, extraction.id))
-    except StorageUnavailableError as exc:
-        log.error("delete_storage_unavailable", error=str(exc))
-        raise APIError(503, "storage_unavailable", "Storage is temporarily unavailable. Retry later.") from None
-    async with tenant_session(_db(request), api_key.org_id) as session:
-        extraction = await _load(session, extraction_id, for_update=True)
-        await service.tombstone(session, extraction, clock.utcnow())
-        await record(
-            session,
-            "extraction.deleted",
-            organization_id=api_key.org_id,
-            actor_api_key_id=api_key.key_id,
-            subject=public_id(extraction),
-            ip=client_ip(request),
-        )
+    extraction = await actions.delete(
+        lambda: tenant_session(_db(request), api_key.org_id),
+        request.app.state.blob_store,
+        org_id=api_key.org_id,
+        extraction_id=_uuid(extraction_id),
+        actor=_actor(request, api_key),
+        now=clock.utcnow(),
+    )
     return DecimalJSONResponse({"id": public_id(extraction), "deleted": True})
 
 

@@ -6,7 +6,10 @@ import {
   KeyRound,
   LayoutDashboard,
   LayoutTemplate,
+  type LucideIcon,
   Settings,
+  TriangleAlert,
+  Upload,
   UserRound,
   Webhook,
 } from "lucide-react";
@@ -18,17 +21,40 @@ import { Badge } from "@/components/ui/badge";
 import { useMeta } from "@/hooks/use-meta";
 import { myOrgsQuery, useSession } from "@/hooks/use-session";
 
-// Sections of the dashboard (ARCHITECTURE.md Appendix D); each becomes a link as it ships (M6+).
-const upcoming = [
-  { label: "Documents", icon: FileText },
-  { label: "Review queue", icon: Inbox },
-  { label: "Templates", icon: LayoutTemplate },
-  { label: "API keys", icon: KeyRound },
-  { label: "Webhooks", icon: Webhook },
-  { label: "Settings", icon: Settings },
+type OrgPath =
+  | "/o/$slug"
+  | "/o/$slug/documents"
+  | "/o/$slug/review"
+  | "/o/$slug/upload"
+  | "/o/$slug/api-keys"
+  | "/o/$slug/webhooks"
+  | "/o/$slug/settings";
+
+// Sections of the dashboard (ARCHITECTURE.md Appendix D), shown to roles that may use them (D-024).
+const sections: {
+  label: string;
+  to: OrgPath;
+  icon: LucideIcon;
+  permission: string;
+  exact?: boolean;
+}[] = [
+  {
+    label: "Overview",
+    to: "/o/$slug",
+    icon: LayoutDashboard,
+    permission: "analytics:read",
+    exact: true,
+  },
+  { label: "Documents", to: "/o/$slug/documents", icon: FileText, permission: "documents:work" },
+  { label: "Review queue", to: "/o/$slug/review", icon: Inbox, permission: "documents:work" },
+  { label: "Upload", to: "/o/$slug/upload", icon: Upload, permission: "documents:work" },
+  { label: "API keys", to: "/o/$slug/api-keys", icon: KeyRound, permission: "api_keys:manage" },
+  { label: "Webhooks", to: "/o/$slug/webhooks", icon: Webhook, permission: "webhooks:manage" },
+  { label: "Settings", to: "/o/$slug/settings", icon: Settings, permission: "org:read" },
 ];
 
 const NEW_ORG = "__new__";
+const linkClass = "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent";
 
 function OrgSwitcher({ current }: { current: string }) {
   const orgs = useQuery(myOrgsQuery);
@@ -58,6 +84,59 @@ function OrgSwitcher({ current }: { current: string }) {
   );
 }
 
+function OrgNav({ org, compact = false }: { org: CurrentOrg; compact?: boolean }) {
+  const visible = sections.filter((section) => org.permissions.includes(section.permission));
+  return (
+    <>
+      {visible.map(({ label, to, icon: Icon, exact }) => (
+        <Link
+          key={to}
+          to={to}
+          params={{ slug: org.slug }}
+          className={compact ? `${linkClass} shrink-0` : linkClass}
+          activeProps={{ className: "bg-accent font-medium" }}
+          activeOptions={{ exact: exact ?? false, includeSearch: false }}
+        >
+          <Icon className="size-4" aria-hidden />
+          {label}
+        </Link>
+      ))}
+      {!compact && (
+        <span
+          aria-disabled="true"
+          title="Coming with the templates builder"
+          className="flex cursor-not-allowed items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground/70"
+        >
+          <LayoutTemplate className="size-4" aria-hidden />
+          Templates
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Shown while documents are answered by the Fake provider: no LLM provider is configured (D-028). */
+function FakeProviderBanner() {
+  const meta = useMeta();
+  if (!meta.data?.llm.fake) {
+    return null;
+  }
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2 border-b border-warning-foreground/20 bg-warning px-6 py-2 text-sm text-warning-foreground"
+    >
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <p>
+        <span className="font-medium">No LLM provider is configured.</span> Documents are answered
+        by the built-in Fake provider: canned answers for the sample documents, empty results for
+        everything else. Set a provider key (for example <code>DOCEXTRACT_OPENAI_API_KEY</code>) and
+        restart to extract real documents.
+      </p>
+    </div>
+  );
+}
+
 export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactNode }) {
   const meta = useMeta();
   const session = useSession();
@@ -74,36 +153,13 @@ export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactN
         )}
         <nav aria-label="Main" className="flex flex-col gap-1 px-3">
           {org ? (
-            <Link
-              to="/o/$slug"
-              params={{ slug: org.slug }}
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-              activeProps={{ className: "bg-accent font-medium" }}
-              activeOptions={{ exact: true }}
-            >
-              <LayoutDashboard className="size-4" aria-hidden />
-              Overview
-            </Link>
+            <OrgNav org={org} />
           ) : (
-            <Link
-              to="/"
-              className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-            >
+            <Link to="/" className={linkClass}>
               <LayoutDashboard className="size-4" aria-hidden />
               Overview
             </Link>
           )}
-          {upcoming.map(({ label, icon: Icon }) => (
-            <span
-              key={label}
-              aria-disabled="true"
-              title="Coming soon"
-              className="flex cursor-not-allowed items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground/70"
-            >
-              <Icon className="size-4" aria-hidden />
-              {label}
-            </span>
-          ))}
         </nav>
       </aside>
 
@@ -112,7 +168,7 @@ export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactN
           <span className="font-semibold tracking-tight md:hidden">DocExtract</span>
           <div className="ml-auto flex items-center gap-3">
             {meta.data && (
-              <Badge variant="outline" className="capitalize">
+              <Badge variant="outline" className="hidden capitalize sm:inline-flex">
                 {meta.data.edition} · v{meta.data.version}
               </Badge>
             )}
@@ -123,13 +179,22 @@ export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactN
                 title={user.email}
               >
                 <UserRound className="size-4" aria-hidden />
-                {user.name || user.email}
+                <span className="hidden sm:inline">{user.name || user.email}</span>
               </Link>
             )}
             <SignOutButton />
           </div>
         </header>
-        <main className="flex-1 p-6">{children}</main>
+        {org && (
+          <nav
+            aria-label="Sections"
+            className="flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden"
+          >
+            <OrgNav org={org} compact />
+          </nav>
+        )}
+        <FakeProviderBanner />
+        <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
       </div>
     </div>
   );
