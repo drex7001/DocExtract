@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_eval_dataset.py (reportlab 4.5.1)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "due date before the issue date: keep the printed dates, fail due_after_issue",
+  "expected_validation": "fail",
+  "sha256": "ae7a7ac20caeda5bc7458de04e6a9fdb6200ae9c56b1387ac79da29d43fdba1e"
+}

@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_eval_dataset.py (reportlab 4.5.1)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "invoice number, issue date and vendor name are not printed: review, never invented",
+  "expected_validation": "fail",
+  "sha256": "ba7f710096875ee03f0d284622612eeaa618e65b652c60b1a3f18f0e083bd63b"
+}

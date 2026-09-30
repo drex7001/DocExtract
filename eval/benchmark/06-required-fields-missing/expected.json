@@ -1,0 +1,28 @@
+{
+  "invoice_number": null,
+  "invoice_date": null,
+  "due_date": "2026-10-20",
+  "currency": "USD",
+  "vendor": {
+    "name": null,
+    "tax_id": null,
+    "address": "100 Unnamed Road, Austin, TX 78701"
+  },
+  "buyer": {
+    "name": "Example Buyer LLC",
+    "tax_id": null,
+    "address": null
+  },
+  "line_items": [
+    {
+      "description": "Unlabelled service charge",
+      "quantity": null,
+      "unit_price": null,
+      "amount": 80.00
+    }
+  ],
+  "subtotal": 80.00,
+  "discount_total": null,
+  "tax_total": null,
+  "total": 80.00
+}

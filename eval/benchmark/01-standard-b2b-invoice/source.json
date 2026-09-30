@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_eval_dataset.py (reportlab 4.5.1)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "born-digital B2B invoice with a discount",
+  "expected_validation": "pass",
+  "sha256": "e9d55714bc26568d88d3b22f3ea788701421471d01c37d49389fd5836f461727"
+}

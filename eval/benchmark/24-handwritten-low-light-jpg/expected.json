@@ -1,0 +1,34 @@
+{
+  "invoice_number": "HW-2026-01",
+  "invoice_date": "2026-09-21",
+  "due_date": "2026-10-21",
+  "currency": "USD",
+  "vendor": {
+    "name": "Juniper Repairs",
+    "tax_id": null,
+    "address": "14 Cedar Lane, Austin TX 78701"
+  },
+  "buyer": {
+    "name": "Demo Customer",
+    "tax_id": null,
+    "address": null
+  },
+  "line_items": [
+    {
+      "description": "Pump repair",
+      "quantity": 2,
+      "unit_price": 45.00,
+      "amount": 90.00
+    },
+    {
+      "description": "Parts",
+      "quantity": 1,
+      "unit_price": 15.00,
+      "amount": 15.00
+    }
+  ],
+  "subtotal": 105.00,
+  "discount_total": null,
+  "tax_total": 8.40,
+  "total": 113.40
+}

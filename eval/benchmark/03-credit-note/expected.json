@@ -1,0 +1,28 @@
+{
+  "invoice_number": "CN-2026-017",
+  "invoice_date": "2026-09-16",
+  "due_date": null,
+  "currency": "USD",
+  "vendor": {
+    "name": "Acme Industrial Supplies LLC",
+    "tax_id": "US-98-7654321",
+    "address": "410 Harbor Avenue, Tacoma, WA 98402"
+  },
+  "buyer": {
+    "name": "Harbor Works Inc.",
+    "tax_id": "US-12-3456789",
+    "address": "22 Pier Street, Seattle, WA 98101"
+  },
+  "line_items": [
+    {
+      "description": "Returned stainless steel fasteners",
+      "quantity": -4,
+      "unit_price": 12.50,
+      "amount": -50.00
+    }
+  ],
+  "subtotal": -50.00,
+  "discount_total": null,
+  "tax_total": -5.00,
+  "total": -55.00
+}

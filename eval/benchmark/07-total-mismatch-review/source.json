@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_eval_dataset.py (reportlab 4.5.1)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "printed total disagrees with subtotal + tax: keep the printed value, fail totals_add",
+  "expected_validation": "fail",
+  "sha256": "3fefc0e3433d40da3b940dac46b41b6d5de0c7819d0f6cf62f5a085331ed0b0f"
+}

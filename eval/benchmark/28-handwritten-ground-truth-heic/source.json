@@ -1,0 +1,9 @@
+{
+  "origin": "synthetic",
+  "generator": "scripts/build_image_eval_cases.py (Pillow, macOS Bradley Hand font)",
+  "licence": "project",
+  "fictional": true,
+  "focus": "HEIC photo (converted with macOS sips)",
+  "expected_validation": "pass",
+  "sha256": "fea9e8a259de7020d00486910f34f32eecbcb9af1e785bb97edb8d2a228e8092"
+}

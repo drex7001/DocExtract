@@ -1,0 +1,28 @@
+{
+  "invoice_number": "LATE-04",
+  "invoice_date": "2026-09-20",
+  "due_date": "2026-09-05",
+  "currency": "USD",
+  "vendor": {
+    "name": "Calendar Systems Co.",
+    "tax_id": null,
+    "address": "1 Time Square, New York, NY 10036"
+  },
+  "buyer": {
+    "name": "Chronos Operations",
+    "tax_id": null,
+    "address": "4 Clock Street, New York, NY 10001"
+  },
+  "line_items": [
+    {
+      "description": "Scheduling software licence",
+      "quantity": 1,
+      "unit_price": 99.00,
+      "amount": 99.00
+    }
+  ],
+  "subtotal": 99.00,
+  "discount_total": null,
+  "tax_total": 0.00,
+  "total": 99.00
+}
