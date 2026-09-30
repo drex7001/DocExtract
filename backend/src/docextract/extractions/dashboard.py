@@ -70,7 +70,7 @@ assert set(STATUSES) == set(Status.__args__)  # type: ignore[attr-defined]
 # ---- models ------------------------------------------------------------------------------------------
 
 
-class TemplateRef(BaseModel):
+class DocumentTemplateRef(BaseModel):
     key: str = Field(description="The template key, or `auto` until classification picked one.")
     name: str | None
     version: int | None
@@ -79,7 +79,7 @@ class TemplateRef(BaseModel):
 class DocumentSummary(BaseModel):
     id: str
     status: Status
-    template: TemplateRef
+    template: DocumentTemplateRef
     file_name: str | None
     file_mime: str
     file_size: int
@@ -113,7 +113,7 @@ class CheckOut(BaseModel):
 class ValidationOut(BaseModel):
     passed: bool
     checks: list[CheckOut]
-    missing_required: list[str] = Field(default_factory=list)
+    missing_required: list[str]
 
 
 class ResultOut(BaseModel):
@@ -129,7 +129,7 @@ class ResultOut(BaseModel):
     created_by: str | None = Field(description="Name or email of the member who saved a correction.")
 
 
-class TemplateDetail(BaseModel):
+class DocumentTemplate(BaseModel):
     key: str
     name: str
     document_type: str
@@ -152,7 +152,7 @@ class DocumentDetail(DocumentSummary):
     uploaded_by: str | None = Field(description="The member, or `API key <name>`.")
     approved_by: str | None
     waiting_for_provider_since: datetime | None
-    template_detail: TemplateDetail | None
+    template_detail: DocumentTemplate | None
     result: ResultOut | None = Field(description="The current result: corrected if saved, else validated.")
     machine: ResultOut | None = Field(description="The pipeline's validated result of the current run.")
     history: list[ResultOut] = Field(description="Every result of every run, newest first.")
@@ -165,7 +165,7 @@ class ActivityEvent(BaseModel):
     action: str = Field(description="e.g. `extraction.approved`, `extract`, `validated`, `extraction.completed`.")
     actor: str | None
     run: int | None = None
-    detail: dict[str, Any] = Field(default_factory=dict)
+    detail: dict[str, Any]
 
 
 class Activity(BaseModel):
@@ -260,10 +260,10 @@ def _filtered(query: Select[Any], filters: DocumentFilters) -> Select[Any]:
     return query
 
 
-def _template_ref(extraction: Extraction, template: ResolvedTemplate | None) -> TemplateRef:
+def _template_ref(extraction: Extraction, template: ResolvedTemplate | None) -> DocumentTemplateRef:
     if template is None:
-        return TemplateRef(key=extraction.template_key, name=None, version=None)
-    return TemplateRef(key=template.key, name=template.name, version=template.version)
+        return DocumentTemplateRef(key=extraction.template_key, name=None, version=None)
+    return DocumentTemplateRef(key=template.key, name=template.name, version=template.version)
 
 
 def _summary_fields(extraction: Extraction, template: ResolvedTemplate | None) -> dict[str, Any]:
@@ -342,7 +342,7 @@ async def _detail(session: AsyncSession, extraction: Extraction) -> DocumentDeta
         uploaded_by=uploaded_by,
         approved_by=names.get(extraction.approved_by) if extraction.approved_by else None,
         waiting_for_provider_since=extraction.unavailable_since,
-        template_detail=TemplateDetail(
+        template_detail=DocumentTemplate(
             key=template.key,
             name=template.name,
             document_type=template.document_type,

@@ -865,7 +865,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/docextract__extractions__schemas__TemplateDetail"
+                  "$ref": "#/components/schemas/TemplateDetail"
                 }
               }
             }
@@ -4670,7 +4670,8 @@
           "at",
           "type",
           "action",
-          "actor"
+          "actor",
+          "detail"
         ],
         "title": "ActivityEvent"
       },
@@ -5574,7 +5575,7 @@
             "title": "Status"
           },
           "template": {
-            "$ref": "#/components/schemas/docextract__extractions__dashboard__TemplateRef"
+            "$ref": "#/components/schemas/DocumentTemplateRef"
           },
           "file_name": {
             "anyOf": [
@@ -5766,7 +5767,7 @@
           "template_detail": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/docextract__extractions__dashboard__TemplateDetail"
+                "$ref": "#/components/schemas/DocumentTemplate"
               },
               {
                 "type": "null"
@@ -6090,7 +6091,7 @@
             "title": "Status"
           },
           "template": {
-            "$ref": "#/components/schemas/docextract__extractions__dashboard__TemplateRef"
+            "$ref": "#/components/schemas/DocumentTemplateRef"
           },
           "file_name": {
             "anyOf": [
@@ -6225,6 +6226,82 @@
         ],
         "title": "DocumentSummary"
       },
+      "DocumentTemplate": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/TemplateDefinition",
+            "description": "Appendix B definition; decimals as strings."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "document_type",
+          "version",
+          "built_in",
+          "definition"
+        ],
+        "title": "DocumentTemplate"
+      },
+      "DocumentTemplateRef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The template key, or `auto` until classification picked one."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "version"
+        ],
+        "title": "DocumentTemplateRef"
+      },
       "Done": {
         "properties": {
           "status": {
@@ -6357,7 +6434,7 @@
             "title": "Status"
           },
           "template": {
-            "$ref": "#/components/schemas/docextract__extractions__schemas__TemplateRef"
+            "$ref": "#/components/schemas/TemplateRef"
           },
           "document": {
             "$ref": "#/components/schemas/DocumentInfo"
@@ -8382,6 +8459,53 @@
         ],
         "title": "TemplateDefinitionOut"
       },
+      "TemplateDetail": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In"
+          },
+          "definition": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Definition",
+            "description": "The template definition (Appendix B)."
+          },
+          "schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema",
+            "description": "The compiled portable JSON Schema the extraction must match."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "document_type",
+          "version",
+          "built_in",
+          "definition",
+          "schema"
+        ],
+        "title": "TemplateDetail"
+      },
       "TemplateList": {
         "properties": {
           "data": {
@@ -8397,6 +8521,32 @@
           "data"
         ],
         "title": "TemplateList"
+      },
+      "TemplateRef": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "Template key, or `auto` until classification picks one."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "version"
+        ],
+        "title": "TemplateRef"
       },
       "TemplateSummary": {
         "properties": {
@@ -9097,7 +9247,8 @@
         "type": "object",
         "required": [
           "passed",
-          "checks"
+          "checks",
+          "missing_required"
         ],
         "title": "ValidationOut"
       },
@@ -9636,155 +9787,6 @@
           "previous_secret_expires_at"
         ],
         "title": "WebhookSecret"
-      },
-      "docextract__extractions__dashboard__TemplateDetail": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "document_type": {
-            "type": "string",
-            "title": "Document Type"
-          },
-          "version": {
-            "type": "integer",
-            "title": "Version"
-          },
-          "built_in": {
-            "type": "boolean",
-            "title": "Built In"
-          },
-          "definition": {
-            "$ref": "#/components/schemas/TemplateDefinition",
-            "description": "Appendix B definition; decimals as strings."
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "name",
-          "document_type",
-          "version",
-          "built_in",
-          "definition"
-        ],
-        "title": "TemplateDetail"
-      },
-      "docextract__extractions__dashboard__TemplateRef": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key",
-            "description": "The template key, or `auto` until classification picked one."
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Version"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "name",
-          "version"
-        ],
-        "title": "TemplateRef"
-      },
-      "docextract__extractions__schemas__TemplateDetail": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "document_type": {
-            "type": "string",
-            "title": "Document Type"
-          },
-          "version": {
-            "type": "integer",
-            "title": "Version"
-          },
-          "built_in": {
-            "type": "boolean",
-            "title": "Built In"
-          },
-          "definition": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Definition",
-            "description": "The template definition (Appendix B)."
-          },
-          "schema": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Schema",
-            "description": "The compiled portable JSON Schema the extraction must match."
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "name",
-          "document_type",
-          "version",
-          "built_in",
-          "definition",
-          "schema"
-        ],
-        "title": "TemplateDetail"
-      },
-      "docextract__extractions__schemas__TemplateRef": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key",
-            "description": "Template key, or `auto` until classification picks one."
-          },
-          "version": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Version"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "version"
-        ],
-        "title": "TemplateRef"
       }
     }
   }
