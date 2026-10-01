@@ -86,6 +86,13 @@ columns (`vendor.name`). The columns are the union of the fields of every templa
 
 Exports are recorded in the audit log.
 
+## Templates
+
+The **Templates** page lists your organization's templates and the built-in gallery (invoice, credit note,
+receipt, purchase order). Developers, admins and owners create templates, duplicate built-ins, edit fields and
+rules in the builder, test a draft on one of your documents, and publish versions; reviewers can look. Owners
+and admins can make a published template the default. See [templates.md](templates.md).
+
 ## Settings
 
 **Processing** (owners and admins):
@@ -95,6 +102,7 @@ Exports are recorded in the audit log.
 | Default template | Used when an upload names no template (`auto`: classify) |
 | Review | When validation fails or a required field is missing (default), always, or never |
 | Escalation | Retry on the `escalate` route when an `error` rule fails, keeping the better answer (not charged) |
+| Automatic classification picks from | Every published template, or only the ones you tick ([templates.md](templates.md#automatic-classification)) |
 | Automatic classification finds no template | Use the default template, or fail with `not_a_document` |
 
 **Retention**: the uploaded file, page images and extracted data are deleted this many days after upload —

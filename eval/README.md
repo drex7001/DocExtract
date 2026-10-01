@@ -21,7 +21,7 @@ Without `--cases` it uses your local `eval/golden/` when that has cases, otherwi
 
 | Folder | In git? | What |
 |---|---|---|
-| `eval/seed/` | yes | 8 synthetic cases with canned Fake-provider answers: the pipeline's hard paths (scan, rotated photo, encrypted PDF, broken text layer, injection …) offline, in CI and in the demo stack. `scripts/make_seed_fixtures.py` |
+| `eval/seed/` | yes | 11 synthetic cases with canned Fake-provider answers: the pipeline's hard paths (scan, rotated photo, encrypted PDF, broken text layer, injection …) and one case per built-in template, offline, in CI and in the demo stack. `scripts/make_seed_fixtures.py` |
 | `eval/benchmark/` | yes | The shared benchmark for comparing real models: 16 fictional cases — 8 born-digital PDFs (`scripts/build_eval_dataset.py`), 7 handwritten / phone-camera variants (`scripts/build_image_eval_cases.py`) and one AI-generated handwritten photo, hand-labelled. Every case is checked by `scripts/verify_eval_dataset.py` (in the test suite) |
 | `eval/golden/` | **never** | Your real documents and anything whose licence doesn't allow republishing. Gitignored, because the repository is public |
 

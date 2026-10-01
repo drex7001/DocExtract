@@ -4,17 +4,19 @@ pages charged like a re-run and released on failure, data purged after 24 h or w
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from docextract import clock
 from docextract.analytics.models import UsageDaily
 from docextract.auth.permissions import Role
 from docextract.db.engine import Database
-from docextract.extractions.models import ExtractionResult
+from docextract.extractions.models import Extraction, ExtractionResult
 from docextract.ids import decode_public_id
 from docextract.llm.base import ProviderServerError
 from docextract.llm.models import LlmCall
@@ -232,3 +234,81 @@ async def test_samples_and_definitions_are_checked(
     await world.post("/org/templates/invoice_po/archive")
     archived = await world.post("/org/templates/invoice_po/tests", json={"document": ext, "definition": DRAFT})
     assert archived.json()["error"]["code"] == "template_archived"
+
+
+async def test_samples_that_went_away_or_cant_be_read_fail_the_test_uncharged(
+    make_client: ClientFactory, admin_db: Database, app_db: Database
+) -> None:
+    world = await make_world(make_client, admin_db)
+    ext = await setup(world, app_db)
+    extraction_id = decode_public_id("ext", ext)
+
+    # The file is gone from storage while the row still points at it.
+    queued = await start(world, ext)
+    async with admin_db.sessionmaker() as session, session.begin():
+        extraction = await session.get(Extraction, extraction_id)
+        assert extraction is not None
+        stored_key = extraction.storage_key
+        extraction.storage_key = f"{stored_key}.missing"
+    missing = await run(world, app_db, queued["id"])
+    assert (missing["status"], missing["billed_pages"]) == ("failed", 0)
+    assert missing["error"]["message"] == "The sample document is missing from storage."
+
+    # Deleted between queueing and running.
+    async with admin_db.sessionmaker() as session, session.begin():
+        extraction = await session.get(Extraction, extraction_id)
+        assert extraction is not None
+        extraction.storage_key = stored_key
+    queued = await start(world, ext)
+    assert (await world.client.delete(f"{API}/extractions/{ext}", headers=world.headers)).status_code == 200
+    deleted = await run(world, app_db, queued["id"])
+    assert (deleted["status"], deleted["error"]["code"]) == ("failed", "extraction_failed")
+
+    # A document the pipeline can't open fails with its own code.
+    encrypted = await world.upload("encrypted-pdf", template="invoice")
+    failed = await run(world, app_db, (await start(world, encrypted))["id"])
+    assert (failed["status"], failed["error"]["code"], failed["billed_pages"]) == ("failed", "pdf_encrypted", 0)
+
+
+async def test_purged_samples_cant_be_tested(make_client: ClientFactory, admin_db: Database, app_db: Database) -> None:
+    world = await make_world(make_client, admin_db)
+    ext = await setup(world, app_db)
+    async with admin_db.sessionmaker() as session, session.begin():
+        extraction = await session.get(Extraction, decode_public_id("ext", ext))
+        assert extraction is not None
+        extraction.storage_key = None
+        extraction.purged_at = clock.utcnow()
+    refused = await world.post("/org/templates/invoice_po/tests", json={"document": ext, "definition": DRAFT})
+    assert refused.status_code == 400
+    assert "no longer stored" in refused.json()["error"]["message"]
+
+
+async def test_busy_organizations_and_internal_errors(
+    make_client: ClientFactory, admin_db: Database, app_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = await make_world(make_client, admin_db)
+    ext = await setup(world, app_db)
+    queued = await start(world, ext)
+    test_id = decode_public_id("tst", queued["id"])
+
+    @asynccontextmanager
+    async def no_slot(*_args: object) -> AsyncIterator[None]:
+        yield None
+
+    monkeypatch.setattr(testing.pipeline, "org_slot", no_slot)
+    still = await run(world, app_db, queued["id"])
+    assert still["status"] == "queued"  # deferred until a slot frees up
+    async with admin_db.engine.connect() as connection:
+        jobs = await connection.execute(
+            text("SELECT count(*) FROM procrastinate_jobs WHERE args->>'test_id' = :id AND status = 'todo'"),
+            {"id": str(test_id)},
+        )
+        assert jobs.scalar_one() == 2  # the original job and the re-deferred one
+    monkeypatch.undo()
+
+    async def broken(*_args: object) -> None:
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(testing, "_process", broken)
+    failed = await run(world, app_db, queued["id"])
+    assert (failed["status"], failed["error"]["message"]) == ("failed", "An internal error stopped the test.")
