@@ -30,6 +30,7 @@ from docextract.llm.base import (
     ProviderTimeoutError,
 )
 from docextract.llm.providers.anthropic import TOOL_NAME, AnthropicProvider
+from docextract.llm.providers.fake import fit_to_schema
 from docextract.llm.providers.gemini import GeminiProvider
 from docextract.llm.providers.openai import OpenAIProvider
 from docextract.llm.providers.openai_compat import OpenAICompatProvider
@@ -454,3 +455,47 @@ async def test_openai_compatible_json_mode_without_images() -> None:
     assert not result.strict
     with pytest.raises(ProviderOutputTruncatedError):
         await compat_provider(Recorder(_x2(200, chat_completion('{"to', "length")))).extract(request())
+
+
+# ---- Fake provider -----------------------------------------------------------------------------------
+
+
+def test_fake_canned_answers_fit_any_template_schema() -> None:
+    """One canned answer per document serves every template (custom ones in the demo, M7)."""
+    schema = {
+        "type": "object",
+        "properties": {
+            "total": {"type": ["number", "null"]},
+            "note": {"type": ["string", "null"]},
+            "vendor": {
+                "type": ["object", "null"],
+                "properties": {"name": {"type": ["string", "null"]}, "vat": {"type": ["string", "null"]}},
+                "required": ["name", "vat"],
+                "additionalProperties": False,
+            },
+            "lines": {
+                "type": ["array", "null"],
+                "items": {
+                    "type": "object",
+                    "properties": {"amount": {"type": ["number", "null"]}},
+                    "required": ["amount"],
+                    "additionalProperties": False,
+                },
+            },
+        },
+        "required": ["total", "note", "vendor", "lines"],
+        "additionalProperties": False,
+    }
+    canned = {
+        "total": Decimal("12.50"),
+        "invoice_number": "INV-1",
+        "vendor": {"name": "Acme", "tax_id": "X"},
+        "lines": [{"amount": Decimal("12.50"), "description": "Paper"}],
+    }
+    assert fit_to_schema(canned, schema) == {
+        "total": Decimal("12.50"),
+        "note": None,
+        "vendor": {"name": "Acme", "vat": None},
+        "lines": [{"amount": Decimal("12.50")}],
+    }
+    assert fit_to_schema({"vendor": None}, schema)["vendor"] is None

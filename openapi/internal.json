@@ -7542,6 +7542,21 @@
             ],
             "title": "Classify Fallback",
             "description": "`auto` uploads that match no template: use the default template, or fail `not_a_document`."
+          },
+          "classify_templates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classify Templates",
+            "description": "Template keys auto-classification may pick; null: every published template (D-035)."
           }
         },
         "type": "object",
@@ -7549,7 +7564,8 @@
           "default_template",
           "review_mode",
           "escalation",
-          "classify_fallback"
+          "classify_fallback",
+          "classify_templates"
         ],
         "title": "ProcessingSettings"
       },
@@ -7608,6 +7624,24 @@
               }
             ],
             "title": "Classify Fallback"
+          },
+          "classify_templates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "type": "array",
+                "maxItems": 100,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classify Templates",
+            "description": "Send null for every template."
           }
         },
         "type": "object",
@@ -8330,6 +8364,19 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{0,63}$",
             "title": "Document Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Which documents the template is for; auto-classification reads it (D-035)."
           },
           "instructions": {
             "anyOf": [

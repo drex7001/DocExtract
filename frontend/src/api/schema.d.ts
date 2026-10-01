@@ -2351,6 +2351,11 @@ export interface components {
        * @enum {string}
        */
       classify_fallback: "default_template" | "not_a_document";
+      /**
+       * Classify Templates
+       * @description Template keys auto-classification may pick; null: every published template (D-035).
+       */
+      classify_templates: string[] | null;
     };
     /** ProcessingUpdate */
     ProcessingUpdate: {
@@ -2362,6 +2367,11 @@ export interface components {
       escalation?: boolean | null;
       /** Classify Fallback */
       classify_fallback?: ("default_template" | "not_a_document") | null;
+      /**
+       * Classify Templates
+       * @description Send null for every template.
+       */
+      classify_templates?: string[] | null;
     };
     /** ProfileIn */
     ProfileIn: {
@@ -2633,6 +2643,11 @@ export interface components {
       name: string;
       /** Document Type */
       document_type: string;
+      /**
+       * Description
+       * @description Which documents the template is for; auto-classification reads it (D-035).
+       */
+      description?: string | null;
       /** Instructions */
       instructions?: string | null;
       /** Fields */

@@ -54,7 +54,7 @@ from docextract.observability.tracing import tracer
 from docextract.orgs.models import Organization
 from docextract.pipeline import engine
 from docextract.pipeline.preprocess import Prepared, PreprocessError, preprocess
-from docextract.pipeline.prompting import PROMPT_VERSION, Candidate
+from docextract.pipeline.prompting import PROMPT_VERSION, Candidate, classification_candidate
 from docextract.queue.jobqueue import JobSpec
 from docextract.queue.resources import WorkerResources
 from docextract.storage.base import BlobNotFoundError, BlobStore
@@ -266,8 +266,11 @@ async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> No
             candidates: list[Candidate] = []
             default_key = AUTO
         else:
-            templates = await list_templates(session)
-            candidates = [Candidate(t.key, t.name, t.document_type, t.parsed().instructions) for t in templates]
+            candidates = [
+                classification_candidate(template)
+                for template in await list_templates(session)
+                if options.classifies(template.key)
+            ]
             default_key = await default_template_key(session, run.org_id)
     router = res.llm.router
     # The cost cap applies per run (retries of a run share it; a user re-run starts afresh).

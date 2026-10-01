@@ -824,6 +824,20 @@
       "title": "Document Type",
       "type": "string"
     },
+    "description": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Which documents the template is for; auto-classification reads it (D-035).",
+      "title": "Description"
+    },
     "instructions": {
       "anyOf": [
         {

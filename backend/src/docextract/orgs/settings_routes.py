@@ -1,8 +1,8 @@
 """Organization settings (`/api/internal/org/settings`; Appendix D → Settings): processing — default
-template, review mode, escalation, classification fallback (read by the pipeline, `pipeline/engine.py`)
-— and the retention period (§8.3, D-033): files and result data are purged `retention_days` after upload,
-30 by default; self-hosted organizations may keep documents forever (`null`). Reading needs `org:read`,
-changing `org:update` (audited).
+template, review mode, escalation, classification fallback and the templates auto-classification may pick
+(D-035; read by the pipeline, `pipeline/engine.py`) — and the retention period (§8.3, D-033): files and
+result data are purged `retention_days` after upload, 30 by default; self-hosted organizations may keep
+documents forever (`null`). Reading needs `org:read`, changing `org:update` (audited).
 
 Stored in `organizations.settings`: `{"processing": {...}, "retention_days": 30 | null}`; an absent
 `retention_days` means the default.
@@ -32,6 +32,8 @@ Reader = Annotated[OrgContext, Depends(require_permission(Permission.ORG_READ))]
 Admin = Annotated[OrgContext, Depends(require_permission(Permission.ORG_UPDATE))]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 
+MAX_CLASSIFY_TEMPLATES = 100
+
 ReviewMode = Literal["auto", "always", "never"]
 ClassifyFallback = Literal["default_template", "not_a_document"]
 
@@ -42,6 +44,9 @@ class ProcessingSettings(BaseModel):
     escalation: bool = Field(description="Retry on the stronger `escalate` route when an error rule fails.")
     classify_fallback: ClassifyFallback = Field(
         description="`auto` uploads that match no template: use the default template, or fail `not_a_document`."
+    )
+    classify_templates: list[str] | None = Field(
+        description="Template keys auto-classification may pick; null: every published template (D-035)."
     )
 
 
@@ -62,6 +67,9 @@ class ProcessingUpdate(BaseModel):
     review_mode: ReviewMode | None = None
     escalation: bool | None = None
     classify_fallback: ClassifyFallback | None = None
+    classify_templates: list[Annotated[str, Field(max_length=64)]] | None = Field(
+        default=None, min_length=1, max_length=MAX_CLASSIFY_TEMPLATES, description="Send null for every template."
+    )
 
 
 class OrgSettingsIn(BaseModel):
@@ -82,9 +90,21 @@ async def _read(session: AsyncSession, org: OrgContext, app: Settings) -> OrgSet
             review_mode=options.review_mode,
             escalation=options.escalation,
             classify_fallback=options.classify_fallback,
+            classify_templates=list(options.classify_templates) if options.classify_templates is not None else None,
         ),
         retention=RetentionSettings(days=retention_days(stored), allow_forever=app.deployment_mode == "selfhost"),
     )
+
+
+async def _classify_templates(session: AsyncSession, keys: list[str] | None) -> list[str] | None:
+    """The candidates auto-classification may pick: published templates only, without repeats."""
+    if keys is None:
+        return None
+    unique = list(dict.fromkeys(keys))
+    for key in unique:
+        if key == AUTO or await resolve_template(session, key) is None:
+            raise APIError(404, "template_not_found", f"No published template `{key}`.", field="classify_templates")
+    return unique
 
 
 @router.get("", operation_id="getOrgSettings")
@@ -106,9 +126,14 @@ async def update_org_settings(body: OrgSettingsIn, request: Request, org: Admin,
             key = update.get("default_template")
             if key is not None and key != AUTO and await resolve_template(session, key) is None:
                 raise APIError(404, "template_not_found", f"No published template `{key}`.", field="default_template")
+            update.pop("classify_templates", None)
+            if "classify_templates" in body.processing.model_fields_set:
+                update["classify_templates"] = await _classify_templates(session, body.processing.classify_templates)
             for name, value in update.items():
                 if processing.get(name) != value:
                     processing[name] = changes[f"processing.{name}"] = value
+            if "classify_templates" in processing and processing["classify_templates"] is None:
+                del processing["classify_templates"]  # absent: every template
             stored["processing"] = processing
         if "retention_days" in body.model_fields_set:
             if body.retention_days is None and app.deployment_mode != "selfhost":

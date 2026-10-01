@@ -54,6 +54,25 @@ def test_invoice_builtin_is_valid() -> None:
     assert [rule.id for rule in definition.rules] == ["lines_sum", "totals_add", "line_amounts", "due_after_issue"]
 
 
+def test_the_four_first_release_builtins() -> None:
+    """§1.2: invoice, credit note, receipt and purchase order, each telling the classifier what it covers."""
+    definitions = load_builtin_files(TEMPLATES_DIR)
+    assert sorted(definitions) == ["credit_note", "invoice", "purchase_order", "receipt"]
+    for key, definition in definitions.items():
+        assert definition.document_type == key
+        assert definition.description is not None
+        assert definition.instructions is not None
+        assert any(field.required for field in definition.fields)
+        assert_portable(compile_schema(definition))
+
+
+def test_template_description_is_optional_and_capped() -> None:
+    assert _definition([{"key": "a", "type": "string"}]).description is None
+    assert _definition([{"key": "a", "type": "string"}], description="Bills of lading").description == "Bills of lading"
+    with pytest.raises(ValidationError, match="300"):
+        _definition([{"key": "a", "type": "string"}], description="x" * 301)
+
+
 @pytest.mark.parametrize(
     ("fields", "message"),
     [

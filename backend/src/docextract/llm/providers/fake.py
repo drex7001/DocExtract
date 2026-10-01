@@ -5,7 +5,9 @@ It answers, in order of preference:
 1. **scripted** replies (tests): per purpose, a queue of `FakeReply` values or `ProviderError`s;
 2. **canned** answers for known documents: every `<dir>/<case>/` with a `document.*` and a `fake.json`
    (`{"extract": {...}, "escalate": {...}, "classify": {...}}`) answers for that document's SHA-256
-   (`eval/seed/` ships such cases, so the demo and `docextract eval --model fake:seed` work offline);
+   (`eval/seed/` ships such cases, so the demo and `docextract eval --model fake:seed` work offline).
+   A canned answer is fitted to the requested schema — keys the template has are kept, others dropped,
+   missing ones null — so one answer per document serves any template, custom ones included (M7);
 3. otherwise an **empty** result: every nullable field null (classification: no template).
 
 In self-host without any configured provider it is the automatic `extract` route (D-028); results are
@@ -53,6 +55,27 @@ def empty_value(schema: dict[str, Any]) -> Any:
     return {"string": "", "number": 0, "integer": 0, "boolean": False}.get(str(types))
 
 
+def _types(schema: dict[str, Any]) -> list[Any]:
+    types = schema.get("type")
+    return types if isinstance(types, list) else [types]
+
+
+def fit_to_schema(value: Any, schema: dict[str, Any]) -> Any:
+    """`value` reshaped to the schema's objects: known keys kept (recursively), unknown keys dropped,
+    missing keys filled with their emptiest value. Scalars are left as they are."""
+    types = _types(schema)
+    if "object" in types:
+        if not isinstance(value, dict):
+            return empty_value(schema) if value is not None or "null" not in types else None
+        return {
+            key: fit_to_schema(value[key], child) if key in value else empty_value(child)
+            for key, child in schema.get("properties", {}).items()
+        }
+    if "array" in types and isinstance(value, list):
+        return [fit_to_schema(item, schema.get("items", {})) for item in value]
+    return value
+
+
 def _canned_answers(directory: Path) -> dict[str, dict[str, Any]]:
     answers: dict[str, dict[str, Any]] = {}
     if not directory.is_dir():
@@ -96,7 +119,9 @@ class FakeProvider:
             canned = self._canned_answer(request)
             if canned is None and request.purpose == "classify":
                 canned = {"template_key": "none", "confidence": 0}
-            reply = FakeReply(data=canned if canned is not None else empty_value(request.schema))
+            reply = FakeReply(
+                data=fit_to_schema(canned, request.schema) if canned is not None else empty_value(request.schema)
+            )
         if isinstance(reply, ProviderError):
             raise reply
         if reply.delay_s:

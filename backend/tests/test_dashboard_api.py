@@ -556,6 +556,7 @@ async def test_processing_and_retention_settings(make_client: ClientFactory, adm
             "review_mode": "auto",
             "escalation": True,
             "classify_fallback": "default_template",
+            "classify_templates": None,
         },
         "retention": {"days": 30, "default_days": 30, "max_days": 3650, "allow_forever": True},
     }
@@ -598,6 +599,31 @@ async def test_processing_and_retention_settings(make_client: ClientFactory, adm
         f"{API}/org/settings", json={"processing": {"default_template": "auto"}}, headers=world.headers
     )
     assert auto.json()["processing"]["default_template"] == "auto"
+
+    # Auto-classification candidates (D-035): published keys only, repeats dropped; null means every template.
+    picked = await world.client.patch(
+        f"{API}/org/settings",
+        json={"processing": {"classify_templates": ["receipt", "invoice", "receipt"]}},
+        headers=world.headers,
+    )
+    assert picked.json()["processing"]["classify_templates"] == ["receipt", "invoice"]
+    for bad, status in ((["nope"], 404), (["auto"], 404), ([], 400)):
+        refused = await world.client.patch(
+            f"{API}/org/settings", json={"processing": {"classify_templates": bad}}, headers=world.headers
+        )
+        assert refused.status_code == status, bad
+    untouched = await world.client.patch(
+        f"{API}/org/settings", json={"processing": {"review_mode": "auto"}}, headers=world.headers
+    )
+    assert untouched.json()["processing"]["classify_templates"] == ["receipt", "invoice"]
+    every = await world.client.patch(
+        f"{API}/org/settings", json={"processing": {"classify_templates": None}}, headers=world.headers
+    )
+    assert every.json()["processing"]["classify_templates"] is None
+    async with admin_db.sessionmaker() as session:
+        org = await session.get(Organization, world.org.id)
+        assert org is not None
+        assert "classify_templates" not in org.settings["processing"]
 
     reviewer = await join(world, make_client, admin_db, Role.REVIEWER)
     assert (await reviewer.get("/org/settings")).status_code == 200

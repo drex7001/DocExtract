@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from docextract.templates.service import ResolvedTemplate
 from docextract.templates.validation import ValidationReport
 
 PROMPT_VERSION = 1
@@ -50,6 +51,15 @@ class Candidate:
     name: str
     document_type: str
     description: str | None = None
+
+
+def classification_candidate(template: ResolvedTemplate) -> Candidate:
+    """A template as the classifier sees it: its `description` says which documents it covers; templates
+    without one fall back to their extraction instructions (D-035)."""
+    definition = template.parsed()
+    return Candidate(
+        template.key, template.name, template.document_type, definition.description or definition.instructions
+    )
 
 
 def classification_system(candidates: list[Candidate]) -> str:
