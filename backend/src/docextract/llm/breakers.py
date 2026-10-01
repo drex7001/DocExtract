@@ -9,6 +9,9 @@ through the `provider_health` table so all workers converge:
 - **half-open**: exactly one probe call across all workers (claimed with a conditional UPDATE);
   success → closed, failure → open again for 120 s, doubling up to 10 minutes.
 
+An operator can also force a breaker open from the console (the kill-switch, M9): `provider_health.forced_open`
+keeps it open, whatever the calls say, until the operator closes it again; workers see it within 5 s.
+
 Opening and closing are written immediately; other workers read the row at most every 5 s. Only
 "unavailable" errors (timeouts, 5xx, connection, 429, auth) count as failures — a refusal or an
 invalid output means the provider is up. If the database can't be reached, breakers keep working
@@ -62,6 +65,7 @@ class Health:
     probe_started_at: datetime | None = None
     last_error_class: str | None = None
     updated_at: datetime | None = None
+    forced_open: bool = False  # the operator's kill-switch; never written by the breakers themselves
 
 
 def open_duration(open_count: int) -> timedelta:
@@ -118,8 +122,8 @@ _UPSERT = text(
     """
 )
 _SELECT = text(
-    "SELECT provider, model, state, open_count, open_until, probe_started_at, last_error_class, updated_at "
-    "FROM provider_health WHERE provider = :provider AND model = :model"
+    "SELECT provider, model, state, open_count, open_until, probe_started_at, last_error_class, updated_at, "
+    "forced_open FROM provider_health WHERE provider = :provider AND model = :model"
 )
 _CLAIM = text(
     """
@@ -205,6 +209,8 @@ class Breaker:
             return
         if remote is None or remote.updated_at is None:
             return
+        if remote.forced_open != self.health.forced_open:
+            self.health = replace(self.health, forced_open=remote.forced_open)
         if self.health.updated_at is None or remote.updated_at > self.health.updated_at:
             if remote.state == State.CLOSED and self.health.state != State.CLOSED:
                 self._reset_counts()
@@ -223,6 +229,8 @@ class Breaker:
     async def acquire(self) -> Permit | None:
         """A permit to call, or None when the breaker is open (skip to the next route entry)."""
         await self._sync()
+        if self.health.forced_open:
+            return None
         if self.health.state == State.CLOSED:
             return Permit()
         now = clock.utcnow()

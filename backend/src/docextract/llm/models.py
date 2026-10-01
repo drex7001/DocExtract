@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from docextract.db.base import Base, CreatedAt, UUIDv7PrimaryKey
@@ -19,6 +19,7 @@ class LlmCall(UUIDv7PrimaryKey, CreatedAt, Base):
         CheckConstraint("purpose IN ('classify', 'extract', 'escalate')", name="purpose"),
         CheckConstraint("status IN ('ok', 'error', 'skipped')", name="status"),
         Index("ix_llm_calls_organization_id_created_at", "organization_id", "created_at"),
+        Index("ix_llm_calls_created_at", "created_at"),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
@@ -55,3 +56,7 @@ class ProviderHealth(Base):
     probe_started_at: Mapped[datetime | None]
     last_error_class: Mapped[str | None] = mapped_column(String(32))
     updated_at: Mapped[datetime]
+    # The operator console's kill-switch (M9): open until an operator closes it, whatever the calls say.
+    forced_open: Mapped[bool] = mapped_column(server_default=text("false"))
+    forced_reason: Mapped[str | None] = mapped_column(Text)
+    forced_at: Mapped[datetime | None]

@@ -10,6 +10,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from docextract import __version__
+from docextract.admin import routes as admin_routes
+from docextract.analytics import insights as analytics_insights
 from docextract.analytics import routes as analytics_routes
 from docextract.audit import routes as audit_routes
 from docextract.auth import account_routes, api_key_routes, oidc_routes
@@ -88,7 +90,9 @@ router.include_router(audit_routes.router)
 router.include_router(webhook_routes.router)
 router.include_router(org_settings_routes.router)
 router.include_router(analytics_routes.router)
+router.include_router(analytics_insights.router)
 router.include_router(billing_routes.router)
+router.include_router(admin_routes.router)
 router.include_router(template_routes.router)
 router.include_router(template_authoring_routes.router)
 router.include_router(document_routes.router)

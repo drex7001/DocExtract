@@ -62,6 +62,8 @@ class AuthUser:
 class AuthContext:
     user: AuthUser
     session_id: uuid.UUID
+    # The organization a platform operator is viewing read-only (M9), while that lasts.
+    impersonating: uuid.UUID | None = None
 
 
 async def create_session(session: AsyncSession, user_id: uuid.UUID, *, ip: str | None, user_agent: str | None) -> str:
@@ -107,7 +109,15 @@ async def resolve_session(db: Database, token: str) -> AuthContext | None:
             return None
         if now - row.last_seen_at >= TOUCH_INTERVAL:
             row.last_seen_at = now
-        return AuthContext(user=AuthUser.from_model(user), session_id=session_id)
+        impersonating = None
+        if (
+            user.is_platform_admin
+            and row.impersonated_org_id is not None
+            and row.impersonation_expires_at is not None
+            and row.impersonation_expires_at > now
+        ):
+            impersonating = row.impersonated_org_id
+        return AuthContext(user=AuthUser.from_model(user), session_id=session_id, impersonating=impersonating)
 
 
 async def revoke_other_sessions(session: AsyncSession, user_id: uuid.UUID, keep: uuid.UUID | None) -> None:

@@ -163,6 +163,7 @@ export const overview = {
     needs_review: offset === 29 ? 3 : 0,
     failed: 0,
   })),
+  processing_time: { runs: 40, p50_s: 10, p95_s: 45 },
   review_queue: 3,
   in_progress: 1,
 };

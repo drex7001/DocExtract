@@ -40,6 +40,13 @@ export type Billing = Schemas["BillingOut"];
 export type BillingPlan = Schemas["PlanOut"];
 export type CreditLot = Schemas["LotOut"];
 export type LedgerEntry = Schemas["LedgerEntryOut"];
+export type Quality = Schemas["Quality"];
+export type UsageReport = Schemas["UsageReport"];
+export type AdminBusiness = Schemas["Business"];
+export type AdminOperations = Schemas["Operations"];
+export type AdminOrgRow = Schemas["OrgRow"];
+export type AdminOrgDetail = Schemas["OrgDetail"];
+export type OperatorAction = Schemas["OperatorAction"];
 
 export const CSRF_COOKIE = "__Host-dx_csrf";
 export const ORG_HEADER = "X-DocExtract-Org";

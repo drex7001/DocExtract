@@ -27,6 +27,7 @@ from docextract.orgs.models import Membership, Organization
 from docextract.ratelimit import RateLimiter, RateLimitResult
 
 ORG_HEADER = "X-DocExtract-Org"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def app_settings(request: Request) -> Settings:
@@ -95,6 +96,8 @@ class OrgContext:
     role: Role
     auth: AuthContext
     db: Database
+    # A platform operator viewing the organization (M9): every permission to look, nothing that changes it.
+    read_only: bool = False
 
     @property
     def user_id(self) -> uuid.UUID:
@@ -119,6 +122,19 @@ async def resolve_org(db: Database, auth: AuthContext, slug: str) -> OrgContext:
                 .where(Organization.slug == slug.strip().lower(), Membership.user_id == auth.user.id)
             )
         ).one_or_none()
+    if row is None and auth.impersonating is not None:
+        async with scoped_session(db, org_id=auth.impersonating) as session:
+            viewed = (
+                await session.execute(
+                    select(Organization.id, Organization.slug, Organization.name).where(
+                        Organization.id == auth.impersonating, Organization.slug == slug.strip().lower()
+                    )
+                )
+            ).one_or_none()
+        if viewed is not None:
+            return OrgContext(
+                org_id=viewed.id, slug=viewed.slug, name=viewed.name, role=Role.OWNER, auth=auth, db=db, read_only=True
+            )
     if row is None:  # not a member looks exactly like "doesn't exist" (§6.3)
         raise APIError(404, "not_found", "Organization not found.")
     return OrgContext(org_id=row.id, slug=row.slug, name=row.name, role=Role(row.role), auth=auth, db=db)
@@ -131,6 +147,8 @@ def require_permission(permission: Permission) -> Callable[..., Awaitable[OrgCon
         org: Annotated[str, Header(alias=ORG_HEADER, description="Slug of the organization to act in.")],
     ) -> OrgContext:
         context = await resolve_org(app_db(request), auth, org)
+        if context.read_only and request.method not in SAFE_METHODS:
+            raise APIError(403, "read_only", "You are viewing this organization as a platform operator (read-only).")
         if not context.can(permission):
             raise APIError(403, "forbidden", "Your role in this organization does not allow this action.")
         return context

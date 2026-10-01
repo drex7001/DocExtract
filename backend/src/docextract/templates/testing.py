@@ -267,6 +267,7 @@ async def _finish(res: WorkerResources, run: _Run, outcome: engine.ExtractOutcom
             llm_cost_usd=run.cost,
             fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
             document=False,
+            origin=rollups.Origin("template_test", None, await _template_key(session, test)),
         )
     log.info(
         "template_test_finished",
@@ -306,6 +307,7 @@ async def _finish_failed(res: WorkerResources, run: _Run, code: str, message: st
             llm_cost_usd=run.cost,
             fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
             document=False,
+            origin=rollups.Origin("template_test", None, await _template_key(session, test)),
         )
     log.info("template_test_failed", test_id=str(run.test_id), failure_code=code, message=message)
 
@@ -342,6 +344,11 @@ async def fail_abandoned(db: Database, credits: Credits, now: datetime) -> int:
     if failed:
         log.warning("template_tests_abandoned", count=failed)
     return failed
+
+
+async def _template_key(session: AsyncSession, test: TemplateTest) -> str:
+    template = await session.get(Template, test.template_id)
+    return template.key if template is not None else ""
 
 
 async def purge_old(session: AsyncSession, now: datetime) -> int:

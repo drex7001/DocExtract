@@ -1,18 +1,39 @@
-"""Rollup upserts (Appendix C.1 step 12), inside the caller's tenant transaction: `usage_daily` when the
-pipeline finishes an extraction, `field_corrections` baselines then and correction counts on approval."""
+"""Rollup upserts (Appendix C.1 step 12), inside the caller's tenant transaction: `usage_daily`,
+`usage_breakdown_daily` and `processing_times_daily` when the pipeline finishes a run (or a template test run),
+`field_corrections` baselines then and correction counts on approval."""
 
 from __future__ import annotations
 
 import datetime as dt
 import uuid
+from bisect import bisect_right
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from docextract.analytics.models import FieldCorrection, UsageDaily
+from docextract.analytics.models import FieldCorrection, ProcessingTimeDaily, UsageBreakdownDaily, UsageDaily
 from docextract.templates.definition import FieldDef, ItemDef, TemplateDefinition, iter_fields
+
+# Upper bounds (seconds) of the processing-time histogram; bucket `i` holds times in [BOUNDS[i-1], BOUNDS[i]), the
+# last one everything slower. Same as migration 0009 (Postgres `width_bucket` with these lower bounds).
+DURATION_BUCKETS_S: tuple[int, ...] = (2, 4, 6, 8, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300, 600, 1800, 3600)
+
+
+def duration_bucket(seconds: float) -> int:
+    return bisect_right(DURATION_BUCKETS_S, max(seconds, 0.0))
+
+
+@dataclass(frozen=True)
+class Origin:
+    """Where a run came from, for `usage_breakdown_daily`: the upload's source (`api`, `dashboard`, or
+    `template_test`), its API key (none for the dashboard) and the template it ran with."""
+
+    source: str
+    api_key_id: uuid.UUID | None
+    template_key: str
 
 
 async def record_usage(
@@ -25,9 +46,29 @@ async def record_usage(
     llm_cost_usd: Decimal,
     fallback_calls: int,
     document: bool = True,
+    origin: Origin | None = None,
+    duration_s: float | None = None,
 ) -> None:
-    """`document=False` for a template test run (D-035): its pages and LLM cost count, but it is no document."""
+    """`document=False` for a template test run (D-035): its pages and LLM cost count, but it is no document.
+    `origin` adds the run to the breakdown by API key, template and source; `duration_s` (queued → finished) to
+    the processing-time histogram."""
     counted = int(document)
+    if origin is not None:
+        await _breakdown(session, org_id, day, origin, counted, pages, llm_cost_usd)
+    if duration_s is not None:
+        statement = insert(ProcessingTimeDaily).values(
+            organization_id=org_id, date=day, bucket=duration_bucket(duration_s), count=1
+        )
+        await session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[
+                    ProcessingTimeDaily.organization_id,
+                    ProcessingTimeDaily.date,
+                    ProcessingTimeDaily.bucket,
+                ],
+                set_={"count": ProcessingTimeDaily.count + statement.excluded.count},
+            )
+        )
     values = {
         "documents": counted,
         "pages": pages,
@@ -42,6 +83,49 @@ async def record_usage(
         statement.on_conflict_do_update(
             index_elements=[UsageDaily.organization_id, UsageDaily.date],
             set_={name: getattr(UsageDaily, name) + statement.excluded[name] for name in values},
+        )
+    )
+
+
+async def _breakdown(
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    day: dt.date,
+    origin: Origin,
+    documents: int,
+    pages: int,
+    llm_cost_usd: Decimal,
+) -> None:
+    keys = {
+        "source": origin.source,
+        "api_key": str(origin.api_key_id) if origin.api_key_id else "",
+        "template": origin.template_key[:64],
+    }
+    rows = [
+        {
+            "organization_id": org_id,
+            "date": day,
+            "dimension": dimension,
+            "key": key,
+            "documents": documents,
+            "pages": pages,
+            "llm_cost_usd": llm_cost_usd,
+        }
+        for dimension, key in keys.items()
+    ]
+    statement = insert(UsageBreakdownDaily).values(rows)
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=[
+                UsageBreakdownDaily.organization_id,
+                UsageBreakdownDaily.date,
+                UsageBreakdownDaily.dimension,
+                UsageBreakdownDaily.key,
+            ],
+            set_={
+                name: getattr(UsageBreakdownDaily, name) + statement.excluded[name]
+                for name in ("documents", "pages", "llm_cost_usd")
+            },
         )
     )
 

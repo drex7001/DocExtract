@@ -1,8 +1,8 @@
 """The dashboard overview (`/api/internal/org/overview`, `analytics:read`; §15.1): this period's documents
 and pages against what the plan includes, auto-completion and failure counts, the 30-day trend, and the
-review queue. Read from the `usage_daily` rollup and the credits hook — never by scanning extractions,
-except the two indexed counts of what is waiting now. Processing-time percentiles and the quality and
-usage pages come with the dashboards milestone (M9)."""
+review queue, and processing-time percentiles. Read from the `usage_daily` and `processing_times_daily` rollups
+and the credits hook — never by scanning extractions, except the two indexed counts of what is waiting now.
+The quality and usage pages are in `insights.py`."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Select, func, select
 
 from docextract import clock
-from docextract.analytics.models import UsageDaily
+from docextract.analytics.models import ProcessingTimeDaily, UsageDaily
+from docextract.analytics.rollups import DURATION_BUCKETS_S
 from docextract.auth.deps import OrgContext, require_permission
 from docextract.auth.permissions import Permission
 from docextract.billing.credits import Credits
@@ -47,8 +48,31 @@ class PeriodUsage(Counts):
     unlimited: bool
 
 
+class ProcessingTime(BaseModel):
+    """Upload (or re-run) to finished, over the period. Percentiles are the upper bound of a histogram bucket
+    (2, 4, … 60, 90, 120 … 3,600 s); null with `runs` > 0 means slower than an hour."""
+
+    runs: int
+    p50_s: int | None
+    p95_s: int | None
+
+
+def percentile_bound(counts: dict[int, int], share: float) -> int | None:
+    """The upper bound (seconds) of the bucket that holds the `share` quantile; None past the last bound."""
+    total = sum(counts.values())
+    if total == 0:
+        return None
+    seen = 0
+    for bucket in sorted(counts):
+        seen += counts[bucket]
+        if seen >= share * total:
+            return DURATION_BUCKETS_S[bucket] if bucket < len(DURATION_BUCKETS_S) else None
+    return None
+
+
 class Overview(BaseModel):
     period: PeriodUsage
+    processing_time: ProcessingTime
     trend: list[DailyCounts] = Field(description="The last 30 days (UTC), oldest first, zero-filled.")
     review_queue: int = Field(description="Documents waiting for review now.")
     in_progress: int = Field(description="Documents queued or processing now.")
@@ -89,6 +113,19 @@ async def get_overview(request: Request, org: Reader) -> Overview:
             .group_by(Extraction.status)
         )
         waiting: dict[str, int] = dict(counts.all())
+        histogram = {
+            int(bucket): int(count)
+            for bucket, count in (
+                await session.execute(
+                    select(ProcessingTimeDaily.bucket, func.sum(ProcessingTimeDaily.count))
+                    .where(
+                        ProcessingTimeDaily.date >= usage.period_start.astimezone(dt.UTC).date(),
+                        ProcessingTimeDaily.date < usage.period_end.astimezone(dt.UTC).date(),
+                    )
+                    .group_by(ProcessingTimeDaily.bucket)
+                )
+            ).all()
+        }
     trend = []
     for offset in range(TREND_DAYS):
         day = first + dt.timedelta(days=offset)
@@ -119,6 +156,11 @@ async def get_overview(request: Request, org: Reader) -> Overview:
             unlimited=usage.unlimited,
         ),
         trend=trend,
+        processing_time=ProcessingTime(
+            runs=sum(histogram.values()),
+            p50_s=percentile_bound(histogram, 0.5),
+            p95_s=percentile_bound(histogram, 0.95),
+        ),
         review_queue=waiting.get("needs_review", 0),
         in_progress=waiting.get("queued", 0) + waiting.get("processing", 0),
     )

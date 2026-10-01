@@ -33,4 +33,5 @@ Rules:
   not revoke their keys. Keys carry scopes (`extractions:write`, `extractions:read`,
   `templates:read`), not roles.
 - Platform admins (Cloud operators) have no implicit access to organizations; the operator console
-  offers audited, read-only impersonation.
+  offers read-only impersonation for an hour, recorded in the organization's own audit log
+  ([operator.md](operator.md)).

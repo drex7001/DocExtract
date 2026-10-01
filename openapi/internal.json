@@ -3601,6 +3601,180 @@
         }
       }
     },
+    "/api/internal/org/quality": {
+      "get": {
+        "tags": [
+          "internal",
+          "analytics"
+        ],
+        "summary": "Get Quality",
+        "operationId": "getQuality",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "description": "The last N days (UTC), today included.",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "The last N days (UTC), today included."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quality"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/usage": {
+      "get": {
+        "tags": [
+          "internal",
+          "analytics"
+        ],
+        "summary": "Get Usage Report",
+        "operationId": "getUsageReport",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "description": "The last N days (UTC), today included.",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "The last N days (UTC), today included."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/usage/export": {
+      "get": {
+        "tags": [
+          "internal",
+          "analytics"
+        ],
+        "summary": "Export Usage",
+        "description": "CSV: `date, dimension, key, name, documents, pages`, one row per day and API key, template and source.",
+        "operationId": "exportUsage",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 366,
+              "minimum": 1,
+              "description": "The last N days (UTC), today included.",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "The last N days (UTC), today included."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One row per day and API key / template / source.",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/internal/org/billing": {
       "get": {
         "tags": [
@@ -4001,6 +4175,539 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BillingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/business": {
+      "get": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Get Business",
+        "operationId": "getAdminBusiness",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Business"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/operations": {
+      "get": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Get Operations",
+        "operationId": "getAdminOperations",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operations"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/orgs": {
+      "get": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "List Orgs",
+        "operationId": "listAdminOrgs",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the name or slug, or an `org_…` id.",
+              "title": "Q"
+            },
+            "description": "Part of the name or slug, or an `org_…` id."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrgRow"
+                  },
+                  "title": "Response Listadminorgs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/orgs/{org_id}": {
+      "get": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Get Org",
+        "operationId": "getAdminOrg",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/orgs/{org_id}/impersonate": {
+      "post": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Impersonate",
+        "description": "View the organization's dashboard read-only from this browser for an hour (audited in its log).",
+        "operationId": "startImpersonation",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Impersonation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/impersonation": {
+      "delete": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Stop Impersonating",
+        "operationId": "stopImpersonation",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/orgs/{org_id}/credits": {
+      "post": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Adjust Credits",
+        "description": "Add or take page credits (an `adjust` ledger entry, audited in the organization's log).",
+        "operationId": "adjustCredits",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreditAdjustment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Balance"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/orgs/{org_id}/plan": {
+      "put": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Set Plan",
+        "description": "Set the organization's plan and its overrides (audited).",
+        "operationId": "setOrgPlan",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanOverride"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/orgs/{org_id}/requeue": {
+      "post": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Requeue Org",
+        "description": "Process the organization's failed documents again (each as a new run; audited).",
+        "operationId": "requeueOrgFailures",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequeueIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequeueResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/requeue": {
+      "post": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Requeue All",
+        "description": "Every organization's failed documents (e.g. `provider_unavailable` after an outage); `failure_code` is\nrequired here.",
+        "operationId": "requeueFailures",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequeueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequeueResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/providers/force": {
+      "post": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Force Provider",
+        "description": "The kill-switch: keep a (provider, model) breaker open — skipped in every route — until released.",
+        "operationId": "forceProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForceOpenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/log": {
+      "get": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Operator Log",
+        "description": "Every operator action, newest first.",
+        "operationId": "listOperatorLog",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorLog"
                 }
               }
             }
@@ -5956,6 +6663,112 @@
         "title": "AddEqualsRule",
         "description": "Σ operands = target; an operand prefixed with `-` is subtracted. Null operands count as 0."
       },
+      "AdminLot": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "remaining": {
+            "type": "integer",
+            "title": "Remaining"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "pages",
+          "remaining",
+          "expires_at",
+          "note"
+        ],
+        "title": "AdminLot"
+      },
+      "AdminSubscription": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "interval": {
+            "type": "string",
+            "title": "Interval"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "scheduled_plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Plan"
+          },
+          "current_period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period End"
+          },
+          "cancel_at_period_end": {
+            "type": "boolean",
+            "title": "Cancel At Period End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "status",
+          "interval",
+          "plan",
+          "scheduled_plan",
+          "current_period_end",
+          "cancel_at_period_end"
+        ],
+        "title": "AdminSubscription"
+      },
       "ApiKeyOut": {
         "properties": {
           "id": {
@@ -6189,6 +7002,19 @@
         ],
         "title": "AuditPage"
       },
+      "Balance": {
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "balance"
+        ],
+        "title": "Balance"
+      },
       "BillingInfo": {
         "properties": {
           "enabled": {
@@ -6256,6 +7082,156 @@
           "plans"
         ],
         "title": "BillingOut"
+      },
+      "Breaker": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "forced_open": {
+            "type": "boolean",
+            "title": "Forced Open"
+          },
+          "forced_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced Reason"
+          },
+          "open_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Until"
+          },
+          "last_error_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Class"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "state",
+          "forced_open",
+          "forced_reason",
+          "open_until",
+          "last_error_class",
+          "updated_at"
+        ],
+        "title": "Breaker"
+      },
+      "Business": {
+        "properties": {
+          "organizations": {
+            "type": "integer",
+            "title": "Organizations"
+          },
+          "by_plan": {
+            "items": {
+              "$ref": "#/components/schemas/PlanCount"
+            },
+            "type": "array",
+            "title": "By Plan"
+          },
+          "mrr_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Mrr Usd"
+          },
+          "active_subscriptions": {
+            "type": "integer",
+            "title": "Active Subscriptions"
+          },
+          "canceled_30d": {
+            "type": "integer",
+            "title": "Canceled 30D"
+          },
+          "churn_30d": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Churn 30D",
+            "description": "Canceled ÷ (active + canceled), last 30 days."
+          },
+          "created_30d": {
+            "type": "integer",
+            "title": "Created 30D"
+          },
+          "converted_30d": {
+            "type": "integer",
+            "title": "Converted 30D",
+            "description": "Of the organizations created in the last 30 days, those that subscribed."
+          },
+          "top_by_pages": {
+            "items": {
+              "$ref": "#/components/schemas/TopOrg"
+            },
+            "type": "array",
+            "title": "Top By Pages"
+          },
+          "margins": {
+            "items": {
+              "$ref": "#/components/schemas/Margin"
+            },
+            "type": "array",
+            "title": "Margins",
+            "description": "Highest cost share first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organizations",
+          "by_plan",
+          "mrr_usd",
+          "active_subscriptions",
+          "canceled_30d",
+          "churn_30d",
+          "created_30d",
+          "converted_30d",
+          "top_by_pages",
+          "margins"
+        ],
+        "title": "Business"
       },
       "ChangePasswordIn": {
         "properties": {
@@ -6704,6 +7680,30 @@
         ],
         "title": "CreatedWebhookEndpoint"
       },
+      "CreditAdjustment": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "Pages",
+            "description": "Added (positive) or taken (negative) pages."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Note",
+            "description": "Why — shown in the organization's credit history."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "note"
+        ],
+        "title": "CreditAdjustment"
+      },
       "CreditsOut": {
         "properties": {
           "balance": {
@@ -6784,6 +7784,12 @@
               }
             ],
             "description": "The plan's features and limits when billing is on; null: nothing is limited."
+          },
+          "read_only": {
+            "type": "boolean",
+            "title": "Read Only",
+            "description": "A platform operator viewing the organization (read-only).",
+            "default": false
           }
         },
         "type": "object",
@@ -7990,6 +8996,67 @@
         ],
         "title": "ExtractionList"
       },
+      "FailedDocument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "template": {
+            "type": "string",
+            "title": "Template"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "failure_code",
+          "template",
+          "completed_at"
+        ],
+        "title": "FailedDocument"
+      },
+      "FailureCount": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "count"
+        ],
+        "title": "FailureCount"
+      },
       "FieldDef": {
         "properties": {
           "key": {
@@ -8083,6 +9150,32 @@
         ],
         "title": "FieldDef"
       },
+      "FieldQuality": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "`vendor.name`, `line_items[].amount`."
+          },
+          "extracted": {
+            "type": "integer",
+            "title": "Extracted",
+            "description": "Results that contained the field (one per finished run)."
+          },
+          "corrected": {
+            "type": "integer",
+            "title": "Corrected",
+            "description": "Approvals that changed it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "extracted",
+          "corrected"
+        ],
+        "title": "FieldQuality"
+      },
       "FileLink": {
         "properties": {
           "url": {
@@ -8096,6 +9189,44 @@
         ],
         "title": "FileLink"
       },
+      "ForceOpenIn": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Model"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "True: skip this model in every route until closed again."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "open"
+        ],
+        "title": "ForceOpenIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -8108,6 +9239,25 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "Impersonation": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "expires_at"
+        ],
+        "title": "Impersonation"
       },
       "InvitationOut": {
         "properties": {
@@ -8892,6 +10042,67 @@
         ],
         "title": "LotOut"
       },
+      "Margin": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "revenue_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Revenue Usd",
+            "description": "30 days: the plan's monthly value plus top-ups bought."
+          },
+          "llm_cost_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Llm Cost Usd"
+          },
+          "cost_share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Share",
+            "description": "LLM cost ÷ revenue; null without revenue."
+          },
+          "flagged": {
+            "type": "boolean",
+            "title": "Flagged",
+            "description": "LLM cost above half the revenue, or any cost without revenue."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "plan",
+          "revenue_usd",
+          "llm_cost_usd",
+          "cost_share",
+          "flagged"
+        ],
+        "title": "Margin"
+      },
       "MemberOut": {
         "properties": {
           "id": {
@@ -9004,6 +10215,64 @@
         ],
         "title": "MetaResponse",
         "description": "Instance facts the SPA needs before login (edition badge, banners, sign-in buttons)."
+      },
+      "ModelCalls": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors"
+          },
+          "fallbacks": {
+            "type": "integer",
+            "title": "Fallbacks",
+            "description": "Calls made as a fallback (not the route's first choice)."
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "calls",
+          "errors",
+          "fallbacks",
+          "p50_ms",
+          "p95_ms"
+        ],
+        "title": "ModelCalls"
       },
       "MultiplyEqualsRule": {
         "properties": {
@@ -9154,6 +10423,274 @@
         ],
         "title": "OneOfPresentRule"
       },
+      "Operations": {
+        "properties": {
+          "queues": {
+            "items": {
+              "$ref": "#/components/schemas/QueueStats"
+            },
+            "type": "array",
+            "title": "Queues"
+          },
+          "jobs_per_min": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Jobs Per Min",
+            "description": "Jobs finished per minute over the last 10 minutes."
+          },
+          "failures_24h": {
+            "items": {
+              "$ref": "#/components/schemas/FailureCount"
+            },
+            "type": "array",
+            "title": "Failures 24H"
+          },
+          "breakers": {
+            "items": {
+              "$ref": "#/components/schemas/Breaker"
+            },
+            "type": "array",
+            "title": "Breakers"
+          },
+          "llm_last_hour": {
+            "items": {
+              "$ref": "#/components/schemas/ModelCalls"
+            },
+            "type": "array",
+            "title": "Llm Last Hour"
+          },
+          "fallback_rate_24h": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Rate 24H",
+            "description": "Share of successful LLM calls that were fallbacks."
+          },
+          "spend": {
+            "$ref": "#/components/schemas/Spend"
+          },
+          "webhooks_24h": {
+            "$ref": "#/components/schemas/WebhookStats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queues",
+          "jobs_per_min",
+          "failures_24h",
+          "breakers",
+          "llm_last_hour",
+          "fallback_rate_24h",
+          "spend",
+          "webhooks_24h"
+        ],
+        "title": "Operations"
+      },
+      "OperatorAction": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "organization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization",
+            "description": "The organization's slug, if the action concerned one."
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "organization",
+          "operator",
+          "meta",
+          "created_at"
+        ],
+        "title": "OperatorAction"
+      },
+      "OperatorLog": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OperatorAction"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "OperatorLog"
+      },
+      "OrgDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "pages_30d": {
+            "type": "integer",
+            "title": "Pages 30D"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "plan_overrides": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Plan Overrides"
+          },
+          "subscription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminSubscription"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "billing": {
+            "type": "boolean",
+            "title": "Billing",
+            "description": "The instance has billing (credits below are meaningful)."
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "lots": {
+            "items": {
+              "$ref": "#/components/schemas/AdminLot"
+            },
+            "type": "array",
+            "title": "Lots"
+          },
+          "documents_30d": {
+            "type": "integer",
+            "title": "Documents 30D"
+          },
+          "llm_cost_30d_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Llm Cost 30D Usd"
+          },
+          "failed_recently": {
+            "items": {
+              "$ref": "#/components/schemas/FailedDocument"
+            },
+            "type": "array",
+            "title": "Failed Recently",
+            "description": "Failed in the last 7 days, newest first (≤ 50)."
+          },
+          "available_plans": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Plans",
+            "description": "Every active plan key, for the plan override."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "plan",
+          "members",
+          "pages_30d",
+          "created_at",
+          "plan_overrides",
+          "subscription",
+          "billing",
+          "balance",
+          "lots",
+          "documents_30d",
+          "llm_cost_30d_usd",
+          "failed_recently",
+          "available_plans"
+        ],
+        "title": "OrgDetail"
+      },
       "OrgOut": {
         "properties": {
           "id": {
@@ -9180,6 +10717,50 @@
           "role"
         ],
         "title": "OrgOut"
+      },
+      "OrgRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "pages_30d": {
+            "type": "integer",
+            "title": "Pages 30D"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "plan",
+          "members",
+          "pages_30d",
+          "created_at"
+        ],
+        "title": "OrgRow"
       },
       "OrgSettingsIn": {
         "properties": {
@@ -9232,6 +10813,9 @@
           "period": {
             "$ref": "#/components/schemas/PeriodUsage"
           },
+          "processing_time": {
+            "$ref": "#/components/schemas/ProcessingTime"
+          },
           "trend": {
             "items": {
               "$ref": "#/components/schemas/DailyCounts"
@@ -9254,6 +10838,7 @@
         "type": "object",
         "required": [
           "period",
+          "processing_time",
           "trend",
           "review_queue",
           "in_progress"
@@ -9384,6 +10969,30 @@
           "plan"
         ],
         "title": "PlanChoice"
+      },
+      "PlanCount": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "organizations": {
+            "type": "integer",
+            "title": "Organizations"
+          },
+          "mrr_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Mrr Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "organizations",
+          "mrr_usd"
+        ],
+        "title": "PlanCount"
       },
       "PlanLimitsOut": {
         "properties": {
@@ -9561,6 +11170,27 @@
         ],
         "title": "PlanOut"
       },
+      "PlanOverride": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Plan",
+            "description": "Any plan key, also ones not sold in the dashboard (Enterprise)."
+          },
+          "overrides": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Overrides",
+            "description": "`included_pages`, `limits` (null = unlimited), `features` (replaces the plan's), `monthly_price_usd`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan"
+        ],
+        "title": "PlanOverride"
+      },
       "ProcessingSettings": {
         "properties": {
           "default_template": {
@@ -9617,6 +11247,44 @@
           "classify_templates"
         ],
         "title": "ProcessingSettings"
+      },
+      "ProcessingTime": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "p50_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50 S"
+          },
+          "p95_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "p50_s",
+          "p95_s"
+        ],
+        "title": "ProcessingTime",
+        "description": "Upload (or re-run) to finished, over the period. Percentiles are the upper bound of a histogram bucket\n(2, 4, … 60, 90, 120 … 3,600 s); null with `runs` > 0 means slower than an hour."
       },
       "ProcessingUpdate": {
         "properties": {
@@ -9758,6 +11426,120 @@
           "schema"
         ],
         "title": "PublishedTemplateVersion"
+      },
+      "Quality": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateQuality"
+            },
+            "type": "array",
+            "title": "Templates",
+            "description": "Most corrected (relative) first."
+          },
+          "worst_fields": {
+            "items": {
+              "$ref": "#/components/schemas/WorstField"
+            },
+            "type": "array",
+            "title": "Worst Fields",
+            "description": "The fields corrected most often (at least 5 extractions)."
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/QualityDay"
+            },
+            "type": "array",
+            "title": "Trend",
+            "description": "Every day of the range, oldest first, zero-filled."
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "templates",
+          "worst_fields",
+          "trend"
+        ],
+        "title": "Quality"
+      },
+      "QualityDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "extracted": {
+            "type": "integer",
+            "title": "Extracted"
+          },
+          "corrected": {
+            "type": "integer",
+            "title": "Corrected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "extracted",
+          "corrected"
+        ],
+        "title": "QualityDay"
+      },
+      "QueueStats": {
+        "properties": {
+          "queue": {
+            "type": "string",
+            "title": "Queue"
+          },
+          "ready": {
+            "type": "integer",
+            "title": "Ready",
+            "description": "Jobs waiting to run now."
+          },
+          "scheduled": {
+            "type": "integer",
+            "title": "Scheduled",
+            "description": "Jobs scheduled for later (retries, waits)."
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          },
+          "oldest_ready_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Ready S",
+            "description": "How long the oldest ready job has waited."
+          }
+        },
+        "type": "object",
+        "required": [
+          "queue",
+          "ready",
+          "scheduled",
+          "running",
+          "oldest_ready_s"
+        ],
+        "title": "QueueStats"
       },
       "RangeRule": {
         "properties": {
@@ -9941,6 +11723,68 @@
           "password"
         ],
         "title": "RegisterIn"
+      },
+      "RequeueIn": {
+        "properties": {
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code",
+            "description": "Only documents failed with this code."
+          },
+          "since_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Since Hours",
+            "description": "Failed within the last N hours.",
+            "default": 24
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 50
+          }
+        },
+        "type": "object",
+        "title": "RequeueIn"
+      },
+      "RequeueResult": {
+        "properties": {
+          "requeued": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requeued"
+          },
+          "skipped": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "`{id, reason}`: no file any more, no credits, …"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requeued",
+          "skipped"
+        ],
+        "title": "RequeueResult"
       },
       "RequiredIfRule": {
         "properties": {
@@ -10394,6 +12238,33 @@
           "csrf_token"
         ],
         "title": "SessionState"
+      },
+      "Spend": {
+        "properties": {
+          "today_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Today Usd"
+          },
+          "average_7d_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Average 7D Usd",
+            "description": "Average of the 7 days before today."
+          },
+          "spike": {
+            "type": "boolean",
+            "title": "Spike",
+            "description": "Today above twice the average."
+          }
+        },
+        "type": "object",
+        "required": [
+          "today_usd",
+          "average_7d_usd",
+          "spike"
+        ],
+        "title": "Spend"
       },
       "SubscriptionOut": {
         "properties": {
@@ -10999,6 +12870,43 @@
         ],
         "title": "TemplateProblem"
       },
+      "TemplateQuality": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "extracted": {
+            "type": "integer",
+            "title": "Extracted"
+          },
+          "corrected": {
+            "type": "integer",
+            "title": "Corrected"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldQuality"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Most corrected first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "extracted",
+          "corrected",
+          "fields"
+        ],
+        "title": "TemplateQuality"
+      },
       "TemplateRef": {
         "properties": {
           "key": {
@@ -11447,6 +13355,44 @@
         ],
         "title": "TokenIn"
       },
+      "TopOrg": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "plan",
+          "documents",
+          "pages"
+        ],
+        "title": "TopOrg"
+      },
       "TotpCodeIn": {
         "properties": {
           "code": {
@@ -11772,6 +13718,124 @@
           "test_pages_daily_limit"
         ],
         "title": "Usage"
+      },
+      "UsageDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "documents",
+          "pages"
+        ],
+        "title": "UsageDay"
+      },
+      "UsageItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The API key's id (`key_…`; empty for dashboard uploads), template key or source."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "documents",
+          "pages"
+        ],
+        "title": "UsageItem"
+      },
+      "UsageReport": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "documents": {
+            "type": "integer",
+            "title": "Documents",
+            "description": "Processing runs finished in the range (a re-run counts again)."
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages",
+            "description": "Pages processed in the range (billed pages: see Billing)."
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Every day of the range, oldest first, zero-filled."
+          },
+          "by_api_key": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "type": "array",
+            "title": "By Api Key"
+          },
+          "by_template": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "type": "array",
+            "title": "By Template"
+          },
+          "by_source": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "type": "array",
+            "title": "By Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "documents",
+          "pages",
+          "days",
+          "by_api_key",
+          "by_template",
+          "by_source"
+        ],
+        "title": "UsageReport"
       },
       "UserOut": {
         "properties": {
@@ -12589,6 +14653,65 @@
           "previous_secret_expires_at"
         ],
         "title": "WebhookSecret"
+      },
+      "WebhookStats": {
+        "properties": {
+          "succeeded": {
+            "type": "integer",
+            "title": "Succeeded"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          }
+        },
+        "type": "object",
+        "required": [
+          "succeeded",
+          "failed",
+          "pending"
+        ],
+        "title": "WebhookStats"
+      },
+      "WorstField": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "`vendor.name`, `line_items[].amount`."
+          },
+          "extracted": {
+            "type": "integer",
+            "title": "Extracted",
+            "description": "Results that contained the field (one per finished run)."
+          },
+          "corrected": {
+            "type": "integer",
+            "title": "Corrected",
+            "description": "Approvals that changed it."
+          },
+          "template": {
+            "type": "string",
+            "title": "Template"
+          },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "extracted",
+          "corrected",
+          "template",
+          "template_name"
+        ],
+        "title": "WorstField"
       }
     }
   }

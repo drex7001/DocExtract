@@ -86,6 +86,7 @@ class CurrentOrgOut(OrgOut):
     plan: EntitlementsOut | None = Field(
         default=None, description="The plan's features and limits when billing is on; null: nothing is limited."
     )
+    read_only: bool = Field(default=False, description="A platform operator viewing the organization (read-only).")
 
 
 def _org_out(org_id: uuid.UUID, slug: str, name: str, role: str) -> OrgOut:
@@ -104,6 +105,7 @@ async def _current_org_out(org: OrgContext, settings: Settings, *, slug: str, na
         role=org.role,
         permissions=permissions_for(org.role),
         plan=plan,
+        read_only=org.read_only,
     )
 
 

@@ -19,7 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useMeta } from "@/hooks/use-meta";
 import { useOrg } from "@/hooks/use-org";
 import { errorMessage } from "@/lib/errors";
-import { formatDay, formatPeriod, formatShare } from "@/lib/format";
+import { formatDay, formatPeriod, formatSeconds, formatShare } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/o/$slug/")({
   component: OverviewPage,
@@ -160,7 +160,24 @@ function OverviewPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Last 30 days</CardTitle>
-                <CardDescription>Processed documents per day (UTC) by outcome.</CardDescription>
+                <CardDescription>
+                  Processed documents per day (UTC) by outcome ·{" "}
+                  <Link
+                    to="/o/$slug/usage"
+                    params={{ slug }}
+                    className="underline underline-offset-4"
+                  >
+                    Usage
+                  </Link>{" "}
+                  ·{" "}
+                  <Link
+                    to="/o/$slug/quality"
+                    params={{ slug }}
+                    className="underline underline-offset-4"
+                  >
+                    Quality
+                  </Link>
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <Trend trend={data.trend} />
@@ -185,6 +202,15 @@ function OverviewPage() {
                 }
               />
               <Metric label="In progress" value={data.in_progress} hint="Queued or processing" />
+              <Metric
+                label="Processing time"
+                value={formatSeconds(data.processing_time.p50_s, data.processing_time.runs)}
+                hint={
+                  data.processing_time.runs > 0
+                    ? `median this period · 95 % within ${formatSeconds(data.processing_time.p95_s, data.processing_time.runs)}`
+                    : "Upload to result, once documents finish"
+                }
+              />
             </div>
           </div>
         </>

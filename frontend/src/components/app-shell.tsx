@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  ChartColumn,
   CreditCard,
+  Eye,
   FileText,
+  Gauge,
   Inbox,
   KeyRound,
   LayoutDashboard,
@@ -16,9 +19,10 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { CurrentOrg } from "@/api/client";
+import { api, type CurrentOrg, unwrap } from "@/api/client";
 import { SignOutButton } from "@/components/sign-out-button";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useMeta } from "@/hooks/use-meta";
 import { myOrgsQuery, useSession } from "@/hooks/use-session";
 
@@ -28,6 +32,8 @@ type OrgPath =
   | "/o/$slug/review"
   | "/o/$slug/upload"
   | "/o/$slug/templates"
+  | "/o/$slug/quality"
+  | "/o/$slug/usage"
   | "/o/$slug/api-keys"
   | "/o/$slug/webhooks"
   | "/o/$slug/billing"
@@ -58,6 +64,8 @@ const sections: {
     icon: LayoutTemplate,
     permission: "templates:read",
   },
+  { label: "Quality", to: "/o/$slug/quality", icon: Gauge, permission: "analytics:read" },
+  { label: "Usage", to: "/o/$slug/usage", icon: ChartColumn, permission: "analytics:read" },
   { label: "API keys", to: "/o/$slug/api-keys", icon: KeyRound, permission: "api_keys:manage" },
   { label: "Webhooks", to: "/o/$slug/webhooks", icon: Webhook, permission: "webhooks:manage" },
   {
@@ -148,6 +156,44 @@ function FakeProviderBanner() {
   );
 }
 
+/** A platform operator viewing an organization they don't belong to (read-only, audited in its log). */
+function ImpersonationBanner({ org }: { org: CurrentOrg }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const stop = useMutation({
+    mutationFn: async () => unwrap(await api.DELETE("/api/internal/admin/impersonation")),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ["org", org.slug] });
+      await navigate({ to: "/admin" });
+    },
+  });
+  if (!org.read_only) {
+    return null;
+  }
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-2 border-b border-warning-foreground/20 bg-warning px-6 py-2 text-sm text-warning-foreground"
+    >
+      <Eye className="size-4 shrink-0" aria-hidden />
+      <p className="flex-1">
+        <span className="font-medium">Viewing {org.name} as a platform operator.</span> Read-only;
+        the organization's audit log records this visit.
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={stop.isPending}
+        onClick={() => {
+          stop.mutate();
+        }}
+      >
+        Stop viewing
+      </Button>
+    </div>
+  );
+}
+
 export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactNode }) {
   const meta = useMeta();
   const session = useSession();
@@ -183,6 +229,15 @@ export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactN
                 {meta.data.edition} · v{meta.data.version}
               </Badge>
             )}
+            {user?.is_platform_admin && (
+              <Link
+                to="/admin"
+                className="text-sm text-muted-foreground hover:text-foreground"
+                activeProps={{ className: "font-medium text-foreground" }}
+              >
+                Operator console
+              </Link>
+            )}
             {user && (
               <Link
                 to="/account"
@@ -204,6 +259,7 @@ export function AppShell({ org, children }: { org?: CurrentOrg; children: ReactN
             <OrgNav org={org} compact />
           </nav>
         )}
+        {org && <ImpersonationBanner org={org} />}
         <FakeProviderBanner />
         <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
       </div>

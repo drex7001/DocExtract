@@ -50,6 +50,7 @@ class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
         Index(
             "ix_extractions_retention", "created_at", postgresql_where=text("purged_at IS NULL AND deleted_at IS NULL")
         ),
+        Index("ix_extractions_failed_completed_at", "completed_at", postgresql_where=text("status = 'failed'")),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))

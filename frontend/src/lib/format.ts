@@ -78,3 +78,35 @@ export function formatUsd(decimal: string): string {
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
 }
+
+/**
+ * A processing-time percentile from the overview (the upper bound of a histogram bucket, in seconds):
+ * "≤ 4 s", "≤ 2 min"; null with runs means slower than an hour; no runs: "—".
+ */
+export function formatSeconds(bound: number | null, runs: number): string {
+  if (runs === 0) {
+    return "—";
+  }
+  if (bound === null) {
+    return "> 1 h";
+  }
+  return bound < 120 ? `≤ ${bound} s` : `≤ ${Math.round(bound / 60)} min`;
+}
+
+/**
+ * A decimal-string amount of dollars cut to at most `places` decimals (display only, never through `number`):
+ * `"12.004500"` → `"$12.0045"`, `"19.00"` → `"$19"`.
+ */
+export function formatUsdAmount(decimal: string, places = 4): string {
+  const [whole = "0", fraction = ""] = decimal.split(".");
+  const cut = fraction.slice(0, places).replace(/0+$/, "");
+  return formatUsd(cut ? `${whole}.${cut.padEnd(2, "0")}` : whole);
+}
+
+/** A ratio as a percentage (ratios are not money; `"0.6316"` → "63.2 %"); null → "—". */
+export function formatRatio(ratio: string | number | null | undefined): string {
+  if (ratio === null || ratio === undefined) {
+    return "—";
+  }
+  return `${(Math.round(Number(ratio) * 1000) / 10).toFixed(1)} %`;
+}

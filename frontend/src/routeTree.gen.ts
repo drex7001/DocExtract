@@ -19,13 +19,17 @@ import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedOnboardingRouteImport } from './routes/_authed/onboarding'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations.accept'
+import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
 import { Route as AuthedOSlugRouteImport } from './routes/_authed/o/$slug'
+import { Route as AuthedAdminOrgsOrgIdRouteImport } from './routes/_authed/admin/orgs.$orgId'
 import { Route as AuthedOSlugIndexRouteImport } from './routes/_authed/o/$slug/index'
 import { Route as AuthedOSlugApiKeysRouteImport } from './routes/_authed/o/$slug/api-keys'
 import { Route as AuthedOSlugBillingRouteImport } from './routes/_authed/o/$slug/billing'
+import { Route as AuthedOSlugQualityRouteImport } from './routes/_authed/o/$slug/quality'
 import { Route as AuthedOSlugReviewRouteImport } from './routes/_authed/o/$slug/review'
 import { Route as AuthedOSlugSettingsRouteImport } from './routes/_authed/o/$slug/settings'
 import { Route as AuthedOSlugUploadRouteImport } from './routes/_authed/o/$slug/upload'
+import { Route as AuthedOSlugUsageRouteImport } from './routes/_authed/o/$slug/usage'
 import { Route as AuthedOSlugWebhooksRouteImport } from './routes/_authed/o/$slug/webhooks'
 import { Route as AuthedOSlugDocumentsIndexRouteImport } from './routes/_authed/o/$slug/documents/index'
 import { Route as AuthedOSlugDocumentsDocumentIdRouteImport } from './routes/_authed/o/$slug/documents/$documentId'
@@ -81,9 +85,19 @@ const InvitationsAcceptRoute = InvitationsAcceptRouteImport.update({
   path: '/invitations/accept',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedAdminIndexRoute = AuthedAdminIndexRouteImport.update({
+  id: '/admin/',
+  path: '/admin/',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedOSlugRoute = AuthedOSlugRouteImport.update({
   id: '/o/$slug',
   path: '/o/$slug',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedAdminOrgsOrgIdRoute = AuthedAdminOrgsOrgIdRouteImport.update({
+  id: '/admin/orgs/$orgId',
+  path: '/admin/orgs/$orgId',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedOSlugIndexRoute = AuthedOSlugIndexRouteImport.update({
@@ -101,6 +115,11 @@ const AuthedOSlugBillingRoute = AuthedOSlugBillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => AuthedOSlugRoute,
 } as any)
+const AuthedOSlugQualityRoute = AuthedOSlugQualityRouteImport.update({
+  id: '/quality',
+  path: '/quality',
+  getParentRoute: () => AuthedOSlugRoute,
+} as any)
 const AuthedOSlugReviewRoute = AuthedOSlugReviewRouteImport.update({
   id: '/review',
   path: '/review',
@@ -114,6 +133,11 @@ const AuthedOSlugSettingsRoute = AuthedOSlugSettingsRouteImport.update({
 const AuthedOSlugUploadRoute = AuthedOSlugUploadRouteImport.update({
   id: '/upload',
   path: '/upload',
+  getParentRoute: () => AuthedOSlugRoute,
+} as any)
+const AuthedOSlugUsageRoute = AuthedOSlugUsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
   getParentRoute: () => AuthedOSlugRoute,
 } as any)
 const AuthedOSlugWebhooksRoute = AuthedOSlugWebhooksRouteImport.update({
@@ -156,11 +180,15 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof AuthedOnboardingRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/o/$slug': typeof AuthedOSlugRouteWithChildren
+  '/admin/': typeof AuthedAdminIndexRoute
+  '/admin/orgs/$orgId': typeof AuthedAdminOrgsOrgIdRoute
   '/o/$slug/api-keys': typeof AuthedOSlugApiKeysRoute
   '/o/$slug/billing': typeof AuthedOSlugBillingRoute
+  '/o/$slug/quality': typeof AuthedOSlugQualityRoute
   '/o/$slug/review': typeof AuthedOSlugReviewRoute
   '/o/$slug/settings': typeof AuthedOSlugSettingsRoute
   '/o/$slug/upload': typeof AuthedOSlugUploadRoute
+  '/o/$slug/usage': typeof AuthedOSlugUsageRoute
   '/o/$slug/webhooks': typeof AuthedOSlugWebhooksRoute
   '/o/$slug/': typeof AuthedOSlugIndexRoute
   '/o/$slug/documents/$documentId': typeof AuthedOSlugDocumentsDocumentIdRoute
@@ -178,11 +206,15 @@ export interface FileRoutesByTo {
   '/onboarding': typeof AuthedOnboardingRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/': typeof AuthedIndexRoute
+  '/admin': typeof AuthedAdminIndexRoute
+  '/admin/orgs/$orgId': typeof AuthedAdminOrgsOrgIdRoute
   '/o/$slug/api-keys': typeof AuthedOSlugApiKeysRoute
   '/o/$slug/billing': typeof AuthedOSlugBillingRoute
+  '/o/$slug/quality': typeof AuthedOSlugQualityRoute
   '/o/$slug/review': typeof AuthedOSlugReviewRoute
   '/o/$slug/settings': typeof AuthedOSlugSettingsRoute
   '/o/$slug/upload': typeof AuthedOSlugUploadRoute
+  '/o/$slug/usage': typeof AuthedOSlugUsageRoute
   '/o/$slug/webhooks': typeof AuthedOSlugWebhooksRoute
   '/o/$slug': typeof AuthedOSlugIndexRoute
   '/o/$slug/documents/$documentId': typeof AuthedOSlugDocumentsDocumentIdRoute
@@ -203,11 +235,15 @@ export interface FileRoutesById {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/o/$slug': typeof AuthedOSlugRouteWithChildren
+  '/_authed/admin/': typeof AuthedAdminIndexRoute
+  '/_authed/admin/orgs/$orgId': typeof AuthedAdminOrgsOrgIdRoute
   '/_authed/o/$slug/api-keys': typeof AuthedOSlugApiKeysRoute
   '/_authed/o/$slug/billing': typeof AuthedOSlugBillingRoute
+  '/_authed/o/$slug/quality': typeof AuthedOSlugQualityRoute
   '/_authed/o/$slug/review': typeof AuthedOSlugReviewRoute
   '/_authed/o/$slug/settings': typeof AuthedOSlugSettingsRoute
   '/_authed/o/$slug/upload': typeof AuthedOSlugUploadRoute
+  '/_authed/o/$slug/usage': typeof AuthedOSlugUsageRoute
   '/_authed/o/$slug/webhooks': typeof AuthedOSlugWebhooksRoute
   '/_authed/o/$slug/': typeof AuthedOSlugIndexRoute
   '/_authed/o/$slug/documents/$documentId': typeof AuthedOSlugDocumentsDocumentIdRoute
@@ -228,11 +264,15 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/invitations/accept'
     | '/o/$slug'
+    | '/admin/'
+    | '/admin/orgs/$orgId'
     | '/o/$slug/api-keys'
     | '/o/$slug/billing'
+    | '/o/$slug/quality'
     | '/o/$slug/review'
     | '/o/$slug/settings'
     | '/o/$slug/upload'
+    | '/o/$slug/usage'
     | '/o/$slug/webhooks'
     | '/o/$slug/'
     | '/o/$slug/documents/$documentId'
@@ -250,11 +290,15 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/invitations/accept'
     | '/'
+    | '/admin'
+    | '/admin/orgs/$orgId'
     | '/o/$slug/api-keys'
     | '/o/$slug/billing'
+    | '/o/$slug/quality'
     | '/o/$slug/review'
     | '/o/$slug/settings'
     | '/o/$slug/upload'
+    | '/o/$slug/usage'
     | '/o/$slug/webhooks'
     | '/o/$slug'
     | '/o/$slug/documents/$documentId'
@@ -274,11 +318,15 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/_authed/'
     | '/_authed/o/$slug'
+    | '/_authed/admin/'
+    | '/_authed/admin/orgs/$orgId'
     | '/_authed/o/$slug/api-keys'
     | '/_authed/o/$slug/billing'
+    | '/_authed/o/$slug/quality'
     | '/_authed/o/$slug/review'
     | '/_authed/o/$slug/settings'
     | '/_authed/o/$slug/upload'
+    | '/_authed/o/$slug/usage'
     | '/_authed/o/$slug/webhooks'
     | '/_authed/o/$slug/'
     | '/_authed/o/$slug/documents/$documentId'
@@ -369,11 +417,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InvitationsAcceptRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/admin/': {
+      id: '/_authed/admin/'
+      path: '/admin'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthedAdminIndexRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/o/$slug': {
       id: '/_authed/o/$slug'
       path: '/o/$slug'
       fullPath: '/o/$slug'
       preLoaderRoute: typeof AuthedOSlugRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/orgs/$orgId': {
+      id: '/_authed/admin/orgs/$orgId'
+      path: '/admin/orgs/$orgId'
+      fullPath: '/admin/orgs/$orgId'
+      preLoaderRoute: typeof AuthedAdminOrgsOrgIdRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/o/$slug/': {
@@ -397,6 +459,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOSlugBillingRouteImport
       parentRoute: typeof AuthedOSlugRoute
     }
+    '/_authed/o/$slug/quality': {
+      id: '/_authed/o/$slug/quality'
+      path: '/quality'
+      fullPath: '/o/$slug/quality'
+      preLoaderRoute: typeof AuthedOSlugQualityRouteImport
+      parentRoute: typeof AuthedOSlugRoute
+    }
     '/_authed/o/$slug/review': {
       id: '/_authed/o/$slug/review'
       path: '/review'
@@ -416,6 +485,13 @@ declare module '@tanstack/react-router' {
       path: '/upload'
       fullPath: '/o/$slug/upload'
       preLoaderRoute: typeof AuthedOSlugUploadRouteImport
+      parentRoute: typeof AuthedOSlugRoute
+    }
+    '/_authed/o/$slug/usage': {
+      id: '/_authed/o/$slug/usage'
+      path: '/usage'
+      fullPath: '/o/$slug/usage'
+      preLoaderRoute: typeof AuthedOSlugUsageRouteImport
       parentRoute: typeof AuthedOSlugRoute
     }
     '/_authed/o/$slug/webhooks': {
@@ -459,9 +535,11 @@ declare module '@tanstack/react-router' {
 interface AuthedOSlugRouteChildren {
   AuthedOSlugApiKeysRoute: typeof AuthedOSlugApiKeysRoute
   AuthedOSlugBillingRoute: typeof AuthedOSlugBillingRoute
+  AuthedOSlugQualityRoute: typeof AuthedOSlugQualityRoute
   AuthedOSlugReviewRoute: typeof AuthedOSlugReviewRoute
   AuthedOSlugSettingsRoute: typeof AuthedOSlugSettingsRoute
   AuthedOSlugUploadRoute: typeof AuthedOSlugUploadRoute
+  AuthedOSlugUsageRoute: typeof AuthedOSlugUsageRoute
   AuthedOSlugWebhooksRoute: typeof AuthedOSlugWebhooksRoute
   AuthedOSlugIndexRoute: typeof AuthedOSlugIndexRoute
   AuthedOSlugDocumentsDocumentIdRoute: typeof AuthedOSlugDocumentsDocumentIdRoute
@@ -473,9 +551,11 @@ interface AuthedOSlugRouteChildren {
 const AuthedOSlugRouteChildren: AuthedOSlugRouteChildren = {
   AuthedOSlugApiKeysRoute: AuthedOSlugApiKeysRoute,
   AuthedOSlugBillingRoute: AuthedOSlugBillingRoute,
+  AuthedOSlugQualityRoute: AuthedOSlugQualityRoute,
   AuthedOSlugReviewRoute: AuthedOSlugReviewRoute,
   AuthedOSlugSettingsRoute: AuthedOSlugSettingsRoute,
   AuthedOSlugUploadRoute: AuthedOSlugUploadRoute,
+  AuthedOSlugUsageRoute: AuthedOSlugUsageRoute,
   AuthedOSlugWebhooksRoute: AuthedOSlugWebhooksRoute,
   AuthedOSlugIndexRoute: AuthedOSlugIndexRoute,
   AuthedOSlugDocumentsDocumentIdRoute: AuthedOSlugDocumentsDocumentIdRoute,
@@ -493,6 +573,8 @@ interface AuthedRouteChildren {
   AuthedOnboardingRoute: typeof AuthedOnboardingRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedOSlugRoute: typeof AuthedOSlugRouteWithChildren
+  AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
+  AuthedAdminOrgsOrgIdRoute: typeof AuthedAdminOrgsOrgIdRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -500,6 +582,8 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedOnboardingRoute: AuthedOnboardingRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedOSlugRoute: AuthedOSlugRouteWithChildren,
+  AuthedAdminIndexRoute: AuthedAdminIndexRoute,
+  AuthedAdminOrgsOrgIdRoute: AuthedAdminOrgsOrgIdRoute,
 }
 
 const AuthedRouteWithChildren =
