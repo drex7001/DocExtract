@@ -435,7 +435,7 @@ page (M9).
 
 ## Phase 4 — Commercial & insight
 
-### M8 Billing (`ee/`) ✅ (branch `m8-billing`)
+### M8 Billing (`ee/`) ✅ (branch `m8-billing`, PR #14)
 
 Decisions: D-018, D-037 (kickoff: BYO storage on Scale + Enterprise, Paddle checkout on its own page, annual billing
 with monthly page grants, upgrades now / downgrades at renewal, the `fake` billing provider), D-038 (build notes).
