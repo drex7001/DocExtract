@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from docextract import clock, ratelimit
 from docextract.auth import emails
+from docextract.billing import maintenance as billing_maintenance
 from docextract.extractions import retention
 from docextract.logs import get_logger
 from docextract.observability import metrics
@@ -141,7 +142,9 @@ async def process_extraction(context: JobContext, org_id: str, extraction_id: st
 async def purge_retention(timestamp: int) -> int:
     """Files and result data past each organization's retention period are purged (§8.3, D-033)."""
     res = resources()
-    return await retention.purge_expired(res.db, res.blob_store, now=clock.utcnow())
+    return await retention.purge_expired(
+        res.db, res.blob_store, now=clock.utcnow(), apply_plans=res.settings.billing_enabled
+    )
 
 
 @procrastinate_app.periodic(cron="17 * * * *", periodic_id="sweep-orphan-blobs")
@@ -189,8 +192,43 @@ async def run_template_test(org_id: str, test_id: str) -> None:
     name="system.purge_template_tests", queue=QUEUE_MAINTENANCE, queueing_lock="purge-template-tests"
 )
 async def purge_template_tests(timestamp: int) -> int:
-    """Test-run data is kept 24 h (SECURITY DEFINER, migration 0007)."""
-    async with resources().db.sessionmaker() as session, session.begin():
-        purged = await template_testing.purge_old(session, clock.utcnow())
+    """Test-run data is kept 24 h; runs abandoned by their worker are failed and their credits released
+    (SECURITY DEFINER, migrations 0007/0008)."""
+    res = resources()
+    now = clock.utcnow()
+    await template_testing.fail_abandoned(res.db, res.credits, now)
+    async with res.db.sessionmaker() as session, session.begin():
+        purged = await template_testing.purge_old(session, now)
     log.info("template_tests_purged", count=purged)
     return purged
+
+
+@procrastinate_app.periodic(cron="7 * * * *", periodic_id="sweep-credits")
+@procrastinate_app.task(name="billing.sweep_credits", queue=QUEUE_MAINTENANCE, queueing_lock="sweep-credits")
+async def sweep_credits(timestamp: int) -> int:
+    """Grant each organization's current credit period (Free's monthly pages on the signup anniversary, D-018;
+    annual plans' monthly pages) and write off expired credits. Nothing without billing."""
+    res = resources()
+    if not res.settings.billing_enabled:
+        return 0
+    return (await billing_maintenance.sweep_credits(res.db, clock.utcnow())).organizations
+
+
+@procrastinate_app.periodic(cron="15 2 * * *", periodic_id="check-credit-ledger")
+@procrastinate_app.task(name="billing.check_ledger", queue=QUEUE_MAINTENANCE, queueing_lock="check-credit-ledger")
+async def check_credit_ledger(timestamp: int) -> int:
+    """The nightly ledger invariant check (§14.4): returns the number of organizations with a violation."""
+    res = resources()
+    if not res.settings.billing_enabled:
+        return 0
+    return len((await billing_maintenance.check_ledger(res.db, clock.utcnow())).organizations)
+
+
+@procrastinate_app.periodic(cron="45 3 * * *", periodic_id="reconcile-billing")
+@procrastinate_app.task(name="billing.reconcile", queue=QUEUE_MAINTENANCE, queueing_lock="reconcile-billing")
+async def reconcile_billing(timestamp: int) -> int:
+    """Re-read the payment provider's subscriptions and fix drift (§14.1); returns how many changed."""
+    res = resources()
+    if not res.billing.enabled:
+        return 0
+    return (await res.billing.reconcile(res.db, clock.utcnow())).changed

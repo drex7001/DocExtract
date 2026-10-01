@@ -4,6 +4,7 @@ from docextract import ratelimit as _ratelimit  # noqa: F401
 from docextract.analytics import models as _analytics  # noqa: F401
 from docextract.audit import models as _audit  # noqa: F401
 from docextract.auth import models as _auth  # noqa: F401
+from docextract.billing import models as _billing  # noqa: F401
 from docextract.db.base import Base
 from docextract.extractions import models as _extractions  # noqa: F401
 from docextract.llm import models as _llm  # noqa: F401

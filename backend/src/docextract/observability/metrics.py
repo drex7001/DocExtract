@@ -98,6 +98,19 @@ WEBHOOK_LATENCY = Histogram(
     registry=REGISTRY,
 )
 
+LEDGER_VIOLATIONS = Gauge(
+    "docextract_credit_ledger_violations",
+    "Organizations whose credit ledger broke an invariant at the last nightly check, by kind.",
+    ["kind"],
+    registry=REGISTRY,
+)
+BILLING_EVENTS = Counter(
+    "docextract_billing_events_total",
+    "Payment provider events by outcome (processed, ignored, unmatched, duplicate).",
+    ["outcome"],
+    registry=REGISTRY,
+)
+
 _BREAKER_VALUES = {"closed": 0, "half_open": 1, "open": 2}
 _started: set[int] = set()
 

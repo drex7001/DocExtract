@@ -2,7 +2,8 @@
 template, review mode, escalation, classification fallback and the templates auto-classification may pick
 (D-035; read by the pipeline, `pipeline/engine.py`) — and the retention period (§8.3, D-033): files and
 result data are purged `retention_days` after upload, 30 by default; self-hosted organizations may keep
-documents forever (`null`). Reading needs `org:read`, changing `org:update` (audited).
+documents forever (`null`); with billing the plan caps it (Free 7 days … Scale 180, §14.2) and automatic
+classification needs a plan with `auto_classify`. Reading needs `org:read`, changing `org:update` (audited).
 
 Stored in `organizations.settings`: `{"processing": {...}, "retention_days": 30 | null}`; an absent
 `retention_days` means the default.
@@ -19,9 +20,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from docextract.audit.service import record
 from docextract.auth.deps import OrgContext, app_settings, client_ip, require_permission
 from docextract.auth.permissions import Permission
+from docextract.billing.entitlements import entitlements
 from docextract.config import Settings
 from docextract.errors import APIError
-from docextract.extractions.retention import RETENTION_DEFAULT_DAYS, RETENTION_MAX_DAYS, retention_days
+from docextract.extractions.retention import (
+    RETENTION_DEFAULT_DAYS,
+    RETENTION_MAX_DAYS,
+    configured_days,
+    retention_days,
+)
 from docextract.orgs.models import Organization
 from docextract.pipeline.engine import ProcessingOptions
 from docextract.templates.service import AUTO, default_template_key, resolve_template
@@ -84,6 +91,7 @@ async def _read(session: AsyncSession, org: OrgContext, app: Settings) -> OrgSet
     assert organization is not None
     stored = organization.settings or {}
     options = ProcessingOptions.from_settings(stored)
+    cap = (await entitlements(session, app, org.org_id)).limit("retention_days")
     return OrgSettingsOut(
         processing=ProcessingSettings(
             default_template=await default_template_key(session, org.org_id),
@@ -92,7 +100,12 @@ async def _read(session: AsyncSession, org: OrgContext, app: Settings) -> OrgSet
             classify_fallback=options.classify_fallback,
             classify_templates=list(options.classify_templates) if options.classify_templates is not None else None,
         ),
-        retention=RetentionSettings(days=retention_days(stored), allow_forever=app.deployment_mode == "selfhost"),
+        retention=RetentionSettings(
+            days=retention_days(stored, cap),
+            default_days=min(RETENTION_DEFAULT_DAYS, cap or RETENTION_DEFAULT_DAYS),
+            max_days=cap or RETENTION_MAX_DAYS,
+            allow_forever=app.deployment_mode == "selfhost" and not app.billing_enabled,
+        ),
     )
 
 
@@ -117,6 +130,7 @@ async def get_org_settings(org: Reader, app: AppSettings) -> OrgSettingsOut:
 async def update_org_settings(body: OrgSettingsIn, request: Request, org: Admin, app: AppSettings) -> OrgSettingsOut:
     changes: dict[str, Any] = {}
     async with org.session() as session:
+        ent = await entitlements(session, app, org.org_id)
         organization = await session.get(Organization, org.org_id, with_for_update=True)
         assert organization is not None
         stored: dict[str, Any] = dict(organization.settings or {})
@@ -124,6 +138,8 @@ async def update_org_settings(body: OrgSettingsIn, request: Request, org: Admin,
             processing = dict(stored.get("processing") or {})
             update = body.processing.model_dump(exclude_unset=True, exclude_none=True)
             key = update.get("default_template")
+            if key == AUTO or body.processing.classify_templates is not None:
+                ent.require("auto_classify")
             if key is not None and key != AUTO and await resolve_template(session, key) is None:
                 raise APIError(404, "template_not_found", f"No published template `{key}`.", field="default_template")
             update.pop("classify_templates", None)
@@ -136,9 +152,20 @@ async def update_org_settings(body: OrgSettingsIn, request: Request, org: Admin,
                 del processing["classify_templates"]  # absent: every template
             stored["processing"] = processing
         if "retention_days" in body.model_fields_set:
-            if body.retention_days is None and app.deployment_mode != "selfhost":
+            if body.retention_days is None and (app.deployment_mode != "selfhost" or app.billing_enabled):
                 raise APIError(400, "invalid_request", "Choose a retention period in days.", field="retention_days")
-            if retention_days(stored) != body.retention_days or "retention_days" not in stored:
+            cap = ent.limit("retention_days")
+            if body.retention_days is not None and cap is not None and body.retention_days > cap:
+                raise APIError(
+                    403,
+                    "plan_limit_reached",
+                    f"The {ent.plan_name} plan keeps documents at most {cap} days. Upgrade for longer retention.",
+                    limit_name="retention_days",
+                    limit=cap,
+                    used=body.retention_days,
+                    plan=ent.plan_key,
+                )
+            if configured_days(stored) != body.retention_days or "retention_days" not in stored:
                 stored["retention_days"] = changes["retention_days"] = body.retention_days
         if changes:
             organization.settings = stored  # a new dict: JSONB columns are not mutation-tracked

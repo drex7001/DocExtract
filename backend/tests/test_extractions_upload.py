@@ -426,7 +426,7 @@ async def test_credit_reservation_happens_before_the_row(
 ) -> None:
     from docextract.billing.credits import InsufficientCreditsError, NoopCredits
 
-    async def refuse(self: NoopCredits, session: Any, *, org_id: Any, extraction_id: Any, pages: int) -> None:
+    async def refuse(self: NoopCredits, session: Any, *, org_id: Any, charge: Any, pages: int) -> None:
         raise InsufficientCreditsError(pages, 1)
 
     monkeypatch.setattr(NoopCredits, "reserve", refuse)

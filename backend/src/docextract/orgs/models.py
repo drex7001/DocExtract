@@ -20,7 +20,11 @@ class Organization(UUIDv7PrimaryKey, CreatedAt, Base):
 
     name: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(63), unique=True)
-    plan_id: Mapped[uuid.UUID | None]  # FK to plans added in M8
+    # The plan in force when billing is on (NULL: Free), kept by the subscription mirror or set by an operator.
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("plans.id"))
+    # Operator overrides on top of the plan (Enterprise contracts, §14.3): `included_pages`, `limits` (merged),
+    # `features` (replaces the plan's), `monthly_price_usd` (revenue reporting).
+    plan_overrides: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     settings: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     storage_config_id: Mapped[uuid.UUID | None]  # FK to storage_configs added in M10
 

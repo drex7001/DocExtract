@@ -465,10 +465,14 @@ version = "0.1.0"
 source = { editable = "ee" }
 dependencies = [
     { name = "docextract" },
+    { name = "httpx" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "docextract", editable = "backend" }]
+requires-dist = [
+    { name = "docextract", editable = "backend" },
+    { name = "httpx", specifier = ">=0.28" },
+]
 
 [[package]]
 name = "docstring-parser"

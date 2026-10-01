@@ -89,7 +89,18 @@ class Settings(BaseSettings):
     # Endpoint browsers reach for presigned URLs when it differs from the one the API uses (D-014).
     storage_public_endpoint: str | None = None
 
-    billing_provider: Literal["none", "paddle"] = "none"
+    # Billing (§14, D-018, D-037). `none` (every self-hosted instance): no plans, nothing limited. `paddle` (cloud
+    # only, from ee/): plans, entitlements and the credit ledger, subscriptions mirrored from Paddle. `fake`
+    # (development and E2E; cloud refuses it): the same plans and ledger, purchases complete on a local page.
+    billing_provider: Literal["none", "fake", "paddle"] = "none"
+    # Plans, prices and limits (default: billing/plans.yaml); upserted into `plans` by `docextract migrate`.
+    plans_file: Path | None = None
+    paddle_environment: Literal["sandbox", "production"] = "sandbox"
+    paddle_api_key: SecretStr | None = None
+    # The secret of the Paddle notification destination (verifies `Paddle-Signature`).
+    paddle_webhook_secret: SecretStr | None = None
+    # Paddle.js client-side token (public; the checkout page sends it to browsers).
+    paddle_client_token: str | None = None
     # `ses` is Amazon SES through its SMTP endpoint (D-018); `console` logs messages (development).
     email_backend: Literal["smtp", "ses", "console"] = "console"
     email_from: str | None = None  # default: DocExtract <no-reply@PUBLIC_BASE_URL host>
@@ -123,7 +134,7 @@ class Settings(BaseSettings):
     llm_pricing_file: Path | None = None
     # Canned answers of the Fake provider (<dir>/<case>/document.* + fake.json); default: eval/seed.
     fake_llm_dir: Path | None = SEED_FIXTURES_DIR
-    # Extractions of one organization processed at the same time (plans set this from M8, §12.4).
+    # Extractions of one organization processed at the same time (§12.4); with billing, the plan's `concurrency`.
     pipeline_org_concurrency: int = Field(default=10, ge=1, le=1000)
     telemetry_enabled: bool = False  # no-op until an endpoint is chosen (D-019)
     # Webhook receivers on private / loopback networks and plain http:// (a self-hosted ERP on the LAN, D-031).
@@ -233,6 +244,17 @@ class Settings(BaseSettings):
                     raise ValueError(f"{ENV_PREFIX}{name.upper()} is a development value; not allowed in cloud mode")
         if self.deployment_mode == "cloud" and self.webhook_allow_private_networks:
             raise ValueError(f"{ENV_PREFIX}WEBHOOK_ALLOW_PRIVATE_NETWORKS is not allowed in cloud mode")
+        if self.billing_provider == "fake" and self.deployment_mode == "cloud":
+            raise ValueError(f"{ENV_PREFIX}BILLING_PROVIDER=fake is for development; not allowed in cloud mode")
+        if self.billing_provider == "paddle":
+            if self.deployment_mode != "cloud":
+                raise ValueError(
+                    f"{ENV_PREFIX}BILLING_PROVIDER=paddle needs {ENV_PREFIX}DEPLOYMENT_MODE=cloud "
+                    "(Paddle billing comes with ee/)"
+                )
+            for name in ("paddle_api_key", "paddle_webhook_secret", "paddle_client_token"):
+                if getattr(self, name) is None:
+                    raise ValueError(f"{ENV_PREFIX}{name.upper()} is required when {ENV_PREFIX}BILLING_PROVIDER=paddle")
         if self.rate_limit_backend == "valkey" and self.valkey_url is None:
             raise ValueError(f"{ENV_PREFIX}VALKEY_URL is required when {ENV_PREFIX}RATE_LIMIT_BACKEND=valkey")
         if self.email_backend in ("smtp", "ses") and not self.smtp_host:
@@ -251,6 +273,11 @@ class Settings(BaseSettings):
     def uses_dev_insecure_secrets(self) -> bool:
         secrets = (self.secret_key, self.encryption_master_key)
         return any(s is not None and s.get_secret_value().startswith(DEV_INSECURE_PREFIX) for s in secrets)
+
+    @property
+    def billing_enabled(self) -> bool:
+        """Plans, entitlements and the credit ledger apply (a billing provider is configured)."""
+        return self.billing_provider != "none"
 
     @property
     def public_origin(self) -> str:

@@ -207,7 +207,8 @@ export interface paths {
     /**
      * Register
      * @description Create an account and email a verification link. An existing address gets a notice instead;
-     *     the response is the same either way. Registration creates no organization (onboarding does).
+     *     the response is the same either way. Registration creates no organization (onboarding does). With billing,
+     *     one address may sign up `SIGNUPS_PER_IP_PER_DAY` times a day (the free tier's abuse guard, §14.2).
      */
     post: operations["register"];
     delete?: never;
@@ -558,7 +559,7 @@ export interface paths {
     };
     /**
      * Get Current Org
-     * @description The organization named by `X-DocExtract-Org`, with the caller's role and permissions.
+     * @description The organization named by `X-DocExtract-Org`, with the caller's role and permissions (and its plan).
      */
     get: operations["getCurrentOrg"];
     put?: never;
@@ -972,6 +973,163 @@ export interface paths {
     get: operations["getOverview"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Billing */
+    get: operations["getBilling"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/ledger": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Ledger
+     * @description Every credit entry, newest first.
+     */
+    get: operations["listCreditLedger"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/checkout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start Checkout
+     * @description A checkout for a first subscription; the plan applies once the provider confirms the payment.
+     */
+    post: operations["startCheckout"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/topup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start Topup
+     * @description A checkout for the current plan's top-up pack.
+     */
+    post: operations["startTopup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/portal": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Portal
+     * @description The provider's customer portal: payment method and invoices.
+     */
+    post: operations["openBillingPortal"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/change-plan": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change Plan
+     * @description Upgrades apply at once (charged prorated); downgrades at the next renewal (D-037).
+     */
+    post: operations["changePlan"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel Subscription
+     * @description Cancel at the end of the current period; the organization then returns to the Free plan.
+     */
+    post: operations["cancelSubscription"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resume Subscription
+     * @description Keep the subscription after all (undo a scheduled cancellation).
+     */
+    post: operations["resumeSubscription"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1544,6 +1702,32 @@ export interface components {
       /** Next Cursor */
       next_cursor: string | null;
     };
+    /** BillingInfo */
+    BillingInfo: {
+      /**
+       * Enabled
+       * @description Plans, credits and the Billing page apply on this instance.
+       */
+      enabled: boolean;
+      /**
+       * Provider
+       * @description `paddle`, or `fake` in development.
+       */
+      provider: string | null;
+    };
+    /** BillingOut */
+    BillingOut: {
+      /** Provider */
+      provider: string;
+      plan: components["schemas"]["EntitlementsOut"];
+      subscription: components["schemas"]["SubscriptionOut"] | null;
+      credits: components["schemas"]["CreditsOut"];
+      /**
+       * Plans
+       * @description Plans that can be bought here, cheapest first.
+       */
+      plans: components["schemas"]["PlanOut"][];
+    };
     /** ChangePasswordIn */
     ChangePasswordIn: {
       /** Current Password */
@@ -1711,6 +1895,36 @@ export interface components {
        */
       secret: string;
     };
+    /** CreditsOut */
+    CreditsOut: {
+      /**
+       * Balance
+       * @description Pages that can still be used.
+       */
+      balance: number;
+      /**
+       * Period Start
+       * Format: date-time
+       */
+      period_start: string;
+      /**
+       * Period End
+       * Format: date-time
+       */
+      period_end: string;
+      /** Included Pages */
+      included_pages: number;
+      /**
+       * Used Pages
+       * @description Pages charged in the current credit period.
+       */
+      used_pages: number;
+      /**
+       * Lots
+       * @description Credits with pages left, the soonest to expire first.
+       */
+      lots: components["schemas"]["LotOut"][];
+    };
     /** CurrentOrgOut */
     CurrentOrgOut: {
       /** Id */
@@ -1722,6 +1936,8 @@ export interface components {
       role: components["schemas"]["Role"];
       /** Permissions */
       permissions: string[];
+      /** @description The plan's features and limits when billing is on; null: nothing is limited. */
+      plan?: components["schemas"]["EntitlementsOut"] | null;
     };
     /** DailyCounts */
     DailyCounts: {
@@ -2019,6 +2235,16 @@ export interface components {
       /** Email */
       email: string;
     };
+    /** EntitlementsOut */
+    EntitlementsOut: {
+      /** Plan */
+      plan: string;
+      /** Plan Name */
+      plan_name: string;
+      /** Features */
+      features: string[];
+      limits: components["schemas"]["PlanLimitsOut"];
+    };
     /** ErrorBody */
     ErrorBody: {
       /** Code */
@@ -2297,6 +2523,42 @@ export interface components {
        */
       escalate: boolean;
     };
+    /** LedgerEntryOut */
+    LedgerEntryOut: {
+      /** Id */
+      id: string;
+      /** Type */
+      type: string;
+      /** Pages */
+      pages: number;
+      /**
+       * Document Id
+       * @description The document the pages were for (`ext_…`).
+       */
+      document_id: string | null;
+      /** Run */
+      run: number | null;
+      /** Template Test Id */
+      template_test_id: string | null;
+      /** Reference */
+      reference: string | null;
+      /** Note */
+      note: string | null;
+      /** Expires At */
+      expires_at: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /** LedgerPage */
+    LedgerPage: {
+      /** Items */
+      items: components["schemas"]["LedgerEntryOut"][];
+      /** Next Cursor */
+      next_cursor: string | null;
+    };
     /** LibraryTemplate */
     LibraryTemplate: {
       /** Key */
@@ -2427,6 +2689,27 @@ export interface components {
       status: "ok" | "totp_required";
       user?: components["schemas"]["UserOut"] | null;
     };
+    /** LotOut */
+    LotOut: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "grant" | "topup" | "adjust";
+      /** Pages */
+      pages: number;
+      /** Remaining */
+      remaining: number;
+      /** Expires At */
+      expires_at: string | null;
+      /** Note */
+      note: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
     /** MemberOut */
     MemberOut: {
       /** Id */
@@ -2476,6 +2759,7 @@ export interface components {
       /** Oidc Providers */
       oidc_providers: components["schemas"]["OIDCProviderInfo"][];
       llm: components["schemas"]["LLMInfo"];
+      billing: components["schemas"]["BillingInfo"];
     };
     /**
      * MultiplyEqualsRule
@@ -2633,6 +2917,64 @@ export interface components {
       /** Unlimited */
       unlimited: boolean;
     };
+    /** PlanChoice */
+    PlanChoice: {
+      /** Plan */
+      plan: string;
+      /**
+       * Interval
+       * @default month
+       * @enum {string}
+       */
+      interval: "month" | "year";
+    };
+    /** PlanLimitsOut */
+    PlanLimitsOut: {
+      /** Members */
+      members: number | null;
+      /** Custom Templates */
+      custom_templates: number | null;
+      /** Retention Days */
+      retention_days: number | null;
+      /** Concurrency */
+      concurrency: number | null;
+      /** Requests Per Min */
+      requests_per_min: number | null;
+      /** Uploads Per Min */
+      uploads_per_min: number | null;
+    };
+    /** PlanOut */
+    PlanOut: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Tier */
+      tier: number;
+      /** Monthly Price Usd */
+      monthly_price_usd: string;
+      /** Annual Price Usd */
+      annual_price_usd: string | null;
+      /** Included Pages */
+      included_pages: number;
+      /** Topup Pages */
+      topup_pages: number | null;
+      /** Topup Price Usd */
+      topup_price_usd: string | null;
+      /** Features */
+      features: string[];
+      limits: components["schemas"]["PlanLimitsOut"];
+      /**
+       * Monthly
+       * @description Can be bought monthly here.
+       */
+      monthly: boolean;
+      /**
+       * Annual
+       * @description Can be bought annually here.
+       */
+      annual: boolean;
+    };
     /** ProcessingSettings */
     ProcessingSettings: {
       /**
@@ -2726,6 +3068,11 @@ export interface components {
     RecoveryCodesOut: {
       /** Recovery Codes */
       recovery_codes: string[];
+    };
+    /** RedirectOut */
+    RedirectOut: {
+      /** Url */
+      url: string;
     };
     /** RegexRule */
     RegexRule: {
@@ -2924,6 +3271,29 @@ export interface components {
       user: components["schemas"]["UserOut"] | null;
       /** Csrf Token */
       csrf_token: string;
+    };
+    /** SubscriptionOut */
+    SubscriptionOut: {
+      /** Status */
+      status: string;
+      /**
+       * Interval
+       * @enum {string}
+       */
+      interval: "month" | "year";
+      /** Plan */
+      plan: string;
+      /**
+       * Scheduled Plan
+       * @description A downgrade that starts at the next renewal.
+       */
+      scheduled_plan: string | null;
+      /** Current Period Start */
+      current_period_start: string | null;
+      /** Current Period End */
+      current_period_end: string | null;
+      /** Cancel At Period End */
+      cancel_at_period_end: boolean;
     };
     /**
      * SumEqualsRule
@@ -6097,6 +6467,274 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Overview"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getBilling: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BillingOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listCreditLedger: {
+    parameters: {
+      query?: {
+        /** @description `next_cursor` of the previous page */
+        cursor?: string | null;
+        limit?: number;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LedgerPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  startCheckout: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanChoice"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RedirectOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  startTopup: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RedirectOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  openBillingPortal: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RedirectOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  changePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanChoice"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BillingOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  cancelSubscription: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BillingOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  resumeSubscription: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BillingOut"];
         };
       };
       /** @description Validation Error */

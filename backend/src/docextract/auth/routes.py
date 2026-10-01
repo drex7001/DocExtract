@@ -116,10 +116,22 @@ class RegisterIn(BaseModel):
     password: str = Field(max_length=1024)
 
 
+SIGNUPS_PER_IP_PER_DAY = 10
+
+
 @router.post("/register", status_code=202, operation_id="register", dependencies=[Depends(ip_rate_limit("auth"))])
 async def register(body: RegisterIn, request: Request, db: Db) -> Accepted:
     """Create an account and email a verification link. An existing address gets a notice instead;
-    the response is the same either way. Registration creates no organization (onboarding does)."""
+    the response is the same either way. Registration creates no organization (onboarding does). With billing,
+    one address may sign up `SIGNUPS_PER_IP_PER_DAY` times a day (the free tier's abuse guard, §14.2)."""
+    settings: Settings = request.app.state.settings
+    if settings.billing_enabled:
+        limiter: RateLimiter = request.app.state.rate_limiter
+        daily = await limiter.hit(
+            f"ip:signup-day:{client_ip(request) or 'unknown'}", limit=SIGNUPS_PER_IP_PER_DAY, window_s=86_400
+        )
+        if not daily.allowed:
+            raise rate_limited(daily)
     email = normalize_email(body.email)
     check_password_policy(body.password)
     password_hash = hash_password(body.password)  # always, so timing doesn't reveal existing accounts

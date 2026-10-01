@@ -35,6 +35,7 @@ from docextract.auth.deps import OrgContext, client_ip, require_permission
 from docextract.auth.models import ApiKey
 from docextract.auth.permissions import Permission
 from docextract.auth.schemas import Done
+from docextract.billing.entitlements import entitlements, job_priority
 from docextract.errors import APIError
 from docextract.extractions import actions, export, service
 from docextract.extractions.models import STATUSES, Extraction, ExtractionResult
@@ -728,6 +729,9 @@ async def rerun_document(extraction_id: str, body: RerunIn, request: Request, or
     if body.template == AUTO and body.version is not None:
         raise APIError(400, "invalid_request", "`version` needs an explicit template key.", field="version")
     async with org.session() as session:
+        ent = await entitlements(session, request.app.state.settings, org.org_id)
+        if body.template == AUTO:
+            ent.require("auto_classify")
         extraction = await actions.load(session, _decode(extraction_id), for_update=True)
         template = None if body.template == AUTO else await _resolve(session, body.template, body.version)
         await actions.rerun(
@@ -739,6 +743,7 @@ async def rerun_document(extraction_id: str, body: RerunIn, request: Request, or
             route=body.route,
             actor=_actor(request, org),
             now=clock.utcnow(),
+            priority=job_priority(ent),
         )
         return await _detail(session, extraction)
 
@@ -748,6 +753,7 @@ async def delete_document(extraction_id: str, request: Request, org: Deleter) ->
     await actions.delete(
         org.session,
         request.app.state.blob_store,
+        request.app.state.credits,
         org_id=org.org_id,
         extraction_id=_decode(extraction_id),
         actor=_actor(request, org),

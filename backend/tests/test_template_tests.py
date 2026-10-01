@@ -15,6 +15,7 @@ from sqlalchemy import func, select, text
 from docextract import clock
 from docextract.analytics.models import UsageDaily
 from docextract.auth.permissions import Role
+from docextract.billing.credits import NoopCredits
 from docextract.db.engine import Database
 from docextract.extractions.models import Extraction, ExtractionResult
 from docextract.ids import decode_public_id
@@ -202,8 +203,8 @@ async def test_a_test_that_never_finishes_is_failed(
     world = await make_world(make_client, admin_db)
     ext = await setup(world, app_db)
     queued = await start(world, ext)
-    async with app_db.sessionmaker() as session, session.begin():
-        await testing.purge_old(session, clock.utcnow() + timedelta(hours=3))
+    assert await testing.fail_abandoned(app_db, NoopCredits(), clock.utcnow()) == 0
+    assert await testing.fail_abandoned(app_db, NoopCredits(), clock.utcnow() + timedelta(hours=3)) >= 1
     abandoned = (await world.get(f"/org/templates/invoice_po/tests/{queued['id']}")).json()
     assert (abandoned["status"], abandoned["billed_pages"]) == ("failed", 0)
     assert abandoned["error"]["code"] == "extraction_failed"

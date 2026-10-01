@@ -20,6 +20,7 @@ from docextract.audit.service import record
 from docextract.auth.deps import OrgContext, client_ip, require_permission
 from docextract.auth.permissions import Permission
 from docextract.auth.schemas import Done
+from docextract.billing.entitlements import entitlements
 from docextract.config import Settings
 from docextract.errors import APIError
 from docextract.ids import InvalidPublicIdError, decode_public_id, encode_public_id, uuid7
@@ -276,6 +277,7 @@ async def create_endpoint(body: CreateWebhookEndpointIn, request: Request, org: 
     secret = new_secret()
     endpoint_id = uuid7()
     async with org.session() as session:
+        (await entitlements(session, request.app.state.settings, org.org_id)).require("webhooks")
         count = (await session.execute(select(func.count()).select_from(WebhookEndpoint))).scalar_one()
         if count >= service.MAX_ENDPOINTS_PER_ORG:
             raise APIError(400, "invalid_request", f"At most {service.MAX_ENDPOINTS_PER_ORG} webhook endpoints.")
@@ -339,6 +341,7 @@ async def update_endpoint(
         if body.events is not None:
             row.events = _events(body.events)
         if body.enabled is True and not row.enabled:
+            (await entitlements(session, request.app.state.settings, org.org_id)).require("webhooks")
             row.enabled, row.consecutive_failures, row.disabled_at, row.disabled_reason = True, 0, None, None
         elif body.enabled is False and row.enabled:
             row.enabled, row.disabled_at, row.disabled_reason = False, now, "manual"

@@ -3,7 +3,8 @@
 Per organization, per minute: every `/v1` request counts against the org bucket (120), uploads also
 against the upload bucket (30); `GET /v1/extractions/{id}` counts only against its own larger polling
 bucket (600), so clients waiting on `Retry-After: 3` don't starve their other calls. Requests without a
-valid API key count against the client IP (20). Limits come from settings (plan-adjustable in M8).
+valid API key count against the client IP (20). Limits come from settings; with billing a plan (or an operator
+override) may set `requests_per_min` / `uploads_per_min` instead.
 
 The most restrictive bucket of a request is reported in `RateLimit-Limit`, `RateLimit-Remaining` and
 `RateLimit-Reset` on every `/v1` response, errors included (`RateLimitHeadersMiddleware`).
@@ -19,6 +20,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from docextract.auth.deps import client_ip
+from docextract.billing.entitlements import EntitlementsCache
 from docextract.config import Settings
 from docextract.errors import APIError
 from docextract.ratelimit import RateLimiter, RateLimitResult
@@ -46,12 +48,18 @@ def _too_many(result: RateLimitResult) -> APIError:
 async def enforce_org_limits(request: Request, org_id: uuid.UUID, bucket: Bucket) -> None:
     settings: Settings = request.app.state.settings
     limiter: RateLimiter = request.app.state.rate_limiter
+    per_min, uploads = settings.rate_limit_org_per_min, settings.rate_limit_uploads_per_min
+    if settings.billing_enabled and bucket != "poll":
+        cache: EntitlementsCache = request.app.state.entitlements_cache
+        ent = await cache.get(request.app.state.db, settings, org_id)
+        per_min = ent.limit("requests_per_min") or per_min
+        uploads = ent.limit("uploads_per_min") or uploads
     if bucket == "poll":
         checks = [("poll", settings.rate_limit_poll_per_min)]
     elif bucket == "upload":
-        checks = [("all", settings.rate_limit_org_per_min), ("upload", settings.rate_limit_uploads_per_min)]
+        checks = [("all", per_min), ("upload", uploads)]
     else:
-        checks = [("all", settings.rate_limit_org_per_min)]
+        checks = [("all", per_min)]
     for name, limit in checks:
         result = await limiter.hit(f"v1:{name}:{org_id}", limit=limit, window_s=WINDOW_S)
         _record(request, result)

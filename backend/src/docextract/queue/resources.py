@@ -1,5 +1,5 @@
 """Per-process resources for task code: settings, the app-role database, the email backend, the
-platform blob store, credits, the job queue and the LLM runtime (router, providers, breakers).
+platform blob store, credits and billing, the job queue and the LLM runtime (router, providers, breakers).
 
 Opened by `run_worker` for the lifetime of a worker (including the embedded worker of `docextract
 all`). Task functions call `resources()`; tests open `worker_resources()` themselves. The LLM runtime
@@ -14,11 +14,13 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from docextract.billing.credits import Credits, credits_for
+from docextract.billing.service import BillingService, open_billing
 from docextract.config import Settings
 from docextract.db.engine import Database, app_database
 from docextract.email.backends import EmailBackend, backend_for
 from docextract.llm.breakers import PostgresBreakerStore
 from docextract.llm.runtime import LLMRuntime, open_runtime
+from docextract.plugins import load_plugins
 from docextract.queue.jobqueue import JobQueue, ProcrastinateJobQueue
 from docextract.security.envelope import Keyring
 from docextract.storage import BlobStore, open_blob_store
@@ -32,6 +34,7 @@ class WorkerResources:
     keyring: Keyring
     blob_store: BlobStore
     credits: Credits
+    billing: BillingService
     job_queue: JobQueue
     llm: LLMRuntime
 
@@ -54,6 +57,7 @@ async def worker_resources(
     blob_store: BlobStore | None = None,
     llm: LLMRuntime | None = None,
     job_queue: JobQueue | None = None,
+    billing: BillingService | None = None,
 ) -> AsyncIterator[WorkerResources]:
     global _current
     owns_db = db is None
@@ -66,6 +70,7 @@ async def worker_resources(
         keyring=Keyring.from_settings(settings),
         blob_store=blob_store or open_blob_store(settings),
         credits=credits_for(settings),
+        billing=billing or open_billing(settings, load_plugins(settings)),
         job_queue=job_queue or ProcrastinateJobQueue(),
         llm=llm or open_runtime(settings, store=PostgresBreakerStore(database)),
     )
@@ -76,5 +81,7 @@ async def worker_resources(
         _current = previous
         if owns_llm:
             await opened.llm.aclose()
+        if billing is None:
+            await opened.billing.aclose()
         if owns_db:
             await opened.db.dispose()

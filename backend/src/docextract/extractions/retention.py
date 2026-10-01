@@ -33,9 +33,8 @@ BATCH = 200
 MAX_PER_RUN = 2000
 
 
-def retention_days(settings: dict[str, Any]) -> int | None:
-    """An organization's retention period from its settings; None: kept forever. Mirrors the SQL of
-    `retention_due_extractions()`."""
+def configured_days(settings: dict[str, Any]) -> int | None:
+    """The retention period an organization chose (default 30); None: kept forever."""
     if "retention_days" not in settings:
         return RETENTION_DEFAULT_DAYS
     value = settings["retention_days"]
@@ -46,12 +45,24 @@ def retention_days(settings: dict[str, Any]) -> int | None:
     return RETENTION_DEFAULT_DAYS
 
 
-async def _due(db: Database, now: datetime, limit: int) -> list[tuple[uuid.UUID, uuid.UUID]]:
+def retention_days(settings: dict[str, Any], cap: int | None = None) -> int | None:
+    """The retention period in force: the organization's choice, at most the plan's `retention_days` (`cap`,
+    with billing; Free keeps documents 7 days). Mirrors the SQL of `retention_due_extractions()`."""
+    days = configured_days(settings)
+    if cap is None:
+        return days
+    return cap if days is None else min(days, cap)
+
+
+async def _due(db: Database, now: datetime, limit: int, apply_plans: bool) -> list[tuple[uuid.UUID, uuid.UUID]]:
     async with db.sessionmaker() as session, session.begin():
         rows = (
             await session.execute(
-                text("SELECT organization_id, extraction_id FROM retention_due_extractions(:days, :now, :limit)"),
-                {"days": RETENTION_DEFAULT_DAYS, "now": now, "limit": limit},
+                text(
+                    "SELECT organization_id, extraction_id "
+                    "FROM retention_due_extractions(:days, :now, :limit, :apply_plans)"
+                ),
+                {"days": RETENTION_DEFAULT_DAYS, "now": now, "limit": limit, "apply_plans": apply_plans},
             )
         ).all()
     return [(row.organization_id, row.extraction_id) for row in rows]
@@ -81,11 +92,12 @@ async def purge_one(db: Database, store: BlobStore, org_id: uuid.UUID, extractio
     return True
 
 
-async def purge_expired(db: Database, store: BlobStore, *, now: datetime) -> int:
-    """Purge what is due, up to `MAX_PER_RUN` extractions; stops early when storage is unavailable."""
+async def purge_expired(db: Database, store: BlobStore, *, now: datetime, apply_plans: bool = False) -> int:
+    """Purge what is due, up to `MAX_PER_RUN` extractions; stops early when storage is unavailable. With billing
+    (`apply_plans`) the plans' retention limits apply too."""
     purged = 0
     while purged < MAX_PER_RUN:
-        due = await _due(db, now, BATCH)
+        due = await _due(db, now, BATCH, apply_plans)
         if not due:
             break
         progressed = 0

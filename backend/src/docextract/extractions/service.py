@@ -1,7 +1,7 @@
 """Extraction persistence. Every function runs inside the caller's tenant-scoped transaction
 (`tenant_session`), so RLS confines it to one organization.
 
-`insert_extraction` writes the row, reserves credits, records the idempotency key and enqueues
+`insert_extraction` writes the row, reserves credits (run 1), records the idempotency key and enqueues
 `process_extraction` in one transaction (ARCHITECTURE.md §9): a crash can't leave a row without a
 job or a job without a row.
 """
@@ -9,14 +9,14 @@ job or a job without a row.
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from docextract.billing.credits import Credits
+from docextract.billing.credits import Charge, Credits
 from docextract.errors import APIError
 from docextract.extractions.models import Extraction, ExtractionResult, IdempotencyKey
 from docextract.extractions.wire import search_text
@@ -96,17 +96,19 @@ class NewExtraction:
 
 
 async def insert_extraction(
-    session: AsyncSession, *, new: NewExtraction, credits: Credits, job_queue: JobQueue, now: datetime
+    session: AsyncSession,
+    *,
+    new: NewExtraction,
+    credits: Credits,
+    job_queue: JobQueue,
+    now: datetime,
+    priority: int = 0,
 ) -> Extraction:
     # Imported here: the task module imports the whole queue app, which imports this package.
     from docextract.queue.tasks import process_extraction
 
-    billed = 0
     if new.mode == "test":
         await check_test_key_cap(session, new.org_id, new.reserved_pages, now)
-    else:
-        await credits.reserve(session, org_id=new.org_id, extraction_id=new.id, pages=new.reserved_pages)
-        billed = new.reserved_pages
     extraction = Extraction(
         id=new.id,
         organization_id=new.org_id,
@@ -127,12 +129,14 @@ async def insert_extraction(
         search_text=search_text(new.file_name, None, None),
         meta_data=new.metadata,
         webhook_url=new.webhook_url,
-        billed_pages=billed,
+        billed_pages=new.reserved_pages if new.mode == "live" else 0,
         queued_at=now,
         created_at=now,
     )
     session.add(extraction)
     await session.flush()
+    if new.mode == "live":
+        await credits.reserve(session, org_id=new.org_id, charge=Charge.extraction(new.id, 1), pages=new.reserved_pages)
     if new.idempotency_key is not None:
         # An expired record still holds the (org, key) slot until the purge task runs: free it.
         await session.execute(
@@ -149,7 +153,8 @@ async def insert_extraction(
             )
         )
         await session.flush()  # a concurrent duplicate key fails here (unique per org)
-    await job_queue.defer_in_tx(session, job_for(process_extraction, org_id=str(new.org_id), extraction_id=str(new.id)))
+    job = job_for(process_extraction, org_id=str(new.org_id), extraction_id=str(new.id))
+    await job_queue.defer_in_tx(session, replace(job, priority=priority))
     return extraction
 
 

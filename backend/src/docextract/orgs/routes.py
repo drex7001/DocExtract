@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,13 +30,22 @@ from docextract.auth.passwords import check_password_policy, hash_password
 from docextract.auth.permissions import Permission, Role, can_assign_role, permissions_for
 from docextract.auth.schemas import Done, TokenIn, UserOut
 from docextract.auth.service import find_user_id_by_email, new_user, normalize_email, start_session, user_public_id
+from docextract.billing import ledger
+from docextract.billing.entitlements import Entitlements, entitlements
+from docextract.billing.internal_routes import EntitlementsOut, entitlements_out
 from docextract.config import Settings
 from docextract.db.engine import Database
 from docextract.db.rls import scoped_session, tenant_session
 from docextract.errors import APIError
 from docextract.ids import InvalidPublicIdError, decode_public_id, encode_public_id, uuid7
 from docextract.orgs.models import Invitation, Membership, Organization
-from docextract.orgs.service import create_organization, ensure_not_last_owner, validate_slug
+from docextract.orgs.service import (
+    create_organization,
+    ensure_no_other_free_org,
+    ensure_not_last_owner,
+    seats_used,
+    validate_slug,
+)
 from docextract.queue.jobqueue import JobQueue, job_for
 from docextract.queue.tasks import send_invitation_email
 from docextract.security.tokens import token_hash
@@ -74,19 +83,27 @@ class OrgOut(BaseModel):
 
 class CurrentOrgOut(OrgOut):
     permissions: list[str]
+    plan: EntitlementsOut | None = Field(
+        default=None, description="The plan's features and limits when billing is on; null: nothing is limited."
+    )
 
 
 def _org_out(org_id: uuid.UUID, slug: str, name: str, role: str) -> OrgOut:
     return OrgOut(id=encode_public_id("org", org_id), slug=slug, name=name, role=Role(role))
 
 
-def _current_org_out(org: OrgContext, *, slug: str, name: str) -> CurrentOrgOut:
+async def _current_org_out(org: OrgContext, settings: Settings, *, slug: str, name: str) -> CurrentOrgOut:
+    plan = None
+    if settings.billing_enabled:
+        async with org.session() as session:
+            plan = entitlements_out(await entitlements(session, settings, org.org_id))
     return CurrentOrgOut(
         id=encode_public_id("org", org.org_id),
         slug=slug,
         name=name,
         role=org.role,
         permissions=permissions_for(org.role),
+        plan=plan,
     )
 
 
@@ -111,17 +128,22 @@ class CreateOrgIn(BaseModel):
 
 
 @router.post("/orgs", status_code=201, operation_id="createOrg")
-async def create_org(body: CreateOrgIn, request: Request, auth: CurrentUser, db: Db) -> OrgOut:
+async def create_org(body: CreateOrgIn, request: Request, auth: CurrentUser, db: Db, settings: AppSettings) -> OrgOut:
+    if settings.billing_enabled:
+        await ensure_no_other_free_org(db, auth.user.id)
     organization = await create_organization(
         db, owner_id=auth.user.id, name=body.name, slug=body.slug, ip=client_ip(request)
     )
+    if settings.billing_enabled:  # the Free plan's first monthly pages (D-018)
+        async with tenant_session(db, organization.id) as session:
+            await ledger.ensure_period_grant(session, organization.id, clock.utcnow())
     return _org_out(organization.id, organization.slug, organization.name, Role.OWNER)
 
 
 @router.get("/org", operation_id="getCurrentOrg")
-async def get_current_org(org: OrgReader) -> CurrentOrgOut:
-    """The organization named by `X-DocExtract-Org`, with the caller's role and permissions."""
-    return _current_org_out(org, slug=org.slug, name=org.name)
+async def get_current_org(org: OrgReader, settings: AppSettings) -> CurrentOrgOut:
+    """The organization named by `X-DocExtract-Org`, with the caller's role and permissions (and its plan)."""
+    return await _current_org_out(org, settings, slug=org.slug, name=org.name)
 
 
 class UpdateOrgIn(BaseModel):
@@ -130,7 +152,9 @@ class UpdateOrgIn(BaseModel):
 
 
 @router.patch("/org", operation_id="updateCurrentOrg")
-async def update_current_org(body: UpdateOrgIn, request: Request, org: OrgAdmin) -> CurrentOrgOut:
+async def update_current_org(
+    body: UpdateOrgIn, request: Request, org: OrgAdmin, settings: AppSettings
+) -> CurrentOrgOut:
     new_slug = validate_slug(body.slug) if body.slug is not None else None
     changes: dict[str, str] = {}
     try:
@@ -154,7 +178,7 @@ async def update_current_org(body: UpdateOrgIn, request: Request, org: OrgAdmin)
             slug, name = organization.slug, organization.name
     except IntegrityError:
         raise APIError(409, "slug_taken", "That URL is already taken. Choose another.", field="slug") from None
-    return _current_org_out(org, slug=slug, name=name)
+    return await _current_org_out(org, settings, slug=slug, name=name)
 
 
 # --- members -----------------------------------------------------------------------------------
@@ -341,6 +365,11 @@ async def create_invitation(body: CreateInvitationIn, request: Request, org: Mem
         ).scalar_one_or_none()
         if pending is not None and pending.expires_at > now:
             raise APIError(409, "invitation_exists", "That person already has a pending invitation. Resend it instead.")
+        ent = await entitlements(session, request.app.state.settings, org.org_id)
+        if ent.limit("members") is not None:
+            ent.check_limit(
+                "members", await seats_used(session, org.org_id, now), what="members (pending invitations count)"
+            )
         if pending is not None:  # expired: replace it
             await session.delete(pending)
             await session.flush()
@@ -473,11 +502,22 @@ class AcceptedInvitation(BaseModel):
     user: UserOut | None = None
 
 
-async def _join(session: AsyncSession, invitation: Invitation, user_id: uuid.UUID, ip: str | None) -> None:
+async def _join(
+    session: AsyncSession, invitation: Invitation, user_id: uuid.UUID, ip: str | None, ent: Entitlements
+) -> None:
     """Add the membership (unless it exists) and mark the invitation accepted, exactly once."""
     fresh = await session.get(Invitation, invitation.id, with_for_update=True)
     if fresh is None or fresh.accepted_at is not None:
         raise APIError(400, "invalid_token", "This invitation has already been accepted.")
+    if ent.limit("members") is not None:  # the plan may have shrunk since the invitation was sent
+        members = (
+            await session.execute(
+                select(func.count())
+                .select_from(Membership)
+                .where(Membership.organization_id == invitation.organization_id)
+            )
+        ).scalar_one()
+        ent.check_limit("members", members, what="members")
     already = (
         await session.execute(
             select(Membership.id).where(
@@ -510,7 +550,8 @@ async def accept_invitation(body: TokenIn, request: Request, auth: CurrentUser, 
             f"This invitation is for {invitation.email}. Sign in with that account to accept it.",
         )
     async with scoped_session(db, org_id=invitation.organization_id, user_id=auth.user.id) as session:
-        await _join(session, invitation, auth.user.id, client_ip(request))
+        ent = await entitlements(session, request.app.state.settings, invitation.organization_id)
+        await _join(session, invitation, auth.user.id, client_ip(request), ent)
     return AcceptedInvitation(
         organization=_org_out(organization.id, organization.slug, organization.name, invitation.role)
     )
@@ -542,6 +583,7 @@ async def accept_invitation_as_new_user(
     user_id = uuid7()
     try:
         async with scoped_session(db, org_id=invitation.organization_id, user_id=user_id) as session:
+            ent = await entitlements(session, settings, invitation.organization_id)
             user = new_user(
                 user_id,
                 email=invitation.email,
@@ -554,7 +596,7 @@ async def accept_invitation_as_new_user(
             await record(
                 session, "user.registered", organization_id=None, actor_user_id=user_id, meta={"via": "invitation"}
             )
-            await _join(session, invitation, user_id, client_ip(request))
+            await _join(session, invitation, user_id, client_ip(request), ent)
             auth_user = await start_session(session, response, settings, request, user, method="invitation")
     except IntegrityError:
         raise APIError(409, "account_exists", _ACCOUNT_EXISTS) from None

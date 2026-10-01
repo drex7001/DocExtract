@@ -13,7 +13,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from docextract.analytics import rollups
 from docextract.audit.service import record
-from docextract.billing.credits import Credits, InsufficientCreditsError
+from docextract.billing.credits import Charge, Credits, InsufficientCreditsError
 from docextract.errors import APIError
 from docextract.extractions import service
 from docextract.extractions.models import RUNNING_STATUSES, Extraction, ExtractionResult
@@ -178,6 +178,7 @@ async def rerun(
     route: LlmRoute,
     actor: Actor,
     now: datetime,
+    priority: int = 0,
 ) -> None:
     """Queue a new run of the extraction (row-locked by the caller) with `template` (None: classify, `auto`)."""
     # Imported here: the task module imports the whole queue app, which imports this package.
@@ -195,7 +196,12 @@ async def rerun(
         await service.check_test_key_cap(session, extraction.organization_id, pages, now)
     else:
         try:
-            await credits.reserve(session, org_id=extraction.organization_id, extraction_id=extraction.id, pages=pages)
+            await credits.reserve(
+                session,
+                org_id=extraction.organization_id,
+                charge=Charge.extraction(extraction.id, extraction.run + 1),
+                pages=pages,
+            )
         except InsufficientCreditsError as exc:
             raise APIError(
                 402,
@@ -223,10 +229,8 @@ async def rerun(
     extraction.approved_at = None
     extraction.approved_by = None
     extraction.search_text = search_text(extraction.file_name, None, None)
-    await job_queue.defer_in_tx(
-        session,
-        job_for(process_extraction, org_id=str(extraction.organization_id), extraction_id=str(extraction.id)),
-    )
+    job = job_for(process_extraction, org_id=str(extraction.organization_id), extraction_id=str(extraction.id))
+    await job_queue.defer_in_tx(session, replace(job, priority=priority))
     await _audit(
         session,
         "extraction.rerun",
@@ -249,6 +253,7 @@ async def rerun(
 async def delete(
     open_session: SessionFactory,
     store: BlobStore,
+    credits: Credits,
     *,
     org_id: uuid.UUID,
     extraction_id: uuid.UUID,
@@ -256,7 +261,8 @@ async def delete(
     now: datetime,
 ) -> Extraction:
     """Purge the stored files, then the results (a metadata tombstone stays, D-026). Opens its own
-    transactions: storage is emptied between them, so nothing is left pointing at deleted files."""
+    transactions: storage is emptied between them, so nothing is left pointing at deleted files. A document
+    deleted before its run finished is not charged: the run's reservation is released (§14.4)."""
     async with open_session() as session:
         extraction = await load(session, extraction_id)
     try:
@@ -266,6 +272,9 @@ async def delete(
         raise APIError(503, "storage_unavailable", "Storage is temporarily unavailable. Retry later.") from None
     async with open_session() as session:
         extraction = await load(session, extraction_id, for_update=True)
+        if extraction.status in RUNNING_STATUSES and extraction.mode == "live":
+            await credits.release(session, org_id=org_id, charge=Charge.extraction(extraction.id, extraction.run))
+            extraction.billed_pages = max(0, extraction.billed_pages - (extraction.page_count or 1))
         await service.tombstone(session, extraction, now)
         await _audit(session, "extraction.deleted", extraction, actor)
     return extraction

@@ -102,14 +102,19 @@ async def default_template_key(session: AsyncSession, org_id: uuid.UUID) -> str:
     configured = processing.get("default_template") if isinstance(processing, dict) else None
     if isinstance(configured, str) and configured:
         return configured
-    builtin_default = (
+    return await builtin_default_key(session) or AUTO
+
+
+async def builtin_default_key(session: AsyncSession) -> str | None:
+    """The platform default template (the built-in marked default, D-026)."""
+    found: str | None = (
         await session.execute(
             select(Template.key).where(
                 Template.organization_id.is_(None), Template.is_default.is_(True), Template.archived_at.is_(None)
             )
         )
     ).scalar_one_or_none()
-    return builtin_default or AUTO
+    return found
 
 
 async def list_templates(session: AsyncSession) -> list[ResolvedTemplate]:

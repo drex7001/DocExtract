@@ -1,10 +1,10 @@
-"""Credits hook (ARCHITECTURE.md §14.4). An upload reserves its pages before the job is enqueued, in the
-same transaction; the pipeline commits the actual page count when the extraction finishes, or releases
-the reservation when it fails — in its persist transaction (M4). The credit ledger itself arrives in M8
-(core `billing/`, D-018).
+"""Credits hook (ARCHITECTURE.md §14.4). An upload (or a re-run, or a template test run) reserves its pages in
+the transaction that enqueues the work; the pipeline commits the actual page count when the run finishes, or
+releases the reservation when it fails — in its persist transaction. Reservations are keyed per run (`Charge`).
 
-`NoopCredits` (`BILLING_PROVIDER=none`, every self-host): unlimited, nothing recorded beyond the
-extraction's `billed_pages`, and usage is reported per calendar month UTC (D-014).
+`NoopCredits` (`BILLING_PROVIDER=none`, every self-host): unlimited, nothing recorded beyond the extraction's
+`billed_pages`, and usage is reported per calendar month UTC (D-014). With billing on, `LedgerCredits`
+(`billing/ledger.py`, D-018/D-037) keeps the append-only credit ledger.
 """
 
 from __future__ import annotations
@@ -30,6 +30,24 @@ class InsufficientCreditsError(Exception):
 
 
 @dataclass(frozen=True)
+class Charge:
+    """What pages are reserved for: one run of an extraction (a re-run reserves again, D-033), or one template
+    test run on a sample document (D-035)."""
+
+    extraction_id: uuid.UUID
+    run: int | None = None
+    template_test_id: uuid.UUID | None = None
+
+    @classmethod
+    def extraction(cls, extraction_id: uuid.UUID, run: int) -> Charge:
+        return cls(extraction_id=extraction_id, run=run)
+
+    @classmethod
+    def template_test(cls, extraction_id: uuid.UUID, test_id: uuid.UUID) -> Charge:
+        return cls(extraction_id=extraction_id, template_test_id=test_id)
+
+
+@dataclass(frozen=True)
 class UsageSummary:
     period_start: datetime
     period_end: datetime
@@ -40,17 +58,17 @@ class UsageSummary:
 
 
 class Credits(Protocol):
-    async def reserve(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID, pages: int) -> None:
-        """Reserve `pages` for the extraction inside the caller's transaction; raises
-        InsufficientCreditsError when the balance can't cover them."""
+    async def reserve(self, session: AsyncSession, *, org_id: uuid.UUID, charge: Charge, pages: int) -> None:
+        """Reserve `pages` for the run inside the caller's transaction; raises InsufficientCreditsError when the
+        balance can't cover them."""
         ...
 
-    async def commit(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID, pages: int) -> None:
-        """Charge `pages` for a finished extraction, settling its reservation."""
+    async def commit(self, session: AsyncSession, *, org_id: uuid.UUID, charge: Charge, pages: int) -> None:
+        """Charge `pages` for a finished run, settling its reservation."""
         ...
 
-    async def release(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID) -> None:
-        """Return a failed extraction's reservation (failures are never charged)."""
+    async def release(self, session: AsyncSession, *, org_id: uuid.UUID, charge: Charge) -> None:
+        """Return a failed run's reservation (failures are never charged)."""
         ...
 
     async def usage(self, session: AsyncSession, *, org_id: uuid.UUID, now: datetime) -> UsageSummary: ...
@@ -83,13 +101,13 @@ async def pages_used(session: AsyncSession, org_id: uuid.UUID, start: datetime, 
 
 
 class NoopCredits:
-    async def reserve(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID, pages: int) -> None:
+    async def reserve(self, session: AsyncSession, *, org_id: uuid.UUID, charge: Charge, pages: int) -> None:
         return None
 
-    async def commit(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID, pages: int) -> None:
+    async def commit(self, session: AsyncSession, *, org_id: uuid.UUID, charge: Charge, pages: int) -> None:
         return None
 
-    async def release(self, session: AsyncSession, *, org_id: uuid.UUID, extraction_id: uuid.UUID) -> None:
+    async def release(self, session: AsyncSession, *, org_id: uuid.UUID, charge: Charge) -> None:
         return None
 
     async def usage(self, session: AsyncSession, *, org_id: uuid.UUID, now: datetime) -> UsageSummary:
@@ -99,9 +117,8 @@ class NoopCredits:
 
 
 def credits_for(settings: Settings) -> Credits:
-    if settings.billing_provider == "none":
+    if not settings.billing_enabled:
         return NoopCredits()
-    raise ValueError(
-        f"DOCEXTRACT_BILLING_PROVIDER={settings.billing_provider} is not available in this version "
-        "(the credit ledger arrives with billing, M8); use `none`"
-    )
+    from docextract.billing.ledger import LedgerCredits  # the ledger imports this module
+
+    return LedgerCredits()

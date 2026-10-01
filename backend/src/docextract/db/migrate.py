@@ -1,6 +1,7 @@
 """Programmatic Alembic (`docextract migrate`, doctor, tests). Always runs as the admin role.
 
-`migrate` = schema upgrade + upsert of the built-in templates (`templates/builtin/*.json`, §11).
+`migrate` = schema upgrade + upsert of the built-in templates (`templates/builtin/*.json`, §11) and of the
+plans (`billing/plans.yaml`, §14.2).
 
 Migrations are forward-only. The app role's name comes from DOCEXTRACT_DATABASE_URL and is passed
 to revisions (grants, default privileges) through `config.attributes["app_role"]`.
@@ -20,6 +21,7 @@ from docextract.config import Settings
 from docextract.db.engine import admin_database
 
 if TYPE_CHECKING:
+    from docextract.billing.plans import PlanSyncReport
     from docextract.templates.builtins import SyncReport
 
 
@@ -82,12 +84,19 @@ async def check_models_match_schema(settings: Settings) -> None:
 
 
 async def migrate(settings: Settings) -> SyncReport:
-    """What `docextract migrate` does: upgrade the schema, then upsert the built-in templates."""
+    """What `docextract migrate` does: upgrade the schema, then upsert the built-in templates and the plans."""
+    report, _ = await migrate_with_plans(settings)
+    return report
+
+
+async def migrate_with_plans(settings: Settings) -> tuple[SyncReport, PlanSyncReport]:
+    from docextract.billing.plans import load_plans, sync_plans
     from docextract.templates.builtins import sync_builtin_templates
 
+    plans = load_plans(settings.plans_file)  # a broken plans file stops before the schema changes
     await upgrade_to_head(settings)
     db = admin_database(settings, use_pool=False)
     try:
-        return await sync_builtin_templates(db, settings.templates_dir)
+        return await sync_builtin_templates(db, settings.templates_dir), await sync_plans(db, plans)
     finally:
         await db.dispose()

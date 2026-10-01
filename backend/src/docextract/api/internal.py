@@ -16,6 +16,8 @@ from docextract.auth import account_routes, api_key_routes, oidc_routes
 from docextract.auth import routes as auth_routes
 from docextract.auth.csrf import csrf_protect
 from docextract.auth.oidc import configured_providers
+from docextract.billing import internal_routes as billing_routes
+from docextract.billing.service import BillingService
 from docextract.extractions import dashboard as document_routes
 from docextract.llm.config import LLMStatus
 from docextract.orgs import routes as org_routes
@@ -40,6 +42,11 @@ class LLMInfo(BaseModel):
     escalate: bool = Field(description="An `escalate` route is configured (re-runs may use it).")
 
 
+class BillingInfo(BaseModel):
+    enabled: bool = Field(description="Plans, credits and the Billing page apply on this instance.")
+    provider: str | None = Field(description="`paddle`, or `fake` in development.")
+
+
 class MetaResponse(BaseModel):
     """Instance facts the SPA needs before login (edition badge, banners, sign-in buttons)."""
 
@@ -50,12 +57,14 @@ class MetaResponse(BaseModel):
     plugins: list[str]
     oidc_providers: list[OIDCProviderInfo]
     llm: LLMInfo
+    billing: BillingInfo
 
 
 @router.get("/meta", operation_id="getMeta")
 async def get_meta(request: Request) -> MetaResponse:
     registry: PluginRegistry = request.app.state.plugins
     status: LLMStatus = request.app.state.llm_status
+    billing: BillingService = request.app.state.billing
     return MetaResponse(
         version=__version__,
         edition=registry.edition,
@@ -66,6 +75,7 @@ async def get_meta(request: Request) -> MetaResponse:
             for provider in configured_providers(registry.settings).values()
         ],
         llm=LLMInfo(fake=status.fake, escalate=status.escalate),
+        billing=BillingInfo(enabled=billing.enabled, provider=billing.provider.name if billing.provider else None),
     )
 
 
@@ -78,6 +88,7 @@ router.include_router(audit_routes.router)
 router.include_router(webhook_routes.router)
 router.include_router(org_settings_routes.router)
 router.include_router(analytics_routes.router)
+router.include_router(billing_routes.router)
 router.include_router(template_routes.router)
 router.include_router(template_authoring_routes.router)
 router.include_router(document_routes.router)

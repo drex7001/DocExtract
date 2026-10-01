@@ -36,6 +36,7 @@ from starlette.responses import Response
 from docextract import clock, jsonutil
 from docextract.auth.api_keys import ApiKeyContext
 from docextract.billing.credits import Credits, InsufficientCreditsError
+from docextract.billing.entitlements import Entitlements, entitlements, job_priority
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
 from docextract.errors import APIError
@@ -56,7 +57,13 @@ from docextract.queue.jobqueue import JobQueue
 from docextract.responses import DecimalJSONResponse
 from docextract.storage.base import BlobStore, StorageUnavailableError
 from docextract.storage.keys import extraction_prefix, original_key
-from docextract.templates.service import AUTO, ResolvedTemplate, default_template_key, resolve_template
+from docextract.templates.service import (
+    AUTO,
+    ResolvedTemplate,
+    builtin_default_key,
+    default_template_key,
+    resolve_template,
+)
 from docextract.webhooks import ssrf
 from docextract.webhooks.service import has_default_endpoint
 
@@ -318,10 +325,17 @@ async def _read_form(
     return form, received
 
 
-async def _resolve(session: AsyncSession, org_id: uuid.UUID, form: UploadForm) -> tuple[str, ResolvedTemplate | None]:
+async def _resolve(
+    session: AsyncSession, org_id: uuid.UUID, form: UploadForm, ent: Entitlements
+) -> tuple[str, ResolvedTemplate | None]:
     if form.template_version is not None and form.template in (None, AUTO):
         raise _invalid("`template_version` needs an explicit `template` key.")
+    if form.template == AUTO:
+        ent.require("auto_classify")
     key = form.template or await default_template_key(session, org_id)
+    if key == AUTO and not ent.has("auto_classify"):
+        # An `auto` default kept from a plan that had automatic classification: the built-in default instead.
+        key = await builtin_default_key(session) or AUTO
     if key == AUTO:
         return AUTO, None
     template = await resolve_template(session, key, form.template_version)
@@ -406,7 +420,10 @@ async def create_from_upload(request: Request, uploader: Uploader) -> Response:
 
         try:
             async with tenant_session(db, org_id) as session:
-                template_key, template = await _resolve(session, org_id, form)
+                ent = await entitlements(session, app.state.settings, org_id)
+                template_key, template = await _resolve(session, org_id, form, ent)
+                if form.webhook_url is not None:
+                    ent.require("webhooks")
                 if form.webhook_url is not None and not await has_default_endpoint(session):
                     raise APIError(
                         400,
@@ -438,6 +455,7 @@ async def create_from_upload(request: Request, uploader: Uploader) -> Response:
                     credits=credits,
                     job_queue=job_queue,
                     now=now,
+                    priority=job_priority(ent),
                 )
         except InsufficientCreditsError as exc:
             raise APIError(

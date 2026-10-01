@@ -6,7 +6,7 @@ requires-python = ">=3.12,<3.13"
 license = { text = "LicenseRef-DocExtract-EE" }
 authors = [{ name = "DocExtract authors" }]
 readme = "README.md"
-dependencies = ["docextract"]
+dependencies = ["docextract", "httpx>=0.28"]
 
 [project.entry-points."docextract.plugins"]
 ee = "docextract_ee.plugin:register"
