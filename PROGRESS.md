@@ -502,7 +502,7 @@ licence; M11); operator credit adjustments and plan overrides UI (M9 tools; the 
 are summed on every reservation); no real Paddle sandbox run (no account) — the adapter follows Paddle Billing's
 documented API and is verified against mocked HTTP.
 
-### M9 Dashboards ✅ (branch `m9-dashboards`, stacked on `m8-billing`)
+### M9 Dashboards ✅ (branch `m9-dashboards`, PR #15, stacked on `m8-billing`)
 
 Decisions: D-039 (kickoff: operator actions audited in the organization's own log and the operator log), D-040
 (build notes).
