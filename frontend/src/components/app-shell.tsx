@@ -26,6 +26,7 @@ type OrgPath =
   | "/o/$slug/documents"
   | "/o/$slug/review"
   | "/o/$slug/upload"
+  | "/o/$slug/templates"
   | "/o/$slug/api-keys"
   | "/o/$slug/webhooks"
   | "/o/$slug/settings";
@@ -48,6 +49,12 @@ const sections: {
   { label: "Documents", to: "/o/$slug/documents", icon: FileText, permission: "documents:work" },
   { label: "Review queue", to: "/o/$slug/review", icon: Inbox, permission: "documents:work" },
   { label: "Upload", to: "/o/$slug/upload", icon: Upload, permission: "documents:work" },
+  {
+    label: "Templates",
+    to: "/o/$slug/templates",
+    icon: LayoutTemplate,
+    permission: "templates:read",
+  },
   { label: "API keys", to: "/o/$slug/api-keys", icon: KeyRound, permission: "api_keys:manage" },
   { label: "Webhooks", to: "/o/$slug/webhooks", icon: Webhook, permission: "webhooks:manage" },
   { label: "Settings", to: "/o/$slug/settings", icon: Settings, permission: "org:read" },
@@ -101,16 +108,6 @@ function OrgNav({ org, compact = false }: { org: CurrentOrg; compact?: boolean }
           {label}
         </Link>
       ))}
-      {!compact && (
-        <span
-          aria-disabled="true"
-          title="Coming with the templates builder"
-          className="flex cursor-not-allowed items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground/70"
-        >
-          <LayoutTemplate className="size-4" aria-hidden />
-          Templates
-        </span>
-      )}
     </>
   );
 }

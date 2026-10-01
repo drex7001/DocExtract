@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 
-import { api, type OrgSettings, orgHeader, unwrap } from "@/api/client";
+import { api, type OrgSettings, orgHeader, type TemplateSummary, unwrap } from "@/api/client";
 import { FormError, Notice } from "@/components/auth-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +31,73 @@ function useSaveSettings() {
   });
 }
 
+/** Which templates `template=auto` may pick (D-035): every published one, or a chosen few. */
+function ClassifyCandidates({
+  selected,
+  templates,
+  editable,
+}: {
+  selected: string[] | null;
+  templates: TemplateSummary[];
+  editable: boolean;
+}) {
+  const [some, setSome] = useState(selected !== null);
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">Automatic classification picks from</legend>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name="classify_scope"
+          value="all"
+          checked={!some}
+          disabled={!editable}
+          onChange={() => {
+            setSome(false);
+          }}
+        />
+        Every published template
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="radio"
+          name="classify_scope"
+          value="some"
+          checked={some}
+          disabled={!editable}
+          onChange={() => {
+            setSome(true);
+          }}
+        />
+        Only these templates
+      </label>
+      {some && (
+        <div
+          className="ml-6 flex flex-col gap-1"
+          role="group"
+          aria-label="Classification candidates"
+        >
+          {templates.map((template) => (
+            <label key={template.key} className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="classify_template"
+                value={template.key}
+                defaultChecked={selected === null || selected.includes(template.key)}
+                disabled={!editable}
+              />
+              {template.name} <code className="text-xs text-muted-foreground">{template.key}</code>
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Each template's description tells the classifier what it covers (Templates → Settings).
+      </p>
+    </fieldset>
+  );
+}
+
 /** Processing settings the pipeline reads (Appendix D → Settings → processing). */
 export function ProcessingCard() {
   const { slug, can } = useOrg();
@@ -44,6 +111,7 @@ export function ProcessingCard() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const reviewMode = formText(form, "review_mode");
+    const candidates = form.getAll("classify_template").filter((key) => typeof key === "string");
     save.mutate({
       processing: {
         default_template: formText(form, "default_template"),
@@ -53,6 +121,7 @@ export function ProcessingCard() {
           formText(form, "classify_fallback") === "not_a_document"
             ? "not_a_document"
             : "default_template",
+        classify_templates: formText(form, "classify_scope") === "some" ? candidates : null,
       },
     });
   }
@@ -122,6 +191,12 @@ export function ProcessingCard() {
                 </span>
               </span>
             </label>
+            <ClassifyCandidates
+              key={JSON.stringify(processing.classify_templates)}
+              selected={processing.classify_templates}
+              templates={templates.data ?? []}
+              editable={editable}
+            />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="classify_fallback">Automatic classification finds no template</Label>
               <NativeSelect

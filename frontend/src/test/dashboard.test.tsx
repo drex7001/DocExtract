@@ -47,7 +47,14 @@ describe("overview and navigation", () => {
     const links = within(nav)
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(links).toEqual(["Overview", "Documents", "Review queue", "Upload", "Settings"]);
+    expect(links).toEqual([
+      "Overview",
+      "Documents",
+      "Review queue",
+      "Upload",
+      "Templates",
+      "Settings",
+    ]);
   });
 
   it("warns while documents are answered by the Fake provider", async () => {
