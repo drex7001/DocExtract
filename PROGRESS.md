@@ -373,11 +373,47 @@ the credit ledger must key reservations per run (M8); a trigram index for docume
 storage / BYO LLM keys / security settings pages (M10); an email to admins when a webhook endpoint is auto-disabled
 (from M5).
 
-### M7 Templates UI ⬜
+### M7 Templates UI 🟡 (branch `m7-templates-ui`)
 
-- ⬜ Builder (field tree), rule editor, instructions, live portable-schema preview, test-on-sample
-- ⬜ Publish / versioning / set default, template gallery, duplicate built-ins, auto-classify
-- ⬜ All four built-in templates (invoice, credit note, receipt, purchase order)
+Decisions: D-035 (kickoff: google-re2 for regex rules, test-on-sample on an existing document charged like a re-run,
+template `description` + auto-classify candidate list).
+Exit: a developer builds a custom template in the dashboard — field tree, rules, instructions, description — sees
+problems and the portable schema live, tests the draft on one of the organization's documents, publishes immutable
+versions, makes it the default or an auto-classify candidate, and extracts with it through `/v1`; the four built-ins
+ship; regex rules cannot backtrack catastrophically.
+
+- ⬜ **Regex safety** — google-re2 (BSD-3-Clause): `regex` rules compiled with RE2 when a definition is parsed
+  (backreferences / lookarounds / oversized patterns rejected) and evaluated with RE2 (linear time).
+  *Proof: `test_rules.py` (a catastrophic pattern on long input returns at once, RE2-only syntax enforced, every
+  vector passes); `check_licences.py`, `test_supply_chain.py`.*
+- ⬜ **Template `description`** — optional, ≤ 300 characters, versioned (additive Appendix B.1 field), meta-schema
+  regenerated; the classifier reads it (falls back to the instructions). *Proof: `test_templates.py` (meta-schema
+  drift), `test_pipeline.py` (candidates and descriptions in the classification prompt).*
+- ⬜ **Built-ins** — `credit_note`, `receipt`, `purchase_order` beside `invoice`, all four with descriptions; synced by
+  `docextract migrate`. *Proof: `test_templates.py` (sync, portable compile), `test_schema_translate.py` (every
+  built-in), a seed case per built-in in `docextract eval --model fake:seed`.*
+- ⬜ **Migration 0007** — one draft per template, draft revision + `updated_at`, `template_tests` (RLS),
+  `llm_calls.template_test_id`, SECURITY DEFINER purge of test-run data after 24 h. *Proof: `test_migrations.py`,
+  `test_rls.py`.*
+- ⬜ **Authoring API** `/api/internal/org/templates` — library (the org's templates incl. archived + built-ins),
+  create (blank / duplicate), detail, save draft (revision-checked → 409), discard, compile preview (problems + portable
+  schema), publish (immutable version), version history, archive / restore; reads `templates:read`, writes
+  `templates:manage`; audited. *Proof: `test_template_authoring.py` (permissions, CSRF, cross-org 404, RLS, a published
+  custom template used by a `/v1` upload and the pipeline).*
+- ⬜ **Test on sample** — the unsaved draft runs on one of the org's documents as a background job (same engine:
+  extract → validate → escalate); the result lives only in the builder for 24 h, never touches the document, fires no
+  webhook; pages charged like a re-run (released on failure); LLM calls recorded against the test.
+  *Proof: `test_template_tests.py`.*
+- ⬜ **Auto-classify** — processing setting `classify_templates` (null = every published template); the classifier
+  only sees those candidates. *Proof: settings + pipeline tests.*
+- ⬜ **Fake provider** fits canned answers to the requested schema, so custom templates work in the demo and e2e.
+- ⬜ **Frontend** — templates library + built-in gallery, create / duplicate, builder (field tree, rule editor,
+  settings, live problems + schema preview, test on sample, versions, publish, set default, archive), auto-classify
+  candidates in processing settings, navigation. *Proof: Vitest over the real route tree.*
+- ⬜ **Playwright** — duplicate a built-in → add a field → publish → test on a sample.
+- ⬜ **Docs** — `docs-site/templates.md` (builder, field types, rules, RE2 syntax, versions, test runs, auto-classify),
+  API guide, `templates/README.md`.
+- ⬜ **End to end** on `docker compose up`.
 
 ## Phase 4 — Commercial & insight
 
