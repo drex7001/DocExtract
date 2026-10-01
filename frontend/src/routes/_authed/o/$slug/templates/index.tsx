@@ -147,7 +147,12 @@ function TemplatesPage() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {builtIns.map((template) => (
-            <Card key={template.key} className="flex flex-col">
+            <Card
+              key={template.key}
+              role="article"
+              aria-label={template.name}
+              className="flex flex-col"
+            >
               <CardHeader>
                 <CardTitle className="text-base">{template.name}</CardTitle>
                 <CardDescription className="line-clamp-4">{template.description}</CardDescription>

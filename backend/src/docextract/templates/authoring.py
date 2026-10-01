@@ -74,15 +74,23 @@ def _decimals(value: Any) -> Any:
     return value
 
 
+_KEY_HINT = "Use lower-case letters, digits and _, starting with a letter (at most 64 characters)."
+_PATH_HINT = "Name a field by its key, with dots into groups (vendor.name)."
+
+
+def _message(error: Any) -> str:
+    if error["type"] == "string_pattern_mismatch":
+        pattern = str(error.get("ctx", {}).get("pattern", ""))
+        return _PATH_HINT if "\\." in pattern or "_." in pattern else _KEY_HINT
+    return str(error["msg"]).removeprefix("Value error, ")
+
+
 def parse_definition(raw: Any) -> tuple[TemplateDefinition | None, list[Problem]]:
     """The definition, or the problems that keep it from being one."""
     try:
         return TemplateDefinition.model_validate(_decimals(raw)), []
     except ValidationError as exc:
-        problems = [
-            Problem(_path(tuple(error["loc"])), str(error["msg"]).removeprefix("Value error, "))
-            for error in exc.errors(include_url=False)
-        ]
+        problems = [Problem(_path(tuple(error["loc"])), _message(error)) for error in exc.errors(include_url=False)]
         return None, problems
 
 

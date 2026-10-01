@@ -16,6 +16,7 @@ from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
 from docextract.extractions.models import Extraction
 from docextract.ids import decode_public_id
+from docextract.templates import authoring
 from docextract.templates.models import Template, TemplateVersion
 
 from .authutil import API, ClientFactory
@@ -355,3 +356,18 @@ async def test_other_organizations_see_nothing(
             await session.execute(select(Template.organization_id).where(Template.key == "bill_of_lading"))
         ).scalars()
         assert list(rows) == [theirs.org.id]
+
+
+def test_problems_name_their_place_in_plain_words() -> None:
+    _, problems = authoring.parse_definition(
+        {
+            "name": "x",
+            "document_type": "x",
+            "fields": [{"key": "PO Ref", "type": "string"}, {"key": "total", "type": "money"}],
+            "rules": [{"id": "r", "type": "range", "field": "Total amount", "min": 0.1}],
+        }
+    )
+    assert [(problem.path, problem.message) for problem in problems] == [
+        ("fields[0].key", "Use lower-case letters, digits and _, starting with a letter (at most 64 characters)."),
+        ("rules[0].field", "Name a field by its key, with dots into groups (vendor.name)."),
+    ]
