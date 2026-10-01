@@ -272,6 +272,18 @@
       "expect": { "passed": true }
     },
     {
+      "name": "required_if: a numeric field compares as a number when if_equals is a decimal string",
+      "rule": { "id": "r", "type": "required_if", "field": "reference", "if_field": "count", "if_equals": "2.0" },
+      "data": { "count": 2, "reference": null },
+      "expect": { "passed": false, "field": "reference" }
+    },
+    {
+      "name": "required_if: a decimal-string if_equals that differs does not apply",
+      "rule": { "id": "r", "type": "required_if", "field": "reference", "if_field": "count", "if_equals": "3" },
+      "data": { "count": 2, "reference": null },
+      "expect": { "passed": true }
+    },
+    {
       "name": "one_of_present: one present is enough",
       "rule": { "id": "r", "type": "one_of_present", "fields": ["po_number", "reference"] },
       "data": { "po_number": null, "reference": "REF-9" },

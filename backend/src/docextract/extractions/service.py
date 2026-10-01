@@ -22,7 +22,7 @@ from docextract.extractions.models import Extraction, ExtractionResult, Idempote
 from docextract.extractions.wire import search_text
 from docextract.queue.jobqueue import JobQueue, job_for
 from docextract.templates.models import Template, TemplateVersion
-from docextract.templates.service import ResolvedTemplate
+from docextract.templates.service import ResolvedTemplate, purge_sample_tests
 
 TEST_KEY_DAILY_PAGES = 50  # per organization per UTC day (§6.2, D-014)
 IDEMPOTENCY_TTL = timedelta(hours=24)
@@ -230,6 +230,7 @@ async def tombstone(session: AsyncSession, extraction: Extraction, now: datetime
     """DELETE /v1/extractions/{id}: results gone, client data cleared, a metadata row kept (D-026)."""
     await session.execute(delete(ExtractionResult).where(ExtractionResult.extraction_id == extraction.id))
     await session.execute(delete(IdempotencyKey).where(IdempotencyKey.extraction_id == extraction.id))
+    await purge_sample_tests(session, extraction.id, now)
     extraction.deleted_at = now
     extraction.file_name = None
     extraction.file_sha256 = None

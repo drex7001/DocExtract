@@ -1012,6 +1012,198 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/internal/org/templates": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Library
+     * @description The organization's templates, then the built-in gallery.
+     */
+    get: operations["listTemplateLibrary"];
+    put?: never;
+    /**
+     * Create Template
+     * @description A new template whose first draft is `definition`, or a copy of `copy_of` (duplicate to customize).
+     */
+    post: operations["createTemplate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/compile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Compile Template
+     * @description Check a definition and show its portable schema, without saving anything (the builder's live preview).
+     */
+    post: operations["compileTemplate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Template */
+    get: operations["getTemplateDetail"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}/versions/{version}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Template Version */
+    get: operations["getTemplateVersion"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Save Draft */
+    put: operations["saveTemplateDraft"];
+    post?: never;
+    /** Discard Draft */
+    delete: operations["discardTemplateDraft"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}/publish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publish Template
+     * @description The draft becomes the next immutable version; uploads naming the template use it from now on.
+     */
+    post: operations["publishTemplate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Archive Template */
+    post: operations["archiveTemplate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Restore Template */
+    post: operations["restoreTemplate"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}/tests": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Tests
+     * @description The template's latest test runs, newest first.
+     */
+    get: operations["listTemplateTests"];
+    put?: never;
+    /**
+     * Start Test
+     * @description Run `definition` on the sample document in the background (charged like a re-run; D-035). Poll
+     *     `GET …/tests/{id}` for the result.
+     */
+    post: operations["startTemplateTest"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/templates/{key}/tests/{test_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Test */
+    get: operations["getTemplateTest"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/internal/extractions": {
     parameters: {
       query?: never;
@@ -2105,6 +2297,120 @@ export interface components {
        */
       escalate: boolean;
     };
+    /** LibraryTemplate */
+    LibraryTemplate: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Description */
+      description: string | null;
+      /** Built In */
+      built_in: boolean;
+      /**
+       * Version
+       * @description The latest published version; null until the first publish.
+       */
+      version: number | null;
+      /**
+       * Versions
+       * @description Published versions, newest first.
+       */
+      versions: number[];
+      /** Has Draft */
+      has_draft: boolean;
+      /** Draft Updated At */
+      draft_updated_at: string | null;
+      /** Archived */
+      archived: boolean;
+      /** Field Count */
+      field_count: number;
+      /**
+       * Is Org Default
+       * @description Uploads that name no template use it (processing settings).
+       */
+      is_org_default: boolean;
+      /**
+       * Classify Candidate
+       * @description Auto-classification may pick it (processing settings).
+       */
+      classify_candidate: boolean;
+      /**
+       * Replaces Built In
+       * @description An org template with a built-in's key: it wins for that key.
+       */
+      replaces_built_in: boolean;
+      /**
+       * Replaced
+       * @description A built-in the organization replaced with its own template.
+       */
+      replaced: boolean;
+      /** Updated At */
+      updated_at: string | null;
+    };
+    /** LibraryTemplateDetail */
+    LibraryTemplateDetail: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Document Type */
+      document_type: string;
+      /** Description */
+      description: string | null;
+      /** Built In */
+      built_in: boolean;
+      /**
+       * Version
+       * @description The latest published version; null until the first publish.
+       */
+      version: number | null;
+      /**
+       * Versions
+       * @description Published versions, newest first.
+       */
+      versions: number[];
+      /** Has Draft */
+      has_draft: boolean;
+      /** Draft Updated At */
+      draft_updated_at: string | null;
+      /** Archived */
+      archived: boolean;
+      /** Field Count */
+      field_count: number;
+      /**
+       * Is Org Default
+       * @description Uploads that name no template use it (processing settings).
+       */
+      is_org_default: boolean;
+      /**
+       * Classify Candidate
+       * @description Auto-classification may pick it (processing settings).
+       */
+      classify_candidate: boolean;
+      /**
+       * Replaces Built In
+       * @description An org template with a built-in's key: it wins for that key.
+       */
+      replaces_built_in: boolean;
+      /**
+       * Replaced
+       * @description A built-in the organization replaced with its own template.
+       */
+      replaced: boolean;
+      /** Updated At */
+      updated_at: string | null;
+      /** @description The latest published version. */
+      published: components["schemas"]["PublishedTemplateVersion"] | null;
+      draft: components["schemas"]["TemplateDraft"] | null;
+      /**
+       * History
+       * @description Every published version, newest first.
+       */
+      history: components["schemas"]["TemplateVersionOut"][];
+    };
     /** LoginIn */
     LoginIn: {
       /** Email */
@@ -2378,6 +2684,20 @@ export interface components {
       /** Name */
       name: string;
     };
+    /** PublishedTemplateVersion */
+    PublishedTemplateVersion: {
+      /** Version */
+      version: number;
+      /** Published At */
+      published_at: string | null;
+      /** Published By */
+      published_by: string | null;
+      definition: components["schemas"]["TemplateDefinition"];
+      /** Schema */
+      schema: {
+        [key: string]: unknown;
+      };
+    };
     /** RangeRule */
     RangeRule: {
       /** Id */
@@ -2637,6 +2957,67 @@ export interface components {
        */
       tolerance: string;
     };
+    /** TemplateCompileIn */
+    TemplateCompileIn: {
+      /** Definition */
+      definition: {
+        [key: string]: unknown;
+      };
+    };
+    /** TemplateCompileResult */
+    TemplateCompileResult: {
+      /** Valid */
+      valid: boolean;
+      /** Problems */
+      problems: components["schemas"]["TemplateProblem"][];
+      /**
+       * Schema
+       * @description The portable schema when valid.
+       */
+      schema: {
+        [key: string]: unknown;
+      } | null;
+      /** Field Count */
+      field_count: number | null;
+    };
+    /** TemplateCopySource */
+    TemplateCopySource: {
+      /** Key */
+      key: string;
+      /**
+       * Built In
+       * @description Copy the built-in, even if the org replaced it.
+       * @default false
+       */
+      built_in: boolean;
+      /**
+       * Version
+       * @description A published version; default the latest.
+       */
+      version?: number | null;
+    };
+    /** TemplateCreateIn */
+    TemplateCreateIn: {
+      /**
+       * Key
+       * @description Lower-case letters, digits, `_`.
+       */
+      key: string;
+      /**
+       * Name
+       * @description Overrides the copy's name.
+       */
+      name?: string | null;
+      /**
+       * Definition
+       * @description The first draft (Appendix B).
+       */
+      definition?: {
+        [key: string]: unknown;
+      } | null;
+      /** @description Start from a built-in or another template. */
+      copy_of?: components["schemas"]["TemplateCopySource"] | null;
+    };
     /** TemplateDefinition */
     TemplateDefinition: {
       /** Name */
@@ -2715,10 +3096,57 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    /** TemplateDraft */
+    TemplateDraft: {
+      /**
+       * Version
+       * @description The version number publishing will create.
+       */
+      version: number;
+      /**
+       * Revision
+       * @description Send it back with the next save, publish or discard (409 when stale).
+       */
+      revision: number;
+      /** Updated At */
+      updated_at: string | null;
+      /** Updated By */
+      updated_by: string | null;
+      definition: components["schemas"]["TemplateDefinition"];
+      /**
+       * Schema
+       * @description The compiled portable schema.
+       */
+      schema: {
+        [key: string]: unknown;
+      };
+    };
+    /** TemplateDraftIn */
+    TemplateDraftIn: {
+      /** Definition */
+      definition: {
+        [key: string]: unknown;
+      };
+      /**
+       * Revision
+       * @description The draft revision you edited; null when there was no draft.
+       */
+      revision: number | null;
+    };
     /** TemplateList */
     TemplateList: {
       /** Data */
       data: components["schemas"]["TemplateSummary"][];
+    };
+    /** TemplateProblem */
+    TemplateProblem: {
+      /**
+       * Path
+       * @description Where in the definition (`fields[2].values`, `rules[0].target`); empty: overall.
+       */
+      path: string;
+      /** Message */
+      message: string;
     };
     /** TemplateRef */
     TemplateRef: {
@@ -2729,6 +3157,11 @@ export interface components {
       key: string;
       /** Version */
       version: number | null;
+    };
+    /** TemplateRevisionIn */
+    TemplateRevisionIn: {
+      /** Revision */
+      revision: number;
     };
     /** TemplateSummary */
     TemplateSummary: {
@@ -2768,6 +3201,100 @@ export interface components {
        * @description Uploads without a template use it (processing settings).
        */
       is_org_default: boolean;
+    };
+    /** TemplateTestDocument */
+    TemplateTestDocument: {
+      /** Id */
+      id: string;
+      /** File Name */
+      file_name: string | null;
+      /** Pages */
+      pages: number | null;
+    };
+    /** TemplateTestError */
+    TemplateTestError: {
+      /** Code */
+      code: string;
+      /** Message */
+      message: string;
+    };
+    /** TemplateTestIn */
+    TemplateTestIn: {
+      /**
+       * Document
+       * @description The sample: an `ext_…` document of the organization.
+       */
+      document: string;
+      /**
+       * Definition
+       * @description The definition to test — usually the builder's unsaved state.
+       */
+      definition: {
+        [key: string]: unknown;
+      };
+    };
+    /** TemplateTestRun */
+    TemplateTestRun: {
+      /** Id */
+      id: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "queued" | "processing" | "completed" | "needs_review" | "failed";
+      document: components["schemas"]["TemplateTestDocument"];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Started At */
+      started_at: string | null;
+      /** Finished At */
+      finished_at: string | null;
+      /** Created By */
+      created_by: string | null;
+      /** Pages */
+      pages: number;
+      /** Billed Pages */
+      billed_pages: number;
+      /** Input Route */
+      input_route: string | null;
+      /** Provider */
+      provider: string | null;
+      /** Model */
+      model: string | null;
+      /** Fallback Depth */
+      fallback_depth: number | null;
+      /** Escalated */
+      escalated: boolean;
+      /** Review Reasons */
+      review_reasons: string[];
+      /**
+       * Data
+       * @description The extracted data; numbers as decimal strings (D-017).
+       */
+      data: {
+        [key: string]: unknown;
+      } | null;
+      validation: components["schemas"]["ValidationOut"] | null;
+      /** @description The definition that ran. */
+      definition: components["schemas"]["TemplateDefinition"] | null;
+      error: components["schemas"]["TemplateTestError"] | null;
+      /**
+       * Purged
+       * @description The result is no longer kept (after 24 h, or the sample was deleted).
+       */
+      purged: boolean;
+    };
+    /** TemplateVersionOut */
+    TemplateVersionOut: {
+      /** Version */
+      version: number;
+      /** Published At */
+      published_at: string | null;
+      /** Published By */
+      published_by: string | null;
     };
     /** TokenIn */
     TokenIn: {
@@ -5639,6 +6166,476 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TemplateDefinitionOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listTemplateLibrary: {
+    parameters: {
+      query?: {
+        /** @description Also the org's archived templates. */
+        include_archived?: boolean;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplate"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  createTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TemplateCreateIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  compileTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TemplateCompileIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateCompileResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getTemplateDetail: {
+    parameters: {
+      query?: {
+        /** @description The built-in with this key (the gallery), not the org's own. */
+        built_in?: boolean;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getTemplateVersion: {
+    parameters: {
+      query?: {
+        /** @description The built-in with this key (the gallery), not the org's own. */
+        built_in?: boolean;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PublishedTemplateVersion"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  saveTemplateDraft: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TemplateDraftIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  discardTemplateDraft: {
+    parameters: {
+      query: {
+        /** @description The draft revision. */
+        revision: number;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  publishTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TemplateRevisionIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  archiveTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  restoreTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LibraryTemplateDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listTemplateTests: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateTestRun"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  startTemplateTest: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TemplateTestIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateTestRun"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getTemplateTest: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        key: string;
+        test_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TemplateTestRun"];
         };
       };
       /** @description Validation Error */

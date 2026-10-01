@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from docextract.config import Settings
 from docextract.extractions.models import Extraction
+from docextract.templates.models import TemplateTest
 
 
 class InsufficientCreditsError(Exception):
@@ -62,15 +63,23 @@ def calendar_month(now: datetime) -> tuple[datetime, datetime]:
 
 
 async def pages_used(session: AsyncSession, org_id: uuid.UUID, start: datetime, end: datetime) -> int:
-    """Pages counted against the organization in [start, end): billed pages of its extractions."""
-    total = (
+    """Pages counted against the organization in [start, end): billed pages of its extractions and of its
+    template test runs (D-035)."""
+    extractions = (
         await session.execute(
             select(func.coalesce(func.sum(Extraction.billed_pages), 0)).where(
                 Extraction.organization_id == org_id, Extraction.created_at >= start, Extraction.created_at < end
             )
         )
     ).scalar_one()
-    return int(total)
+    tests = (
+        await session.execute(
+            select(func.coalesce(func.sum(TemplateTest.billed_pages), 0)).where(
+                TemplateTest.organization_id == org_id, TemplateTest.created_at >= start, TemplateTest.created_at < end
+            )
+        )
+    ).scalar_one()
+    return int(extractions) + int(tests)
 
 
 class NoopCredits:

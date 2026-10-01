@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from docextract import clock
 from docextract.audit.service import record
+from docextract.auth.models import User
 from docextract.auth.permissions import Role
 from docextract.db.engine import Database
 from docextract.db.rls import scoped_session
@@ -118,3 +119,11 @@ async def ensure_not_last_owner(session: AsyncSession, org_id: uuid.UUID, member
     )
     if owners == [membership.id]:
         raise APIError(409, "last_owner", "An organization needs at least one owner. Make someone else an owner first.")
+
+
+async def member_names(session: AsyncSession, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Display names (name, else email) of users; RLS shows the current organization's members only."""
+    if not user_ids:
+        return {}
+    rows = (await session.execute(select(User.id, User.name, User.email).where(User.id.in_(user_ids)))).all()
+    return {row.id: row.name or row.email for row in rows}

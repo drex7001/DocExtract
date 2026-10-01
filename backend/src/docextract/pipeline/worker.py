@@ -333,10 +333,18 @@ async def _store_pages(store: BlobStore, org_id: uuid.UUID, extraction_id: uuid.
 
 
 def _call_rows(run: Run) -> list[LlmCall]:
+    return call_rows(run.org_id, run.extraction_id, run.calls)
+
+
+def call_rows(
+    org_id: uuid.UUID, extraction_id: uuid.UUID, calls: list[CallRecord], *, template_test_id: uuid.UUID | None = None
+) -> list[LlmCall]:
+    """One `llm_calls` row per attempt (§10)."""
     return [
         LlmCall(
-            organization_id=run.org_id,
-            extraction_id=run.extraction_id,
+            organization_id=org_id,
+            extraction_id=extraction_id,
+            template_test_id=template_test_id,
             purpose=call.purpose,
             provider=call.provider,
             model=call.model,
@@ -353,7 +361,7 @@ def _call_rows(run: Run) -> list[LlmCall]:
             prompt_version=PROMPT_VERSION,
             created_at=call.created_at,
         )
-        for call in run.calls
+        for call in calls
     ]
 
 

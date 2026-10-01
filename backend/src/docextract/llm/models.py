@@ -23,6 +23,10 @@ class LlmCall(UUIDv7PrimaryKey, CreatedAt, Base):
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
     extraction_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("extractions.id", ondelete="CASCADE"), index=True)
+    # Set for the calls of a template test run (D-035): they processed `extraction_id` but are not part of it.
+    template_test_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("template_tests.id", ondelete="SET NULL"), index=True
+    )
     purpose: Mapped[str] = mapped_column(String(16))
     provider: Mapped[str] = mapped_column(String(64))
     model: Mapped[str] = mapped_column(String(128))

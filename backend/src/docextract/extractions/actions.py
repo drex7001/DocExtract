@@ -33,7 +33,7 @@ from docextract.logs import get_logger
 from docextract.queue.jobqueue import JobQueue
 from docextract.storage.base import BlobStore, StorageUnavailableError
 from docextract.storage.keys import extraction_prefix
-from docextract.templates.service import AUTO, ResolvedTemplate, version_by_id
+from docextract.templates.service import AUTO, ResolvedTemplate, purge_sample_tests, version_by_id
 from docextract.templates.validation import conform, normalize, validate
 from docextract.webhooks import service as webhooks
 
@@ -278,6 +278,7 @@ async def mark_purged(session: AsyncSession, extraction: Extraction, now: dateti
         .where(ExtractionResult.extraction_id == extraction.id)
         .values(data=None, validation=None)
     )
+    await purge_sample_tests(session, extraction.id, now)
     extraction.storage_key = None
     extraction.rendered_pages = 0
     extraction.search_text = search_text(extraction.file_name, None, None)

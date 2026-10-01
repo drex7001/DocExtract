@@ -459,9 +459,15 @@ def _range(rule: RangeRule, data: dict[str, Any]) -> Check:
 def _same(value: Any, expected: str | Decimal | bool) -> bool:
     if isinstance(expected, bool) or isinstance(value, bool):
         return value is expected
-    if isinstance(expected, Decimal):
-        number = _number(value)
-        return number is not None and number == expected
+    number = _number(value)
+    if isinstance(expected, Decimal) or number is not None:
+        # A numeric field compares as a number even when `if_equals` was written as a string ("2"), which
+        # is how decimals travel through the builder (D-017).
+        try:
+            wanted = expected if isinstance(expected, Decimal) else Decimal(expected)
+        except ArithmeticError:
+            return False
+        return number is not None and wanted.is_finite() and number == wanted
     return isinstance(value, str) and value == expected
 
 
