@@ -23,6 +23,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
+from docextract.templates import patterns
 from docextract.templates.definition import (
     AddEqualsRule,
     DateOrderRule,
@@ -439,7 +440,7 @@ def _regex(rule: RegexRule, data: dict[str, Any]) -> Check:
         return _skipped(rule, f"{rule.field} is null")
     if not isinstance(value, str) or len(value) > MAX_REGEX_INPUT:
         return _failed(rule, rule.field, "value cannot be checked against the pattern")
-    if re.search(rule.pattern, value):
+    if patterns.search(rule.pattern, value):
         return _passed(rule)
     return _failed(rule, rule.field, "does not match pattern")
 

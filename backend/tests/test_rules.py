@@ -3,6 +3,7 @@ structural conformance, normalization and the review policy."""
 
 from __future__ import annotations
 
+import time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 import pytest
 
 from docextract import jsonutil
+from docextract.templates import patterns
 from docextract.templates.definition import TemplateDefinition
 from docextract.templates.validation import conform, normalize, review_reasons, validate
 
@@ -178,3 +180,28 @@ def test_report_json_shape() -> None:
         ],
         "missing_required": [],
     }
+
+
+def test_regex_rules_run_in_linear_time() -> None:
+    """RE2 (D-035): a pattern that backtracks catastrophically in Python's `re` returns at once."""
+    definition = TemplateDefinition.model_validate(
+        {
+            "name": "ReDoS",
+            "document_type": "redos",
+            "fields": [{"key": "ref", "type": "string"}],
+            "rules": [{"id": "nested", "type": "regex", "field": "ref", "pattern": "^(a+)+$"}],
+        }
+    )
+    started = time.perf_counter()
+    report = validate(definition, normalize(definition, {"ref": "a" * 999 + "!"}))
+    assert time.perf_counter() - started < 0.5
+    assert [(check.rule, check.passed) for check in report.checks] == [("nested", False)]
+    assert validate(definition, normalize(definition, {"ref": "a" * 999})).passed
+
+
+def test_regex_patterns_use_re2_syntax() -> None:
+    assert patterns.search(r"^\p{Lu}{2}\d{2}$", "ÄB12")  # Unicode classes work
+    assert not patterns.search(r"^\d+$", "١٢٣")  # \d is ASCII in RE2 (Python's re would match Arabic digits)
+    assert patterns.search("(?i)^inv", "INV-1")
+    with pytest.raises(patterns.PatternError, match="invalid perl operator"):
+        patterns.compile_pattern("(?<=a)b")

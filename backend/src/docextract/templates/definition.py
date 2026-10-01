@@ -11,13 +11,14 @@ a test.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+from docextract.templates.patterns import compile_pattern
 
 MAX_FIELDS = 80
 MAX_DEPTH = 3
@@ -159,10 +160,7 @@ class RegexRule(_Rule):
     @field_validator("pattern")
     @classmethod
     def _compiles(cls, value: str) -> str:
-        try:
-            re.compile(value)
-        except re.error as exc:
-            raise ValueError(f"invalid regular expression: {exc}") from exc
+        compile_pattern(value)  # RE2 syntax (D-035); a PatternError is a ValueError
         return value
 
 
