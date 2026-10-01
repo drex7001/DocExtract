@@ -54,7 +54,7 @@ from docextract.observability.tracing import tracer
 from docextract.orgs.models import Organization
 from docextract.pipeline import engine
 from docextract.pipeline.preprocess import Prepared, PreprocessError, preprocess
-from docextract.pipeline.prompting import PROMPT_VERSION, Candidate
+from docextract.pipeline.prompting import PROMPT_VERSION, Candidate, classification_candidate
 from docextract.queue.jobqueue import JobSpec
 from docextract.queue.resources import WorkerResources
 from docextract.storage.base import BlobNotFoundError, BlobStore
@@ -266,8 +266,11 @@ async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> No
             candidates: list[Candidate] = []
             default_key = AUTO
         else:
-            templates = await list_templates(session)
-            candidates = [Candidate(t.key, t.name, t.document_type, t.parsed().instructions) for t in templates]
+            candidates = [
+                classification_candidate(template)
+                for template in await list_templates(session)
+                if options.classifies(template.key)
+            ]
             default_key = await default_template_key(session, run.org_id)
     router = res.llm.router
     # The cost cap applies per run (retries of a run share it; a user re-run starts afresh).
@@ -330,10 +333,18 @@ async def _store_pages(store: BlobStore, org_id: uuid.UUID, extraction_id: uuid.
 
 
 def _call_rows(run: Run) -> list[LlmCall]:
+    return call_rows(run.org_id, run.extraction_id, run.calls)
+
+
+def call_rows(
+    org_id: uuid.UUID, extraction_id: uuid.UUID, calls: list[CallRecord], *, template_test_id: uuid.UUID | None = None
+) -> list[LlmCall]:
+    """One `llm_calls` row per attempt (§10)."""
     return [
         LlmCall(
-            organization_id=run.org_id,
-            extraction_id=run.extraction_id,
+            organization_id=org_id,
+            extraction_id=extraction_id,
+            template_test_id=template_test_id,
             purpose=call.purpose,
             provider=call.provider,
             model=call.model,
@@ -350,7 +361,7 @@ def _call_rows(run: Run) -> list[LlmCall]:
             prompt_version=PROMPT_VERSION,
             created_at=call.created_at,
         )
-        for call in run.calls
+        for call in calls
     ]
 
 

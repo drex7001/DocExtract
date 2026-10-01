@@ -32,7 +32,7 @@ from docextract.api.limits import enforce_org_limits
 from docextract.audit.models import AuditLogEntry
 from docextract.audit.service import record
 from docextract.auth.deps import OrgContext, client_ip, require_permission
-from docextract.auth.models import ApiKey, User
+from docextract.auth.models import ApiKey
 from docextract.auth.permissions import Permission
 from docextract.auth.schemas import Done
 from docextract.errors import APIError
@@ -44,6 +44,7 @@ from docextract.extractions.wire import decimal_text, from_wire, to_wire
 from docextract.ids import InvalidPublicIdError, decode_public_id, encode_public_id
 from docextract.llm.models import LlmCall
 from docextract.logs import get_logger
+from docextract.orgs.service import member_names
 from docextract.storage.base import BlobStore, StorageUnavailableError
 from docextract.storage.keys import page_image_key
 from docextract.templates.definition import TemplateDefinition
@@ -287,14 +288,6 @@ def _summary_fields(extraction: Extraction, template: ResolvedTemplate | None) -
     }
 
 
-async def _names(session: AsyncSession, user_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
-    """Display names of members (RLS shows the current organization's members only)."""
-    if not user_ids:
-        return {}
-    rows = (await session.execute(select(User.id, User.name, User.email).where(User.id.in_(user_ids)))).all()
-    return {row.id: row.name or row.email for row in rows}
-
-
 def _result_out(row: ExtractionResult, template: ResolvedTemplate | None, names: dict[uuid.UUID, str]) -> ResultOut:
     definition = template.parsed() if template else None
     return ResultOut(
@@ -324,7 +317,7 @@ async def _detail(session: AsyncSession, extraction: Extraction) -> DocumentDeta
     )
     user_ids = {row.created_by for row in rows if row.created_by}
     user_ids |= {user for user in (extraction.user_id, extraction.approved_by) if user}
-    names = await _names(session, user_ids)
+    names = await member_names(session, user_ids)
     current = (await service.current_results(session, [extraction.id])).get(extraction.id)
     key_name = None
     if extraction.api_key_id is not None:
@@ -438,7 +431,7 @@ async def get_document_activity(extraction_id: str, org: Worker) -> Activity:
             (
                 await session.execute(
                     select(LlmCall)
-                    .where(LlmCall.extraction_id == extraction.id)
+                    .where(LlmCall.extraction_id == extraction.id, LlmCall.template_test_id.is_(None))
                     .order_by(LlmCall.created_at, LlmCall.id)
                 )
             ).scalars()
@@ -464,7 +457,7 @@ async def get_document_activity(extraction_id: str, org: Worker) -> Activity:
         user_ids = {row.actor_user_id for row in audit_rows if row.actor_user_id}
         if extraction.user_id:
             user_ids.add(extraction.user_id)
-        names = await _names(session, user_ids)
+        names = await member_names(session, user_ids)
         key_names: dict[uuid.UUID, str] = {}
         key_ids = {row.actor_api_key_id for row in audit_rows if row.actor_api_key_id}
         if extraction.api_key_id:

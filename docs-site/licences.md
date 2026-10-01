@@ -36,6 +36,7 @@ bundle GPL-2.0 x265; we use pi-heif, D-012), MinIO in the default Compose files.
 | `python-multipart` | Apache-2.0 | Streaming multipart parser for uploads (push parser; D-026 — `streaming-form-data` has no Linux arm64 wheels) |
 | `redis` | MIT | Client for the optional Valkey rate-limit backend (`RATE_LIMIT_BACKEND=valkey`, D-026) |
 | `xlsxwriter` | BSD-2-Clause | XLSX export of the documents page (write-only, constant-memory mode, no dependencies; D-033) |
+| `google-re2` | BSD-3-Clause (RE2 and its Python binding; prebuilt wheels, no dependencies) | Linear-time regular expressions for template `regex` rules — no catastrophic backtracking on client-written patterns (D-035) |
 | `pillow` | MIT-CMU (HPND) | Image decoding, EXIF transpose, resizing, JPEG page images (M4) |
 | `pi-heif` | BSD-3-Clause binding; bundled libheif + libde265 are LGPL-3.0, used unmodified as dynamic libraries | HEIC decoding (decode-only, no GPL x265 — D-012) |
 | `pytesseract` | Apache-2.0 | Calls the Tesseract binary for orientation detection (OSD) |

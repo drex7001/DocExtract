@@ -23,6 +23,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
+from docextract.templates import patterns
 from docextract.templates.definition import (
     AddEqualsRule,
     DateOrderRule,
@@ -439,7 +440,7 @@ def _regex(rule: RegexRule, data: dict[str, Any]) -> Check:
         return _skipped(rule, f"{rule.field} is null")
     if not isinstance(value, str) or len(value) > MAX_REGEX_INPUT:
         return _failed(rule, rule.field, "value cannot be checked against the pattern")
-    if re.search(rule.pattern, value):
+    if patterns.search(rule.pattern, value):
         return _passed(rule)
     return _failed(rule, rule.field, "does not match pattern")
 
@@ -458,9 +459,15 @@ def _range(rule: RangeRule, data: dict[str, Any]) -> Check:
 def _same(value: Any, expected: str | Decimal | bool) -> bool:
     if isinstance(expected, bool) or isinstance(value, bool):
         return value is expected
-    if isinstance(expected, Decimal):
-        number = _number(value)
-        return number is not None and number == expected
+    number = _number(value)
+    if isinstance(expected, Decimal) or number is not None:
+        # A numeric field compares as a number even when `if_equals` was written as a string ("2"), which
+        # is how decimals travel through the builder (D-017).
+        try:
+            wanted = expected if isinstance(expected, Decimal) else Decimal(expected)
+        except ArithmeticError:
+            return False
+        return number is not None and wanted.is_finite() and number == wanted
     return isinstance(value, str) and value == expected
 
 

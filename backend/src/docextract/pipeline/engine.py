@@ -3,7 +3,8 @@
 directly.
 
 - `classify` (step 6, `template=auto` only): the cheap `classify` route on page 1 picks one of the
-  organization's templates, or none; confidence below 0.6 counts as none.
+  organization's templates — those its `classify_templates` setting allows, each described by its
+  `description` (D-035) — or none; confidence below 0.6 counts as none.
 - `extract` (steps 7-11): the `extract` route with the template's portable schema; the output must fit
   the template (`conform`) or it is repaired / falls back (router); then normalize, validate, escalate
   when an `error` rule fails (the `escalate` route with the failures stated; the result with fewer
@@ -51,6 +52,7 @@ class ProcessingOptions:
     review_mode: ReviewMode = "auto"
     escalation: bool = True
     classify_fallback: ClassifyFallback = "default_template"
+    classify_templates: tuple[str, ...] | None = None  # the keys `auto` may pick; None: every template (D-035)
 
     @classmethod
     def from_settings(cls, settings: dict[str, Any] | None) -> ProcessingOptions:
@@ -60,11 +62,18 @@ class ProcessingOptions:
         review_mode = processing.get("review_mode")
         escalation = processing.get("escalation")
         fallback = processing.get("classify_fallback")
+        candidates = processing.get("classify_templates")
         return cls(
             review_mode=review_mode if review_mode in ("auto", "always", "never") else "auto",
             escalation=escalation if isinstance(escalation, bool) else True,
             classify_fallback=fallback if fallback in ("default_template", "not_a_document") else "default_template",
+            classify_templates=(
+                tuple(key for key in candidates if isinstance(key, str)) if isinstance(candidates, list) else None
+            ),
         )
+
+    def classifies(self, key: str) -> bool:
+        return self.classify_templates is None or key in self.classify_templates
 
 
 @dataclass(frozen=True)

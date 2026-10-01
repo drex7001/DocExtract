@@ -1,0 +1,38 @@
+{
+  "merchant": {
+    "name": "Green Leaf Cafe",
+    "tax_id": "81-552-019",
+    "address": "14 Harbour Lane, Wellington",
+    "phone": "+64 4 555 0192"
+  },
+  "receipt_number": "R-104233",
+  "transaction_date": "2026-09-21",
+  "transaction_time": "12:47",
+  "currency": "USD",
+  "line_items": [
+    {
+      "description": "Flat white",
+      "quantity": 2,
+      "unit_price": 5.50,
+      "amount": 11.00
+    },
+    {
+      "description": "Chicken panini",
+      "quantity": 1,
+      "unit_price": 14.90,
+      "amount": 14.90
+    },
+    {
+      "description": "Lemon slice",
+      "quantity": 1,
+      "unit_price": 6.20,
+      "amount": 6.20
+    }
+  ],
+  "subtotal": 32.10,
+  "tax_total": 2.73,
+  "tip": 5.00,
+  "total": 39.83,
+  "payment_method": "card",
+  "card_last4": "4821"
+}

@@ -54,6 +54,25 @@ def test_invoice_builtin_is_valid() -> None:
     assert [rule.id for rule in definition.rules] == ["lines_sum", "totals_add", "line_amounts", "due_after_issue"]
 
 
+def test_the_four_first_release_builtins() -> None:
+    """§1.2: invoice, credit note, receipt and purchase order, each telling the classifier what it covers."""
+    definitions = load_builtin_files(TEMPLATES_DIR)
+    assert sorted(definitions) == ["credit_note", "invoice", "purchase_order", "receipt"]
+    for key, definition in definitions.items():
+        assert definition.document_type == key
+        assert definition.description is not None
+        assert definition.instructions is not None
+        assert any(field.required for field in definition.fields)
+        assert_portable(compile_schema(definition))
+
+
+def test_template_description_is_optional_and_capped() -> None:
+    assert _definition([{"key": "a", "type": "string"}]).description is None
+    assert _definition([{"key": "a", "type": "string"}], description="Bills of lading").description == "Bills of lading"
+    with pytest.raises(ValidationError, match="300"):
+        _definition([{"key": "a", "type": "string"}], description="x" * 301)
+
+
 @pytest.mark.parametrize(
     ("fields", "message"),
     [
@@ -119,7 +138,10 @@ def test_field_count_and_depth_limits() -> None:
         ),
         ({"id": "r", "type": "add_equals", "operands": ["-name"], "target": "total"}, "field 'name' is string"),
         ({"id": "r", "type": "date_order", "earlier": "total", "later": "issued"}, "field 'total' is money"),
-        ({"id": "r", "type": "regex", "field": "name", "pattern": "("}, "invalid regular expression"),
+        ({"id": "r", "type": "regex", "field": "name", "pattern": "("}, "not a valid RE2 regular expression"),
+        ({"id": "r", "type": "regex", "field": "name", "pattern": r"(a)\1"}, "invalid escape sequence"),
+        ({"id": "r", "type": "regex", "field": "name", "pattern": "(?=a)b"}, "invalid perl operator"),
+        ({"id": "r", "type": "regex", "field": "name", "pattern": "a{1000}{1000}"}, "bad repetition operator"),
         ({"id": "r", "type": "range", "field": "total"}, "set `min`, `max` or both"),
         ({"id": "r", "type": "range", "field": "total", "min": 5, "max": 1}, "greater than"),
         ({"id": "r", "type": "iso_currency", "field": "total"}, "field 'total' is money"),

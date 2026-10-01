@@ -1,0 +1,5 @@
+{
+  "description": "Credit note naming the invoice it credits, extracted with the credit_note template.",
+  "template": "credit_note",
+  "input_route": "text"
+}

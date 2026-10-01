@@ -1,6 +1,7 @@
 {
   "name": "Invoice",
   "document_type": "invoice",
+  "description": "A supplier invoice or bill requesting payment for goods or services, titled 'Invoice', 'Tax invoice' or 'Bill'. Not a credit note, receipt or purchase order.",
   "instructions": "A supplier invoice or bill. Use null when a field is not printed on the document.",
   "fields": [
     { "key": "invoice_number", "type": "string", "description": "Invoice number or reference as printed.", "required": true },

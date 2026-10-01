@@ -1,19 +1,20 @@
 """Resolving templates for an organization: its own templates plus the built-ins (RLS shows both;
-an org template shadows a built-in with the same key). Call inside a tenant-scoped session.
+a published org template shadows a built-in with the same key). Call inside a tenant-scoped session.
 """
 
 from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from docextract.orgs.models import Organization
 from docextract.templates.definition import TemplateDefinition
-from docextract.templates.models import Template, TemplateVersion
+from docextract.templates.models import Template, TemplateTest, TemplateVersion
 
 AUTO = "auto"
 
@@ -35,10 +36,17 @@ class ResolvedTemplate:
 
 
 async def find_template(session: AsyncSession, key: str) -> Template | None:
+    """The template `key` resolves to: the organization's own when it has a published version (a draft
+    alone doesn't replace a built-in yet), else the built-in."""
+    has_published = (
+        select(TemplateVersion.id)
+        .where(TemplateVersion.template_id == Template.id, TemplateVersion.status == "published")
+        .exists()
+    )
     return (
         await session.execute(
             select(Template)
-            .where(Template.key == key, Template.archived_at.is_(None))
+            .where(Template.key == key, Template.archived_at.is_(None), has_published)
             .order_by(Template.organization_id.is_(None))  # the org's own first (False sorts before True)
             .limit(1)
         )
@@ -118,3 +126,12 @@ async def list_templates(session: AsyncSession) -> list[ResolvedTemplate]:
     for template, version in rows:
         latest.setdefault(template.key, _resolved(template, version))
     return list(latest.values())
+
+
+async def purge_sample_tests(session: AsyncSession, extraction_id: uuid.UUID, now: datetime) -> None:
+    """The document was deleted or purged: so is what template test runs extracted from it (D-035)."""
+    await session.execute(
+        update(TemplateTest)
+        .where(TemplateTest.extraction_id == extraction_id, TemplateTest.purged_at.is_(None))
+        .values(data=None, validation=None, purged_at=now)
+    )

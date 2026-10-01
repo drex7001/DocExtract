@@ -25,6 +25,7 @@ from docextract.queue.app import (
     procrastinate_app,
 )
 from docextract.queue.resources import resources
+from docextract.templates import testing as template_testing
 from docextract.webhooks import delivery as webhook_delivery
 from docextract.webhooks import service as webhook_service
 
@@ -174,4 +175,22 @@ async def purge_webhook_deliveries(timestamp: int) -> int:
             await session.execute(text("SELECT purge_old_webhook_deliveries(:before)"), {"before": before})
         ).scalar_one()
     log.info("webhook_deliveries_purged", count=purged)
+    return purged
+
+
+@procrastinate_app.task(name=template_testing.TASK_NAME, queue=QUEUE_EXTRACT, retry=EXTRACT_RETRY)
+async def run_template_test(org_id: str, test_id: str) -> None:
+    """Test on sample: a template draft run on one of the organization's documents (D-035)."""
+    await template_testing.run_test(resources(), uuid.UUID(org_id), uuid.UUID(test_id))
+
+
+@procrastinate_app.periodic(cron="31 * * * *", periodic_id="purge-template-tests")
+@procrastinate_app.task(
+    name="system.purge_template_tests", queue=QUEUE_MAINTENANCE, queueing_lock="purge-template-tests"
+)
+async def purge_template_tests(timestamp: int) -> int:
+    """Test-run data is kept 24 h (SECURITY DEFINER, migration 0007)."""
+    async with resources().db.sessionmaker() as session, session.begin():
+        purged = await template_testing.purge_old(session, clock.utcnow())
+    log.info("template_tests_purged", count=purged)
     return purged

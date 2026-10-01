@@ -313,11 +313,41 @@ async def test_auto_classification_picks_the_template(
     classify_request = llm.provider("a").requests[0]
     assert classify_request.purpose == "classify"
     assert len(classify_request.pages) == 1
-    assert "key: invoice" in classify_request.system
-    assert classify_request.schema["properties"]["template_key"]["enum"] == ["invoice", "none"]
+    # Every built-in is a candidate, described by its `description` (D-035).
+    assert "key: invoice | name: Invoice | document type: invoice | description: A supplier invoice" in (
+        classify_request.system
+    )
+    assert "key: receipt | name: Receipt | document type: receipt | description: A till" in classify_request.system
+    assert classify_request.schema["properties"]["template_key"]["enum"] == [
+        "credit_note",
+        "invoice",
+        "purchase_order",
+        "receipt",
+        "none",
+    ]
     body = (await uploaded.get()).json()
     assert body["template"]["key"] == "invoice"
     assert body["document"]["type"] == "invoice"
+
+
+async def test_auto_classification_offers_only_the_chosen_candidates(
+    make_client: ClientFactory, admin_db: Database, app_db: Database
+) -> None:
+    uploaded = await upload(
+        make_client,
+        admin_db,
+        pipelineutil.seed_document("born-digital"),
+        fields={"template": "auto"},
+        org_settings={"processing": {"classify_templates": ["receipt", "credit_note"]}},
+    )
+    llm = pipelineutil.fake_llm()
+    llm.provider("a").queue("classify", FakeReply({"template_key": "receipt", "confidence": Decimal("0.8")}))
+    await process(app_db, uploaded, llm)
+    extraction = await pipelineutil.extraction_row(admin_db, uploaded.id)
+    assert extraction.template_key == "receipt"
+    classify_request = llm.provider("a").requests[0]
+    assert classify_request.schema["properties"]["template_key"]["enum"] == ["credit_note", "receipt", "none"]
+    assert "key: invoice" not in classify_request.system
 
 
 async def test_low_confidence_falls_back_to_the_default_template(

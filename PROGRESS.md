@@ -13,7 +13,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 |---|---|---|---|
 | **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs ✅ | ✅ |
 | **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks ✅ | ✅ |
-| **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core ✅ · M7 Templates UI | 🟡 |
+| **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core ✅ · M7 Templates UI ✅ | ✅ |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) · M9 Dashboards | ⬜ |
 | **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
 
@@ -373,11 +373,65 @@ the credit ledger must key reservations per run (M8); a trigram index for docume
 storage / BYO LLM keys / security settings pages (M10); an email to admins when a webhook endpoint is auto-disabled
 (from M5).
 
-### M7 Templates UI ⬜
+### M7 Templates UI ✅ (branch `m7-templates-ui`, PR #13)
 
-- ⬜ Builder (field tree), rule editor, instructions, live portable-schema preview, test-on-sample
-- ⬜ Publish / versioning / set default, template gallery, duplicate built-ins, auto-classify
-- ⬜ All four built-in templates (invoice, credit note, receipt, purchase order)
+Decisions: D-035 (kickoff: google-re2 for regex rules, test-on-sample on an existing document charged like a re-run,
+template `description` + auto-classify candidate list), D-036 (build notes).
+Exit: a developer builds a custom template in the dashboard — field tree, rules, instructions, description — sees
+problems and the portable schema live, tests the draft on one of the organization's documents, publishes immutable
+versions, makes it the default or an auto-classify candidate, and extracts with it through `/v1`; the four built-ins
+ship; regex rules cannot backtrack catastrophically.
+
+- ✅ **Regex safety** — google-re2 (BSD-3-Clause): `regex` rules compiled with RE2 when a definition is parsed
+  (backreferences / lookarounds / oversized patterns rejected) and evaluated with RE2 (`templates/patterns.py`).
+  *Proof: `test_rules.py` (`^(a+)+$` on 1,000 characters returns at once; RE2-only syntax; every vector passes),
+  `test_templates.py` (refused patterns), `check_licences.py` (82 direct deps), `test_supply_chain.py`.*
+- ✅ **Template `description`** — optional, ≤ 300 characters, versioned (additive Appendix B.1 field), meta-schema
+  regenerated; the classifier reads it, falling back to the instructions. *Proof: `test_templates.py` (meta-schema
+  drift, limit), `test_pipeline.py` (descriptions in the classification prompt).*
+- ✅ **Built-ins** — `credit_note`, `receipt`, `purchase_order` beside `invoice` (now v2 with its description).
+  *Proof: `test_templates.py` (the four, portable compile), `test_schema_translate.py` (every built-in), three new seed
+  cases scoring 100 % in `docextract eval --model fake:seed` (`test_eval.py`, 11 cases).*
+- ✅ **Migration 0007** — one draft per template, draft `revision` / `updated_at` / `published_by`, `template_tests`
+  (forced RLS), `llm_calls.template_test_id`, SECURITY DEFINER `purge_template_test_data()` (24 h; unfinished after
+  2 h → failed). *Proof: `test_migrations.py` (models ↔ migrations), `test_rls.py`.*
+- ✅ **Authoring API** `/api/internal/org/templates` — library (the org's templates incl. archived + built-ins, with
+  default / auto-classify / replaces flags), create (blank / duplicate), detail, save draft (revision-checked → 409),
+  discard, compile preview (problems with paths + portable schema), publish, version history, archive / restore;
+  `templates:read` / `templates:manage`; audited. *Proof: `test_template_authoring.py` (10) — build → publish → `/v1`-style
+  upload extracted with the version, new draft v2 while the document keeps v1, key rules, duplicate and replace a
+  built-in (only once published), archive/restore, default protected, reviewers 403, cross-org 404 + RLS; CSRF test
+  covers the new routes.*
+- ✅ **Test on sample** — the editor's (unsaved) definition runs on one of the org's documents as a background job
+  through the same engine; result only on the test run for 24 h; charged like a re-run, released on failure; no
+  webhooks; LLM calls recorded against the test. *Proof: `test_template_tests.py` (9) — document, results, activity
+  and webhooks untouched, usage +1 page, outage → `provider_unavailable` uncharged with every attempt recorded, claimed
+  once, purge after 24 h / with the sample, abandoned runs failed, missing / deleted / encrypted samples, busy org
+  re-deferred, internal error.*
+- ✅ **Auto-classify** — processing setting `classify_templates` (null = every published template), validated; the
+  classifier sees only those candidates. *Proof: `test_dashboard_api.py` (settings), `test_pipeline.py` (candidates).*
+- ✅ **Fake provider** fits canned answers to the requested schema (custom templates in the demo and e2e).
+  *Proof: `test_providers.py`, the pipeline/e2e runs with custom templates.*
+- ✅ **Frontend** — Templates page (your templates + built-in gallery, create / duplicate dialog), builder (field tree
+  with nesting, enum values and lists; one form per rule type with field pickers; settings with description,
+  instructions and review policy; live problems next to the field or rule; portable-schema preview; test on sample
+  with result checks and data; versions with "load into editor"; save / publish / discard / archive / make default;
+  conflict reload; unsaved-changes guard), auto-classify candidates in processing settings, navigation.
+  *Proof: 71 Vitest tests (17 new: `template-builder.test.ts`, `templates.test.tsx`, settings).*
+- ✅ **Playwright** — `e2e/templates.spec.ts`: duplicate the invoice built-in → add a field → live problem → save →
+  schema → test on a sample → publish → upload with the new template; CI job `e2e` runs both specs.
+- ✅ **Docs** — `docs-site/templates.md` (built-ins, builder, field types, rules, RE2 syntax, drafts and versions,
+  replacing a built-in, test on sample, automatic classification, limits); dashboard, API and LLM guides;
+  `templates/README.md`; `eval/README.md`.
+- ✅ **End to end** on `docker compose up` (rebuilt image, migration 0007, Fake provider): the Playwright templates spec
+  through Vite against the dev stack; `/v1/templates` lists the four built-ins and the new `invoice_po`; a purchase
+  order uploaded with `template=purchase_order` completes with `"total":2872.80` exact; doctor green at 0007.
+  `make smoke` green (run as its own Compose project).
+
+Deferred / follow-ups: per-plan template limits and the `auto_classify` entitlement (M8); the credit ledger must
+reference test runs (`tst_…`) as well as extraction runs (M8, D-036); a real-provider test run of the new built-ins
+(only the Fake provider was used — see the log); field-level correction rates per template version for the quality
+page (M9).
 
 ## Phase 4 — Commercial & insight
 
@@ -501,4 +555,15 @@ storage / BYO LLM keys / security settings pages (M10); an email to admins when 
   `<img>` can't send the org header (signed `/files` links instead of redirects); Node's fetch can't read jsdom's
   File/FormData, and Node 24's can't parse multipart under jsdom at all (upload tests record FormData fields instead); fieldsets default to `min-width: min-content`.
   Next: M7 Templates UI.
-
+- 2026-10-01 — M7 started on branch `m7-templates-ui`. Kickoff (D-035): google-re2 for template regex rules, test on
+  sample = the editor's draft on an existing document, charged like a re-run, template `description` +
+  `classify_templates` for automatic classification.
+- 2026-10-01 — M7 done: RE2 regex rules, the credit note / receipt / purchase order built-ins with descriptions,
+  migration 0007, the builder API (drafts with revisions, compile preview, publish, versions, archive), test runs as
+  background jobs, auto-classify candidates, the templates library and builder in the dashboard, Playwright builder
+  flow. Backend 872 tests (community build 870), coverage 92 % (templates 97.1 %); frontend 71 Vitest + 2 Playwright;
+  audit clean; oasdiff: no public change; `make smoke` green. The dev stack now has a real OpenAI key in the root
+  `.env`; the end-to-end run overrode it to stay on the Fake provider, so no paid calls were made. Found along the way:
+  an org draft with a built-in's key hid the built-in until published (resolution now needs a published version);
+  `required_if.if_equals` changed meaning after a round trip as a decimal string; `make smoke`'s `down -v` targeted the
+  dev stack's own volumes (now a separate Compose project). Phase 3 (product UI) complete. Next: M8 Billing.

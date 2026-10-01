@@ -24,13 +24,16 @@ async def record_usage(
     pages: int,
     llm_cost_usd: Decimal,
     fallback_calls: int,
+    document: bool = True,
 ) -> None:
+    """`document=False` for a template test run (D-035): its pages and LLM cost count, but it is no document."""
+    counted = int(document)
     values = {
-        "documents": 1,
+        "documents": counted,
         "pages": pages,
-        "auto_completed": int(status == "completed"),
-        "needs_review": int(status == "needs_review"),
-        "failed": int(status == "failed"),
+        "auto_completed": counted * int(status == "completed"),
+        "needs_review": counted * int(status == "needs_review"),
+        "failed": counted * int(status == "failed"),
         "llm_cost_usd": llm_cost_usd,
         "fallback_calls": fallback_calls,
     }

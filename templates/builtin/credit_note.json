@@ -1,0 +1,57 @@
+{
+  "name": "Credit note",
+  "document_type": "credit_note",
+  "description": "A credit note or credit memo from a supplier that reduces or refunds an earlier invoice, titled 'Credit note', 'Credit memo' or 'Gutschrift'. Not an invoice requesting payment.",
+  "instructions": "Copy amounts as printed: keep a minus sign only where the document prints one. Use null when a field is not printed on the document.",
+  "fields": [
+    { "key": "credit_note_number", "type": "string", "description": "Credit note number or reference as printed.", "required": true },
+    { "key": "credit_note_date", "type": "date", "description": "Date the credit note was issued.", "required": true },
+    { "key": "original_invoice_number", "type": "string", "description": "Number of the invoice being credited, if referenced." },
+    { "key": "reason", "type": "string", "description": "Reason for the credit (return, price correction, cancellation), if stated." },
+    { "key": "currency", "type": "currency", "description": "Currency of the amounts; null if not determinable." },
+    {
+      "key": "vendor",
+      "type": "object",
+      "description": "The supplier issuing the credit note.",
+      "required": true,
+      "fields": [
+        { "key": "name", "type": "string", "description": "Legal or trading name.", "required": true },
+        { "key": "tax_id", "type": "string", "description": "VAT, GST or other tax registration number." },
+        { "key": "address", "type": "string", "description": "Postal address as one line." }
+      ]
+    },
+    {
+      "key": "buyer",
+      "type": "object",
+      "description": "The customer receiving the credit.",
+      "fields": [
+        { "key": "name", "type": "string", "description": "Legal or trading name." },
+        { "key": "tax_id", "type": "string", "description": "VAT, GST or other tax registration number." },
+        { "key": "address", "type": "string", "description": "Postal address as one line." }
+      ]
+    },
+    {
+      "key": "line_items",
+      "type": "array",
+      "description": "Every credited row, in order, across all pages.",
+      "items": {
+        "type": "object",
+        "fields": [
+          { "key": "description", "type": "string", "description": "Item or service description.", "required": true },
+          { "key": "quantity", "type": "number", "description": "Quantity, if printed." },
+          { "key": "unit_price", "type": "money", "description": "Price per unit, if printed." },
+          { "key": "amount", "type": "money", "description": "Line total.", "required": true }
+        ]
+      }
+    },
+    { "key": "subtotal", "type": "money", "description": "Total credited before tax." },
+    { "key": "tax_total", "type": "money", "description": "Total tax credited (VAT, GST, sales tax)." },
+    { "key": "total", "type": "money", "description": "Total credited, including tax.", "required": true }
+  ],
+  "rules": [
+    { "id": "lines_sum", "type": "sum_equals", "array": "line_items", "item_field": "amount", "target": "subtotal", "tolerance": 0.02 },
+    { "id": "totals_add", "type": "add_equals", "operands": ["subtotal", "tax_total"], "target": "total", "tolerance": 0.02 },
+    { "id": "line_amounts", "type": "multiply_equals", "array": "line_items", "factors": ["quantity", "unit_price"], "target": "amount", "tolerance": 0.02, "severity": "warning" }
+  ],
+  "review_policy": { "require_review_on": ["validation_error", "missing_required"] }
+}

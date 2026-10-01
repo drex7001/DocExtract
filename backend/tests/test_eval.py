@@ -16,7 +16,7 @@ from .conftest import make_settings, run_cli
 async def test_seed_fixtures_score_perfectly_with_canned_answers() -> None:
     report = await run_eval(make_settings(), SEED_FIXTURES_DIR, model="fake:seed")
     summary = report.summary()
-    assert summary["cases"] == 8
+    assert summary["cases"] == 11
     assert summary["field_accuracy"] == Decimal("1.0000")
     assert summary["line_item_recall"] == Decimal("1.0000")
     assert summary["line_item_precision"] == Decimal("1.0000")
@@ -30,6 +30,9 @@ async def test_seed_fixtures_score_perfectly_with_canned_answers() -> None:
     assert by_name["injected-instructions"].escalated
     assert by_name["encrypted-pdf"].as_expected is True
     assert by_name["scan-no-text-layer"].route == "image"
+    # One case per built-in template (M7).
+    for name in ("credit-note-template", "receipt", "purchase-order"):
+        assert (by_name[name].status, by_name[name].wrong_fields) == ("completed", []), name
 
 
 async def test_without_escalation_the_injected_case_is_caught_but_not_fixed() -> None:

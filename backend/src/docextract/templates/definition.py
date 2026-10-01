@@ -1,8 +1,9 @@
 """Template definitions (ARCHITECTURE.md §11, Appendix B): the client-controlled output structure.
 
 A definition lists fields (B.2 types, nested objects and arrays), validation rules (B.4) and the
-review policy. Limits: ≤ 80 fields in total, nesting depth ≤ 3, enum ≤ 100 values, description
-≤ 300 characters, instructions ≤ 2,000 characters. Rule references are checked against the fields
+review policy; an optional `description` says which documents it is for (auto-classification, D-035).
+Limits: ≤ 80 fields in total, nesting depth ≤ 3, enum ≤ 100 values, description ≤ 300 characters,
+instructions ≤ 2,000 characters. Rule references are checked against the fields
 when the definition is parsed, so a stored definition never points at a field that isn't there.
 
 `templates/template.schema.json` is this model's JSON Schema (the meta-schema), kept in sync by
@@ -11,13 +12,14 @@ a test.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+
+from docextract.templates.patterns import compile_pattern
 
 MAX_FIELDS = 80
 MAX_DEPTH = 3
@@ -159,10 +161,7 @@ class RegexRule(_Rule):
     @field_validator("pattern")
     @classmethod
     def _compiles(cls, value: str) -> str:
-        try:
-            re.compile(value)
-        except re.error as exc:
-            raise ValueError(f"invalid regular expression: {exc}") from exc
+        compile_pattern(value)  # RE2 syntax (D-035); a PatternError is a ValueError
         return value
 
 
@@ -227,6 +226,10 @@ class ReviewPolicy(_Model):
 class TemplateDefinition(_Model):
     name: Annotated[str, StringConstraints(min_length=1, max_length=200)]
     document_type: Key
+    description: Description | None = Field(
+        default=None,
+        description="Which documents the template is for; auto-classification reads it (D-035).",
+    )
     instructions: Annotated[str, StringConstraints(max_length=MAX_INSTRUCTIONS)] | None = None
     fields: list[FieldDef] = Field(min_length=1)
     rules: list[Rule] = Field(default_factory=list, max_length=MAX_RULES)

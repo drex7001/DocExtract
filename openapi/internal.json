@@ -3723,6 +3723,804 @@
         }
       }
     },
+    "/api/internal/org/templates": {
+      "get": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "List Library",
+        "description": "The organization's templates, then the built-in gallery.",
+        "operationId": "listTemplateLibrary",
+        "parameters": [
+          {
+            "name": "include_archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also the org's archived templates.",
+              "default": false,
+              "title": "Include Archived"
+            },
+            "description": "Also the org's archived templates."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryTemplate"
+                  },
+                  "title": "Response Listtemplatelibrary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Create Template",
+        "description": "A new template whose first draft is `definition`, or a copy of `copy_of` (duplicate to customize).",
+        "operationId": "createTemplate",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/compile": {
+      "post": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Compile Template",
+        "description": "Check a definition and show its portable schema, without saving anything (the builder's live preview).",
+        "operationId": "compileTemplate",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateCompileIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateCompileResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}": {
+      "get": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Get Template",
+        "operationId": "getTemplateDetail",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "built_in",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "The built-in with this key (the gallery), not the org's own.",
+              "default": false,
+              "title": "Built In"
+            },
+            "description": "The built-in with this key (the gallery), not the org's own."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}/versions/{version}": {
+      "get": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Get Template Version",
+        "operationId": "getTemplateVersion",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          },
+          {
+            "name": "built_in",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "The built-in with this key (the gallery), not the org's own.",
+              "default": false,
+              "title": "Built In"
+            },
+            "description": "The built-in with this key (the gallery), not the org's own."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedTemplateVersion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}/draft": {
+      "put": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Save Draft",
+        "operationId": "saveTemplateDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateDraftIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Discard Draft",
+        "operationId": "discardTemplateDraft",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "description": "The draft revision.",
+              "title": "Revision"
+            },
+            "description": "The draft revision."
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}/publish": {
+      "post": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Publish Template",
+        "description": "The draft becomes the next immutable version; uploads naming the template use it from now on.",
+        "operationId": "publishTemplate",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateRevisionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}/archive": {
+      "post": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Archive Template",
+        "operationId": "archiveTemplate",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}/restore": {
+      "post": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Restore Template",
+        "operationId": "restoreTemplate",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryTemplateDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}/tests": {
+      "post": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Start Test",
+        "description": "Run `definition` on the sample document in the background (charged like a re-run; D-035). Poll\n`GET …/tests/{id}` for the result.",
+        "operationId": "startTemplateTest",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateTestIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateTestRun"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "List Tests",
+        "description": "The template's latest test runs, newest first.",
+        "operationId": "listTemplateTests",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateTestRun"
+                  },
+                  "title": "Response Listtemplatetests"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/templates/{key}/tests/{test_id}": {
+      "get": {
+        "tags": [
+          "internal",
+          "templates"
+        ],
+        "summary": "Get Test",
+        "operationId": "getTemplateTest",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Key"
+            }
+          },
+          {
+            "name": "test_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Test Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateTestRun"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/internal/extractions": {
       "get": {
         "tags": [
@@ -6999,6 +7797,292 @@
         ],
         "title": "LLMInfo"
       },
+      "LibraryTemplate": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "The latest published version; null until the first publish."
+          },
+          "versions": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Versions",
+            "description": "Published versions, newest first."
+          },
+          "has_draft": {
+            "type": "boolean",
+            "title": "Has Draft"
+          },
+          "draft_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Updated At"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "field_count": {
+            "type": "integer",
+            "title": "Field Count"
+          },
+          "is_org_default": {
+            "type": "boolean",
+            "title": "Is Org Default",
+            "description": "Uploads that name no template use it (processing settings)."
+          },
+          "classify_candidate": {
+            "type": "boolean",
+            "title": "Classify Candidate",
+            "description": "Auto-classification may pick it (processing settings)."
+          },
+          "replaces_built_in": {
+            "type": "boolean",
+            "title": "Replaces Built In",
+            "description": "An org template with a built-in's key: it wins for that key."
+          },
+          "replaced": {
+            "type": "boolean",
+            "title": "Replaced",
+            "description": "A built-in the organization replaced with its own template."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "document_type",
+          "description",
+          "built_in",
+          "version",
+          "versions",
+          "has_draft",
+          "draft_updated_at",
+          "archived",
+          "field_count",
+          "is_org_default",
+          "classify_candidate",
+          "replaces_built_in",
+          "replaced",
+          "updated_at"
+        ],
+        "title": "LibraryTemplate"
+      },
+      "LibraryTemplateDetail": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "The latest published version; null until the first publish."
+          },
+          "versions": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Versions",
+            "description": "Published versions, newest first."
+          },
+          "has_draft": {
+            "type": "boolean",
+            "title": "Has Draft"
+          },
+          "draft_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Updated At"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "field_count": {
+            "type": "integer",
+            "title": "Field Count"
+          },
+          "is_org_default": {
+            "type": "boolean",
+            "title": "Is Org Default",
+            "description": "Uploads that name no template use it (processing settings)."
+          },
+          "classify_candidate": {
+            "type": "boolean",
+            "title": "Classify Candidate",
+            "description": "Auto-classification may pick it (processing settings)."
+          },
+          "replaces_built_in": {
+            "type": "boolean",
+            "title": "Replaces Built In",
+            "description": "An org template with a built-in's key: it wins for that key."
+          },
+          "replaced": {
+            "type": "boolean",
+            "title": "Replaced",
+            "description": "A built-in the organization replaced with its own template."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublishedTemplateVersion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest published version."
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateVersionOut"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Every published version, newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "document_type",
+          "description",
+          "built_in",
+          "version",
+          "versions",
+          "has_draft",
+          "draft_updated_at",
+          "archived",
+          "field_count",
+          "is_org_default",
+          "classify_candidate",
+          "replaces_built_in",
+          "replaced",
+          "updated_at",
+          "published",
+          "draft",
+          "history"
+        ],
+        "title": "LibraryTemplateDetail"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -7542,6 +8626,21 @@
             ],
             "title": "Classify Fallback",
             "description": "`auto` uploads that match no template: use the default template, or fail `not_a_document`."
+          },
+          "classify_templates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classify Templates",
+            "description": "Template keys auto-classification may pick; null: every published template (D-035)."
           }
         },
         "type": "object",
@@ -7549,7 +8648,8 @@
           "default_template",
           "review_mode",
           "escalation",
-          "classify_fallback"
+          "classify_fallback",
+          "classify_templates"
         ],
         "title": "ProcessingSettings"
       },
@@ -7608,6 +8708,24 @@
               }
             ],
             "title": "Classify Fallback"
+          },
+          "classify_templates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "type": "array",
+                "maxItems": 100,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classify Templates",
+            "description": "Send null for every template."
           }
         },
         "type": "object",
@@ -7627,6 +8745,54 @@
           "name"
         ],
         "title": "ProfileIn"
+      },
+      "PublishedTemplateVersion": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/TemplateDefinition"
+          },
+          "schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "published_at",
+          "published_by",
+          "definition",
+          "schema"
+        ],
+        "title": "PublishedTemplateVersion"
       },
       "RangeRule": {
         "properties": {
@@ -8318,6 +9484,153 @@
         "title": "SumEqualsRule",
         "description": "Σ array[].item_field = target (e.g. line amounts add up to the subtotal)."
       },
+      "TemplateCompileIn": {
+        "properties": {
+          "definition": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Definition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "definition"
+        ],
+        "title": "TemplateCompileIn"
+      },
+      "TemplateCompileResult": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateProblem"
+            },
+            "type": "array",
+            "title": "Problems"
+          },
+          "schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema",
+            "description": "The portable schema when valid."
+          },
+          "field_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid",
+          "problems",
+          "schema",
+          "field_count"
+        ],
+        "title": "TemplateCompileResult"
+      },
+      "TemplateCopySource": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Key"
+          },
+          "built_in": {
+            "type": "boolean",
+            "title": "Built In",
+            "description": "Copy the built-in, even if the org replaced it.",
+            "default": false
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "A published version; default the latest."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "TemplateCopySource"
+      },
+      "TemplateCreateIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key",
+            "description": "Lower-case letters, digits, `_`."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Overrides the copy's name."
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition",
+            "description": "The first draft (Appendix B)."
+          },
+          "copy_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateCopySource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Start from a built-in or another template."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "TemplateCreateIn"
+      },
       "TemplateDefinition": {
         "properties": {
           "name": {
@@ -8330,6 +9643,19 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{0,63}$",
             "title": "Document Type"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Which documents the template is for; auto-classification reads it (D-035)."
           },
           "instructions": {
             "anyOf": [
@@ -8506,6 +9832,89 @@
         ],
         "title": "TemplateDetail"
       },
+      "TemplateDraft": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version number publishing will create."
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision",
+            "description": "Send it back with the next save, publish or discard (409 when stale)."
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/TemplateDefinition"
+          },
+          "schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Schema",
+            "description": "The compiled portable schema."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "revision",
+          "updated_at",
+          "updated_by",
+          "definition",
+          "schema"
+        ],
+        "title": "TemplateDraft"
+      },
+      "TemplateDraftIn": {
+        "properties": {
+          "definition": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Definition"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision",
+            "description": "The draft revision you edited; null when there was no draft."
+          }
+        },
+        "type": "object",
+        "required": [
+          "definition",
+          "revision"
+        ],
+        "title": "TemplateDraftIn"
+      },
       "TemplateList": {
         "properties": {
           "data": {
@@ -8521,6 +9930,25 @@
           "data"
         ],
         "title": "TemplateList"
+      },
+      "TemplateProblem": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path",
+            "description": "Where in the definition (`fields[2].values`, `rules[0].target`); empty: overall."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "message"
+        ],
+        "title": "TemplateProblem"
       },
       "TemplateRef": {
         "properties": {
@@ -8547,6 +9975,19 @@
           "version"
         ],
         "title": "TemplateRef"
+      },
+      "TemplateRevisionIn": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "TemplateRevisionIn"
       },
       "TemplateSummary": {
         "properties": {
@@ -8629,6 +10070,318 @@
           "is_org_default"
         ],
         "title": "TemplateSummaryOut"
+      },
+      "TemplateTestDocument": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Name"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "file_name",
+          "pages"
+        ],
+        "title": "TemplateTestDocument"
+      },
+      "TemplateTestError": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TemplateTestError"
+      },
+      "TemplateTestIn": {
+        "properties": {
+          "document": {
+            "type": "string",
+            "title": "Document",
+            "description": "The sample: an `ext_…` document of the organization."
+          },
+          "definition": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Definition",
+            "description": "The definition to test — usually the builder's unsaved state."
+          }
+        },
+        "type": "object",
+        "required": [
+          "document",
+          "definition"
+        ],
+        "title": "TemplateTestIn"
+      },
+      "TemplateTestRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "completed",
+              "needs_review",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "document": {
+            "$ref": "#/components/schemas/TemplateTestDocument"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "billed_pages": {
+            "type": "integer",
+            "title": "Billed Pages"
+          },
+          "input_route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Route"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "fallback_depth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Depth"
+          },
+          "escalated": {
+            "type": "boolean",
+            "title": "Escalated"
+          },
+          "review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Review Reasons"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data",
+            "description": "The extracted data; numbers as decimal strings (D-017)."
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateDefinition"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The definition that ran."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateTestError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "purged": {
+            "type": "boolean",
+            "title": "Purged",
+            "description": "The result is no longer kept (after 24 h, or the sample was deleted)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "document",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "created_by",
+          "pages",
+          "billed_pages",
+          "input_route",
+          "provider",
+          "model",
+          "fallback_depth",
+          "escalated",
+          "review_reasons",
+          "data",
+          "validation",
+          "definition",
+          "error",
+          "purged"
+        ],
+        "title": "TemplateTestRun"
+      },
+      "TemplateVersionOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "published_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "published_at",
+          "published_by"
+        ],
+        "title": "TemplateVersionOut"
       },
       "TokenIn": {
         "properties": {

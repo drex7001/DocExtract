@@ -26,7 +26,7 @@ refuses to start without a real provider.
 
 | Route | Used for | Default models, in order (fallback goes down the list) |
 |---|---|---|
-| `classify` | `template=auto`: which template fits (page 1 only) | `gpt-6-luna` → `gemini-3.5-flash-lite` → `claude-haiku-4-5` |
+| `classify` | `template=auto`: which template fits (page 1 only; each template described by its `description`, [templates.md](templates.md#automatic-classification)) | `gpt-6-luna` → `gemini-3.5-flash-lite` → `claude-haiku-4-5` |
 | `extract` | Every document | `gpt-6-luna` → `claude-haiku-4-5` → `gemini-3.5-flash-lite` |
 | `escalate` | A second attempt when a validation rule fails | `gpt-6-sol` → `claude-sonnet-5-5` → `gemini-3.8-flash` |
 
@@ -134,7 +134,7 @@ committed); `eval/seed/` holds the offline self-test cases.
 
 ## Processing settings per organization
 
-In `organizations.settings.processing` (the dashboard edits them from M6):
+In `organizations.settings.processing` (Settings → Processing in the dashboard):
 
 | Setting | Values | Default |
 |---|---|---|
@@ -142,6 +142,7 @@ In `organizations.settings.processing` (the dashboard edits them from M6):
 | `review_mode` | `auto` (review when rules fail or required fields are missing), `always`, `never` | `auto` |
 | `escalation` | `true` / `false` | `true` |
 | `classify_fallback` | `default_template` / `not_a_document` — what `auto` does when no template fits | `default_template` |
+| `classify_templates` | the template keys `auto` may pick; absent: every published template | absent |
 
 Instance-wide: `DOCEXTRACT_PIPELINE_ORG_CONCURRENCY` (documents of one organization processed at the same
 time, default 10; plans set it from the billing milestone) and `DOCEXTRACT_WORKER_CONCURRENCY` (jobs per

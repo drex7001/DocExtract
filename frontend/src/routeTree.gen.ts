@@ -28,6 +28,8 @@ import { Route as AuthedOSlugUploadRouteImport } from './routes/_authed/o/$slug/
 import { Route as AuthedOSlugWebhooksRouteImport } from './routes/_authed/o/$slug/webhooks'
 import { Route as AuthedOSlugDocumentsIndexRouteImport } from './routes/_authed/o/$slug/documents/index'
 import { Route as AuthedOSlugDocumentsDocumentIdRouteImport } from './routes/_authed/o/$slug/documents/$documentId'
+import { Route as AuthedOSlugTemplatesIndexRouteImport } from './routes/_authed/o/$slug/templates/index'
+import { Route as AuthedOSlugTemplatesKeyRouteImport } from './routes/_authed/o/$slug/templates/$key'
 
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
@@ -125,6 +127,17 @@ const AuthedOSlugDocumentsDocumentIdRoute =
     path: '/documents/$documentId',
     getParentRoute: () => AuthedOSlugRoute,
   } as any)
+const AuthedOSlugTemplatesIndexRoute =
+  AuthedOSlugTemplatesIndexRouteImport.update({
+    id: '/templates/',
+    path: '/templates/',
+    getParentRoute: () => AuthedOSlugRoute,
+  } as any)
+const AuthedOSlugTemplatesKeyRoute = AuthedOSlugTemplatesKeyRouteImport.update({
+  id: '/templates/$key',
+  path: '/templates/$key',
+  getParentRoute: () => AuthedOSlugRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
@@ -144,7 +157,9 @@ export interface FileRoutesByFullPath {
   '/o/$slug/webhooks': typeof AuthedOSlugWebhooksRoute
   '/o/$slug/': typeof AuthedOSlugIndexRoute
   '/o/$slug/documents/$documentId': typeof AuthedOSlugDocumentsDocumentIdRoute
+  '/o/$slug/templates/$key': typeof AuthedOSlugTemplatesKeyRoute
   '/o/$slug/documents/': typeof AuthedOSlugDocumentsIndexRoute
+  '/o/$slug/templates/': typeof AuthedOSlugTemplatesIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -163,7 +178,9 @@ export interface FileRoutesByTo {
   '/o/$slug/webhooks': typeof AuthedOSlugWebhooksRoute
   '/o/$slug': typeof AuthedOSlugIndexRoute
   '/o/$slug/documents/$documentId': typeof AuthedOSlugDocumentsDocumentIdRoute
+  '/o/$slug/templates/$key': typeof AuthedOSlugTemplatesKeyRoute
   '/o/$slug/documents': typeof AuthedOSlugDocumentsIndexRoute
+  '/o/$slug/templates': typeof AuthedOSlugTemplatesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -185,7 +202,9 @@ export interface FileRoutesById {
   '/_authed/o/$slug/webhooks': typeof AuthedOSlugWebhooksRoute
   '/_authed/o/$slug/': typeof AuthedOSlugIndexRoute
   '/_authed/o/$slug/documents/$documentId': typeof AuthedOSlugDocumentsDocumentIdRoute
+  '/_authed/o/$slug/templates/$key': typeof AuthedOSlugTemplatesKeyRoute
   '/_authed/o/$slug/documents/': typeof AuthedOSlugDocumentsIndexRoute
+  '/_authed/o/$slug/templates/': typeof AuthedOSlugTemplatesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -207,7 +226,9 @@ export interface FileRouteTypes {
     | '/o/$slug/webhooks'
     | '/o/$slug/'
     | '/o/$slug/documents/$documentId'
+    | '/o/$slug/templates/$key'
     | '/o/$slug/documents/'
+    | '/o/$slug/templates/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -226,7 +247,9 @@ export interface FileRouteTypes {
     | '/o/$slug/webhooks'
     | '/o/$slug'
     | '/o/$slug/documents/$documentId'
+    | '/o/$slug/templates/$key'
     | '/o/$slug/documents'
+    | '/o/$slug/templates'
   id:
     | '__root__'
     | '/_authed'
@@ -247,7 +270,9 @@ export interface FileRouteTypes {
     | '/_authed/o/$slug/webhooks'
     | '/_authed/o/$slug/'
     | '/_authed/o/$slug/documents/$documentId'
+    | '/_authed/o/$slug/templates/$key'
     | '/_authed/o/$slug/documents/'
+    | '/_authed/o/$slug/templates/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -395,6 +420,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOSlugDocumentsDocumentIdRouteImport
       parentRoute: typeof AuthedOSlugRoute
     }
+    '/_authed/o/$slug/templates/': {
+      id: '/_authed/o/$slug/templates/'
+      path: '/templates'
+      fullPath: '/o/$slug/templates/'
+      preLoaderRoute: typeof AuthedOSlugTemplatesIndexRouteImport
+      parentRoute: typeof AuthedOSlugRoute
+    }
+    '/_authed/o/$slug/templates/$key': {
+      id: '/_authed/o/$slug/templates/$key'
+      path: '/templates/$key'
+      fullPath: '/o/$slug/templates/$key'
+      preLoaderRoute: typeof AuthedOSlugTemplatesKeyRouteImport
+      parentRoute: typeof AuthedOSlugRoute
+    }
   }
 }
 
@@ -406,7 +445,9 @@ interface AuthedOSlugRouteChildren {
   AuthedOSlugWebhooksRoute: typeof AuthedOSlugWebhooksRoute
   AuthedOSlugIndexRoute: typeof AuthedOSlugIndexRoute
   AuthedOSlugDocumentsDocumentIdRoute: typeof AuthedOSlugDocumentsDocumentIdRoute
+  AuthedOSlugTemplatesKeyRoute: typeof AuthedOSlugTemplatesKeyRoute
   AuthedOSlugDocumentsIndexRoute: typeof AuthedOSlugDocumentsIndexRoute
+  AuthedOSlugTemplatesIndexRoute: typeof AuthedOSlugTemplatesIndexRoute
 }
 
 const AuthedOSlugRouteChildren: AuthedOSlugRouteChildren = {
@@ -417,7 +458,9 @@ const AuthedOSlugRouteChildren: AuthedOSlugRouteChildren = {
   AuthedOSlugWebhooksRoute: AuthedOSlugWebhooksRoute,
   AuthedOSlugIndexRoute: AuthedOSlugIndexRoute,
   AuthedOSlugDocumentsDocumentIdRoute: AuthedOSlugDocumentsDocumentIdRoute,
+  AuthedOSlugTemplatesKeyRoute: AuthedOSlugTemplatesKeyRoute,
   AuthedOSlugDocumentsIndexRoute: AuthedOSlugDocumentsIndexRoute,
+  AuthedOSlugTemplatesIndexRoute: AuthedOSlugTemplatesIndexRoute,
 }
 
 const AuthedOSlugRouteWithChildren = AuthedOSlugRoute._addFileChildren(

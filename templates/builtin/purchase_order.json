@@ -1,0 +1,61 @@
+{
+  "name": "Purchase order",
+  "document_type": "purchase_order",
+  "description": "A purchase order (PO) issued by a buyer to a supplier, ordering goods or services, titled 'Purchase order', 'PO' or 'Order'. Not an invoice, credit note or receipt.",
+  "instructions": "The buyer issues the purchase order and the vendor (supplier) receives it. Use null when a field is not printed on the document.",
+  "fields": [
+    { "key": "po_number", "type": "string", "description": "Purchase order number as printed.", "required": true },
+    { "key": "order_date", "type": "date", "description": "Date the order was issued.", "required": true },
+    { "key": "delivery_date", "type": "date", "description": "Requested delivery date." },
+    { "key": "currency", "type": "currency", "description": "Currency of the amounts; null if not determinable." },
+    {
+      "key": "buyer",
+      "type": "object",
+      "description": "The organization placing the order.",
+      "required": true,
+      "fields": [
+        { "key": "name", "type": "string", "description": "Legal or trading name.", "required": true },
+        { "key": "tax_id", "type": "string", "description": "VAT, GST or other tax registration number." },
+        { "key": "address", "type": "string", "description": "Postal address as one line." }
+      ]
+    },
+    {
+      "key": "vendor",
+      "type": "object",
+      "description": "The supplier receiving the order.",
+      "fields": [
+        { "key": "name", "type": "string", "description": "Legal or trading name." },
+        { "key": "tax_id", "type": "string", "description": "VAT, GST or other tax registration number." },
+        { "key": "address", "type": "string", "description": "Postal address as one line." }
+      ]
+    },
+    { "key": "ship_to", "type": "string", "description": "Delivery address as one line, if different from the buyer's." },
+    { "key": "payment_terms", "type": "string", "description": "Payment terms as printed, e.g. 'Net 30'." },
+    {
+      "key": "line_items",
+      "type": "array",
+      "description": "Every ordered row, in order, across all pages.",
+      "items": {
+        "type": "object",
+        "fields": [
+          { "key": "item_code", "type": "string", "description": "SKU, part or catalogue number, if printed." },
+          { "key": "description", "type": "string", "description": "Item or service description.", "required": true },
+          { "key": "quantity", "type": "number", "description": "Quantity ordered.", "required": true },
+          { "key": "unit", "type": "string", "description": "Unit of measure, e.g. pcs, kg, hours, if printed." },
+          { "key": "unit_price", "type": "money", "description": "Price per unit, if printed." },
+          { "key": "amount", "type": "money", "description": "Line total, if printed." }
+        ]
+      }
+    },
+    { "key": "subtotal", "type": "money", "description": "Total before tax." },
+    { "key": "tax_total", "type": "money", "description": "Total tax (VAT, GST, sales tax)." },
+    { "key": "total", "type": "money", "description": "Order total, including tax." }
+  ],
+  "rules": [
+    { "id": "lines_sum", "type": "sum_equals", "array": "line_items", "item_field": "amount", "target": "subtotal", "tolerance": 0.02 },
+    { "id": "totals_add", "type": "add_equals", "operands": ["subtotal", "tax_total"], "target": "total", "tolerance": 0.02 },
+    { "id": "line_amounts", "type": "multiply_equals", "array": "line_items", "factors": ["quantity", "unit_price"], "target": "amount", "tolerance": 0.02, "severity": "warning" },
+    { "id": "delivery_after_order", "type": "date_order", "earlier": "order_date", "later": "delivery_date" }
+  ],
+  "review_policy": { "require_review_on": ["validation_error", "missing_required"] }
+}

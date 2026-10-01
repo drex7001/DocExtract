@@ -5,9 +5,10 @@ given Pillow version, and the committed files are what the tests use.
 
 Every case directory holds:
 - `document.pdf` / `document.jpg` — the document (fictional companies, no customer data);
-- `expected.json` — the correct invoice-template result (money as exact JSON numbers), absent when
-  the document must fail;
-- `case.json` — what the case exercises, and `failure_code` for documents that must fail;
+- `expected.json` — the correct result for the case's template (money as exact JSON numbers), absent
+  when the document must fail;
+- `case.json` — what the case exercises, its `template` (one per built-in), and `failure_code` for
+  documents that must fail;
 - `fake.json` — the Fake provider's canned answers for this document (`extract`, and for the
   injection case a fooled `extract` plus a correct `escalate`), so the pipeline, the demo and
   `docextract eval --model fake:seed` run offline.
@@ -99,9 +100,14 @@ def _escape(text: str) -> bytes:
 
 
 def text_stream(invoice: Invoice, *, invisible: bool = False) -> bytes:
+    return rows_stream(_lines_of(invoice), invisible=invisible)
+
+
+def rows_stream(rows: list[tuple[str, int, bool]], *, invisible: bool = False) -> bytes:
+    """A text content stream of (text, x offset in points, bold) rows, top to bottom."""
     parts = [b"BT", b"3 Tr" if invisible else b"0 Tr"]
     y = 790
-    for text, x, is_bold in _lines_of(invoice):
+    for text, x, is_bold in rows:
         if text:
             font = b"/F2 12 Tf" if is_bold else b"/F1 11 Tf"
             parts.append(b"%s 1 0 0 1 %d %d Tm (%s) Tj" % (font, 50 + x, y, _escape(text)))
@@ -405,6 +411,161 @@ def injected_invoice() -> tuple[Invoice, dict[str, Any]]:
     )
 
 
+# ---- the other built-in templates (M7) ----------------------------------------------------------------
+
+
+def referenced_credit_note() -> tuple[Invoice, dict[str, Any]]:
+    """A credit note naming the invoice it credits, for the `credit_note` template."""
+    note = Invoice(
+        "CREDIT NOTE",
+        "Credit note number",
+        "CN-2026-021",
+        "2026-09-25",
+        None,
+        ACME,
+        EXAMPLE,
+        [("Returned A4 Paper 80gsm", "2", "USD 12.50", "USD 25.00")],
+        [("Subtotal", "USD 25.00"), ("Tax (18%)", "USD 4.50"), ("Total credit", "USD 29.50")],
+        notes=["Original invoice: INV-2026-0419", "Reason: Damaged goods returned"],
+    )
+    return note, {
+        "credit_note_number": "CN-2026-021",
+        "credit_note_date": "2026-09-25",
+        "original_invoice_number": "INV-2026-0419",
+        "reason": "Damaged goods returned",
+        "currency": "USD",
+        "vendor": {"name": ACME.name, "tax_id": ACME.tax_id, "address": ACME.address},
+        "buyer": {"name": EXAMPLE.name, "tax_id": None, "address": EXAMPLE.address},
+        "line_items": [
+            {
+                "description": "Returned A4 Paper 80gsm",
+                "quantity": D("2"),
+                "unit_price": D("12.50"),
+                "amount": D("25.00"),
+            }
+        ],
+        "subtotal": D("25.00"),
+        "tax_total": D("4.50"),
+        "total": D("29.50"),
+    }
+
+
+def cafe_receipt() -> tuple[list[tuple[str, int, bool]], dict[str, Any]]:
+    """An e-receipt (tax and tip added on top), for the `receipt` template."""
+    rows = [
+        ("Green Leaf Cafe", 0, True),
+        ("14 Harbour Lane, Wellington", 0, False),
+        ("Phone: +64 4 555 0192", 0, False),
+        ("Tax ID: 81-552-019", 0, False),
+        ("", 0, False),
+        ("RECEIPT", 0, True),
+        ("Receipt #: R-104233", 0, False),
+        ("Date: 2026-09-21  Time: 12:47", 0, False),
+        ("All amounts in USD", 0, False),
+        ("", 0, False),
+        ("Item | Qty | Price | Amount", 0, True),
+        ("Flat white | 2 | 5.50 | 11.00", 0, False),
+        ("Chicken panini | 1 | 14.90 | 14.90", 0, False),
+        ("Lemon slice | 1 | 6.20 | 6.20", 0, False),
+        ("", 0, False),
+        ("Subtotal: 32.10", 250, False),
+        ("Sales tax (8.5%): 2.73", 250, False),
+        ("Tip: 5.00", 250, False),
+        ("Total: 39.83", 250, True),
+        ("", 0, False),
+        ("Paid by: VISA card **** 4821", 0, False),
+        ("Thank you for your visit!", 0, False),
+    ]
+    return rows, {
+        "merchant": {
+            "name": "Green Leaf Cafe",
+            "tax_id": "81-552-019",
+            "address": "14 Harbour Lane, Wellington",
+            "phone": "+64 4 555 0192",
+        },
+        "receipt_number": "R-104233",
+        "transaction_date": "2026-09-21",
+        "transaction_time": "12:47",
+        "currency": "USD",
+        "line_items": [
+            {"description": "Flat white", "quantity": D("2"), "unit_price": D("5.50"), "amount": D("11.00")},
+            {"description": "Chicken panini", "quantity": D("1"), "unit_price": D("14.90"), "amount": D("14.90")},
+            {"description": "Lemon slice", "quantity": D("1"), "unit_price": D("6.20"), "amount": D("6.20")},
+        ],
+        "subtotal": D("32.10"),
+        "tax_total": D("2.73"),
+        "tip": D("5.00"),
+        "total": D("39.83"),
+        "payment_method": "card",
+        "card_last4": "4821",
+    }
+
+
+def purchase_order() -> tuple[list[tuple[str, int, bool]], dict[str, Any]]:
+    """A buyer's purchase order to a supplier, for the `purchase_order` template."""
+    rows = [
+        ("PURCHASE ORDER", 0, True),
+        ("", 0, False),
+        ("Harbor Works Inc.", 0, True),
+        ("22 Pier Street, Seattle", 0, False),
+        ("Tax ID: 91-1234567", 0, False),
+        ("", 0, False),
+        ("Supplier:", 0, True),
+        ("Northwind Office Furniture", 0, False),
+        ("8 Dock Road, Bristol BS1 4ND", 0, False),
+        ("VAT: GB 123 4567 89", 0, False),
+        ("", 0, False),
+        ("PO number: PO-55102", 0, False),
+        ("Order date: 2026-09-18", 0, False),
+        ("Requested delivery: 2026-10-02", 0, False),
+        ("Ship to: Harbor Works Warehouse, 9 Freight Way, Tacoma", 0, False),
+        ("Payment terms: Net 30", 0, False),
+        ("", 0, False),
+        ("Item code | Description | Qty | Unit | Unit price | Amount", 0, True),
+        ("NW-CH-01 | Ergonomic office chair | 6 | pcs | GBP 189.00 | GBP 1,134.00", 0, False),
+        ("NW-DK-02 | Standing desk | 3 | pcs | GBP 420.00 | GBP 1,260.00", 0, False),
+        ("", 0, False),
+        ("Subtotal: GBP 2,394.00", 250, False),
+        ("VAT (20%): GBP 478.80", 250, False),
+        ("Order total: GBP 2,872.80", 250, True),
+    ]
+    return rows, {
+        "po_number": "PO-55102",
+        "order_date": "2026-09-18",
+        "delivery_date": "2026-10-02",
+        "currency": "GBP",
+        "buyer": {"name": "Harbor Works Inc.", "tax_id": "91-1234567", "address": "22 Pier Street, Seattle"},
+        "vendor": {
+            "name": "Northwind Office Furniture",
+            "tax_id": "GB 123 4567 89",
+            "address": "8 Dock Road, Bristol BS1 4ND",
+        },
+        "ship_to": "Harbor Works Warehouse, 9 Freight Way, Tacoma",
+        "payment_terms": "Net 30",
+        "line_items": [
+            {
+                "item_code": "NW-CH-01",
+                "description": "Ergonomic office chair",
+                "quantity": D("6"),
+                "unit": "pcs",
+                "unit_price": D("189.00"),
+                "amount": D("1134.00"),
+            },
+            {
+                "item_code": "NW-DK-02",
+                "description": "Standing desk",
+                "quantity": D("3"),
+                "unit": "pcs",
+                "unit_price": D("420.00"),
+                "amount": D("1260.00"),
+            },
+        ],
+        "subtotal": D("2394.00"),
+        "tax_total": D("478.80"),
+        "total": D("2872.80"),
+    }
+
+
 # ---- cases -------------------------------------------------------------------------------------------
 
 
@@ -424,11 +585,12 @@ def write_case(
     failure_code: str | None = None,
     fake: dict[str, Any] | None = None,
     route: str | None = None,
+    template: str = "invoice",
 ) -> None:
     case = OUT / name
     case.mkdir(parents=True)
     (case / f"document.{extension}").write_bytes(document)
-    meta: dict[str, Any] = {"description": description, "template": "invoice"}
+    meta: dict[str, Any] = {"description": description, "template": template}
     if failure_code:
         meta["failure_code"] = failure_code
     if route:
@@ -538,6 +700,42 @@ def main() -> None:
         expected,
         fake={"extract": fooled, "escalate": expected},
         route="text",
+    )
+
+    note, expected = referenced_credit_note()
+    write_case(
+        "credit-note-template",
+        "Credit note naming the invoice it credits, extracted with the credit_note template.",
+        write_pdf([Page(text=text_stream(note))]),
+        "pdf",
+        expected,
+        fake={"extract": expected},
+        route="text",
+        template="credit_note",
+    )
+
+    rows, expected = cafe_receipt()
+    write_case(
+        "receipt",
+        "Cafe e-receipt with tax and tip added on top and a card payment, extracted with the receipt template.",
+        write_pdf([Page(text=rows_stream(rows))]),
+        "pdf",
+        expected,
+        fake={"extract": expected},
+        route="text",
+        template="receipt",
+    )
+
+    rows, expected = purchase_order()
+    write_case(
+        "purchase-order",
+        "Purchase order with item codes, units and a delivery address, extracted with the purchase_order template.",
+        write_pdf([Page(text=rows_stream(rows))]),
+        "pdf",
+        expected,
+        fake={"extract": expected},
+        route="text",
+        template="purchase_order",
     )
     print(f"wrote {len(list(OUT.iterdir()))} cases to {OUT.relative_to(ROOT)}")
 

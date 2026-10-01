@@ -3,6 +3,9 @@
 # checks the API, the Vite dev server and its proxy, then tears everything down.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Its own Compose project: `down -v` at the end must never remove the volumes of your running dev stack
+# (`docextract-dev`). Stop that stack first, or set DOCEXTRACT_DEV_*_PORT, when the ports clash.
+export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-docextract-smoke}"
 
 app_port="${DOCEXTRACT_DEV_APP_PORT:-8000}"
 vite_port="${DOCEXTRACT_DEV_VITE_PORT:-5173}"

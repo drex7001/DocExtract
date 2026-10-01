@@ -1,0 +1,5 @@
+{
+  "description": "Cafe e-receipt with tax and tip added on top and a card payment, extracted with the receipt template.",
+  "template": "receipt",
+  "input_route": "text"
+}

@@ -90,7 +90,7 @@ webhooks again when it finishes.
 | `POST /v1/extractions/{id}/approve` | Approve a `completed` or `needs_review` extraction, optionally with corrected `{"data": {…}}` (validated against the template; stored as the corrected result). |
 | `DELETE /v1/extractions/{id}` | Delete the stored file and results now. |
 | `GET /v1/extractions/{id}/pages/{n}` | `302` to a five-minute URL of page `n` as a JPEG (long edge at most 2,000 px), once processing has rendered it; `404` before that. |
-| `GET /v1/templates`, `GET /v1/templates/{key}` | Available templates; the detail includes the JSON Schema the result matches. |
+| `GET /v1/templates`, `GET /v1/templates/{key}` | Available templates — the built-ins and your organization's published ones ([templates.md](templates.md)); the detail includes the JSON Schema the result matches. |
 | `GET /v1/usage` | Pages used this period, what's included and remaining, test-key pages today. |
 
 ## Retention

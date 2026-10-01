@@ -1,0 +1,50 @@
+{
+  "name": "Receipt",
+  "document_type": "receipt",
+  "description": "A till or payment receipt from a shop, restaurant, hotel, fuel station or online order, showing what was already paid. Not an invoice requesting later payment.",
+  "instructions": "Prices on receipts often include tax: copy every amount as printed and do not compute missing ones. Use null when a field is not printed on the receipt.",
+  "fields": [
+    {
+      "key": "merchant",
+      "type": "object",
+      "description": "The business that issued the receipt.",
+      "required": true,
+      "fields": [
+        { "key": "name", "type": "string", "description": "Trading name as printed.", "required": true },
+        { "key": "tax_id", "type": "string", "description": "VAT, GST or other tax registration number." },
+        { "key": "address", "type": "string", "description": "Address of the shop as one line." },
+        { "key": "phone", "type": "string", "description": "Phone number as printed." }
+      ]
+    },
+    { "key": "receipt_number", "type": "string", "description": "Receipt, transaction or bill number as printed." },
+    { "key": "transaction_date", "type": "date", "description": "Date of the purchase.", "required": true },
+    { "key": "transaction_time", "type": "string", "description": "Time of the purchase as HH:MM (24-hour), if printed." },
+    { "key": "currency", "type": "currency", "description": "Currency of the amounts; null if not determinable." },
+    {
+      "key": "line_items",
+      "type": "array",
+      "description": "Every purchased item, in order. Not subtotal, tax, tip or payment rows.",
+      "items": {
+        "type": "object",
+        "fields": [
+          { "key": "description", "type": "string", "description": "Item description as printed.", "required": true },
+          { "key": "quantity", "type": "number", "description": "Quantity, if printed." },
+          { "key": "unit_price", "type": "money", "description": "Price per unit, if printed." },
+          { "key": "amount", "type": "money", "description": "Line total as printed.", "required": true }
+        ]
+      }
+    },
+    { "key": "subtotal", "type": "money", "description": "Total before tax, if printed separately." },
+    { "key": "tax_total", "type": "money", "description": "Tax amount printed on the receipt (included or added)." },
+    { "key": "tip", "type": "money", "description": "Tip or gratuity, if any." },
+    { "key": "total", "type": "money", "description": "Total paid.", "required": true },
+    { "key": "payment_method", "type": "enum", "values": ["cash", "card", "mobile", "voucher", "other"], "description": "How the purchase was paid, if printed." },
+    { "key": "card_last4", "type": "string", "description": "Last four digits of the payment card, if printed." }
+  ],
+  "rules": [
+    { "id": "lines_sum", "type": "sum_equals", "array": "line_items", "item_field": "amount", "target": "subtotal", "tolerance": 0.02, "severity": "warning", "description": "Receipts often print tax-inclusive lines, so a mismatch is only a warning." },
+    { "id": "totals_add", "type": "add_equals", "operands": ["subtotal", "tax_total", "tip"], "target": "total", "tolerance": 0.02, "severity": "warning", "description": "Holds when tax is added on top; receipts with tax-inclusive prices print it as part of the total." },
+    { "id": "card_digits", "type": "regex", "field": "card_last4", "pattern": "^[0-9]{4}$", "severity": "warning" }
+  ],
+  "review_policy": { "require_review_on": ["validation_error", "missing_required"] }
+}

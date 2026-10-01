@@ -38,7 +38,7 @@ test-backend: test-db ## Backend tests (pytest) against the test Postgres
 test-frontend: ## Frontend tests (vitest)
 	$(FRONTEND) npm test
 
-test-e2e: test-db ## Playwright: login → upload → review → approve against `docextract all` (builds the SPA)
+test-e2e: test-db ## Playwright: review flow + template builder against `docextract all` (builds the SPA)
 	$(FRONTEND) npm run build && npx playwright install chromium && npm run test:e2e
 
 test-community: test-db ## Core tests on a copy of the repo with ee/ deleted

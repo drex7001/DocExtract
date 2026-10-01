@@ -206,6 +206,7 @@ describe("settings", () => {
       review_mode: "auto",
       escalation: true,
       classify_fallback: "default_template",
+      classify_templates: null as string[] | null,
     },
     retention: { days: 30, default_days: 30, max_days: 3650, allow_forever: true },
   };
@@ -242,6 +243,7 @@ describe("settings", () => {
         review_mode: "always",
         escalation: false,
         classify_fallback: "default_template",
+        classify_templates: null,
       },
     });
 
@@ -253,6 +255,32 @@ describe("settings", () => {
     expect(await api.find("PATCH", "/api/internal/org/settings")[1]?.json()).toEqual({
       retention_days: null,
     });
+  });
+
+  it("limits automatic classification to chosen templates", async () => {
+    const api = mockApi(
+      signedInRoutes({
+        "GET /api/internal/org/settings": settings,
+        "GET /api/internal/templates": templates,
+        "PATCH /api/internal/org/settings": settings,
+      }),
+    );
+    await renderRoute("/o/acme/settings?tab=processing");
+    await screen.findByRole("option", { name: "Receipt" });
+    expect(screen.getByRole("radio", { name: "Every published template" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Only these templates" }));
+    const candidates = screen.getByRole("group", { name: "Classification candidates" });
+    await userEvent.click(within(candidates).getByRole("checkbox", { name: /Receipt/ }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Save" })[0] as HTMLElement);
+    await waitFor(() => {
+      expect(api.find("PATCH", "/api/internal/org/settings")).toHaveLength(1);
+    });
+    const body = (await api.find("PATCH", "/api/internal/org/settings")[0]?.json()) as {
+      processing: { classify_templates: string[] };
+    };
+    expect(body.processing.classify_templates).toEqual(
+      templates.map((template) => template.key).filter((key) => key !== "receipt"),
+    );
   });
 
   it("lets a reviewer see members but not change settings", async () => {
