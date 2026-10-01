@@ -14,7 +14,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 | **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs ✅ | ✅ |
 | **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks ✅ | ✅ |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core ✅ · M7 Templates UI ✅ | ✅ |
-| **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) ✅ · M9 Dashboards | 🟡 |
+| **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) ✅ · M9 Dashboards ✅ | ✅ |
 | **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
 
 ---
@@ -502,11 +502,52 @@ licence; M11); operator credit adjustments and plan overrides UI (M9 tools; the 
 are summed on every reservation); no real Paddle sandbox run (no account) — the adapter follows Paddle Billing's
 documented API and is verified against mocked HTTP.
 
-### M9 Dashboards ⬜
+### M9 Dashboards ✅ (branch `m9-dashboards`, stacked on `m8-billing`)
 
-- ⬜ Rollups: `usage_daily` / `field_corrections` are written by the pipeline and approvals since M4; add the hourly backfill
-- ⬜ Customer Overview, Quality (field correction rate), Usage pages (Recharts)
-- ⬜ Operator `/admin`: business (MRR, churn, margin per org), operations (queue, failure codes, breakers, fallback rate, spend spike), tools (read-only impersonation, credit adjustments, overrides, requeue, provider kill-switch) — all audited
+Decisions: D-039 (kickoff: operator actions audited in the organization's own log and the operator log), D-040
+(build notes).
+Exit: customers see their quality (correction rates), usage (by day, API key, template, source; CSV) and
+processing-time percentiles from rollups; platform operators see the business (MRR, churn, conversion, margins)
+and operations (queue, failures, breakers, LLM calls, spend, webhooks) across organizations, and act — read-only
+impersonation, credit adjustments, plan overrides, re-queue, kill-switch — with every action audited.
+
+- ✅ **Migration 0009** — `usage_breakdown_daily` and `processing_times_daily` (tenant RLS, backfilled from finished
+  extractions), `provider_health.forced_open` (+ reason, time), `sessions.impersonated_org_id` (+ expiry), indexes for
+  cross-tenant windows, SECURITY DEFINER `rollup_gaps`. *Proof: `test_migrations.py` (models ↔ migrations),
+  `test_rls.py`.*
+- ✅ **Rollups** — the pipeline and template tests write the breakdown (API key / template / source) and the
+  processing-time histogram in their persist transaction; an hourly task fills days without rollups from the
+  extractions, never changing existing rows. *Proof: `test_analytics.py` (dashboard + API runs broken down and timed,
+  bucket bounds equal the migration's and Postgres `width_bucket`, backfill of a missing day and no change to existing
+  rows).*
+- ✅ **Customer analytics** — overview p50 / p95 processing time; `/org/quality` (per template and field, worst fields
+  with ≥ 5 extractions, zero-filled trend); `/org/usage` (+ CSV with the formula-injection guard); `analytics:read`.
+  *Proof: `test_analytics.py` (6).*
+- ✅ **Operator console API** — `/api/internal/admin` for platform admins only (404 otherwise): business (MRR with
+  annual ÷ 12 and operator prices, churn, Free → paid, top organizations, margins flagged above 50 %), operations
+  (queue with oldest wait, jobs/min, failures, breakers, LLM calls per model with p50/p95, fallback rate, spend spike,
+  webhooks), organization search and detail. *Proof: `test_admin.py` (MRR exact to the cent, margin flags, LLM
+  percentiles, failure counts).*
+- ✅ **Operator tools** — read-only impersonation for an hour (every unsafe method refused `403 read_only`, banner,
+  stop), credit adjustments (ledger `adjust`), plan + override changes (validated), re-queue of failed documents (one
+  organization, or every organization by failure code), the provider kill-switch (`forced_open`, honoured by every
+  breaker within 5 s); all audited in the organization's log and listed in the operator log. *Proof: `test_admin.py`
+  (impersonation scope, expiry and audit trail; adjustments and overrides reflected in billing and entitlements;
+  re-queue as run 2; kill-switch on fresh breaker boards; operator log pagination).*
+- ✅ **Frontend** — Quality and Usage pages (Recharts, CSV download), processing time on the overview, the operator
+  console (Business, Operations with the kill-switch and global re-queue, Organizations with detail and tools, Operator
+  log), the impersonation banner; platform admins without an organization land on the console. *Proof: 84 Vitest tests
+  (6 new in `insights.test.tsx`), Playwright `e2e/operator.spec.ts` (usage → quality → console → impersonate → stop →
+  operator log).*
+- ✅ **Docs** — `docs-site/operator.md`, the dashboard guide (Quality, Usage, processing time), roles, CLAUDE.md
+  (layout, conventions, D-039/D-040); coverage gate now includes `analytics` (99.2 %) and `admin` (94.9 %).
+- ✅ **End to end** on `docker compose up` (fake billing, Fake LLM): migration 0009, doctor green at 0009, an operator
+  created with `create-admin`, the Playwright operator flow through Vite against the dev data (billing figures: MRR from
+  the demo organization's Growth subscription).
+
+Deferred / follow-ups: per-plan priority beyond Procrastinate's job priority; customer-facing LLM cost (kept for
+operators); alerting on the spend spike and ledger violations beyond metrics and logs (an alert channel arrives with
+the runbooks, M11); a trigram index / materialized views if the cross-tenant windows grow large.
 
 ## Phase 5 — Distribution & launch
 
@@ -632,3 +673,10 @@ documented API and is verified against mocked HTTP.
   subscription mirror with exactly-once provider events and reconciliation, Paddle in `ee/`, the fake provider, the
   Billing page and plan-aware UI. Backend 929 tests (community build 905 + 1 skipped), frontend 78 Vitest + 3
   Playwright; ruff, mypy, ESLint, tsc clean; public API unchanged; dev stack end to end on the fake provider.
+- 2026-10-02 — M8: PR #14, CI green. M9 started on branch `m9-dashboards` (stacked on `m8-billing`). Kickoff (D-039):
+  operator actions on an organization are audited in its own audit log as well as the operator log.
+- 2026-10-02 — M9 done: migration 0009, breakdown and processing-time rollups with the hourly backfill, Quality and Usage
+  pages, processing-time percentiles, the operator console (business, operations, organizations, tools, operator log)
+  with read-only impersonation and the kill-switch. Backend 945 tests (community build 925 + 1 skipped), coverage 92 %
+  (analytics and admin now gated); frontend 84 Vitest + 4 Playwright; dev stack end to end. Phase 4 (commercial &
+  insight) complete. Next: M10 Self-host packaging & EE.

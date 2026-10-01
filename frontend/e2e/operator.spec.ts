@@ -37,7 +37,11 @@ test("usage and quality, then the operator console with read-only impersonation"
 
   await nav.getByRole("link", { name: "Usage" }).click();
   await expect(page.getByRole("heading", { name: "Usage" })).toBeVisible();
-  await expect(page.getByRole("table", { name: "By template" }).getByText("Invoice")).toBeVisible();
+  await expect(
+    page
+      .getByRole("table", { name: "By template" })
+      .getByRole("cell", { name: "Invoice", exact: true }),
+  ).toBeVisible();
   await snap(page, "usage");
   await nav.getByRole("link", { name: "Quality" }).click();
   await expect(page.getByRole("heading", { name: "Quality" })).toBeVisible();

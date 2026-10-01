@@ -5,10 +5,13 @@ may do is in [roles.md](roles.md); sections a role can't use are not shown.
 
 | Section | What it's for |
 |---|---|
-| Overview | This period's documents and pages, the auto-completion and failure rates, the 30-day trend, what is waiting for review |
+| Overview | This period's documents and pages (against the plan and credits with billing), the auto-completion and failure rates, the median and 95th-percentile processing time, the 30-day trend, what is waiting for review |
 | Documents | Every document from the API and the dashboard: filters, search, CSV/XLSX export |
 | Review queue | Documents that need a person, oldest first |
 | Upload | Try documents and watch them process |
+| Templates | Built-ins and your own templates, the builder ([templates.md](templates.md)) |
+| Quality | How often reviewers correct each template's fields, the most corrected fields, the daily trend |
+| Usage | Documents and pages per day, by API key, template and source, with a CSV export |
 | API keys | Keys for the public API (developers, admins, owners) |
 | Webhooks | Endpoints, signing secrets, test events and the delivery log ([webhooks.md](webhooks.md)) |
 | Settings | Organization, members and invitations, processing, retention, audit log |
@@ -85,6 +88,23 @@ columns (`vendor.name`). The columns are the union of the fields of every templa
   values. Text is always stored as text, never as a formula.
 
 Exports are recorded in the audit log.
+
+## Quality and usage
+
+**Quality** shows how often reviewers correct what was extracted: per template, the values extracted (one per
+field per finished run) and how many approvals changed them, with each field on request; the ten most corrected
+fields (with at least five extractions) — where a template's descriptions or rules deserve work —; and the share
+corrected per day. Over the last 7, 30 or 90 days.
+
+**Usage** shows documents and pages processed per day and by API key (dashboard uploads have none), template and
+source (API, dashboard, template tests), over the last 7 to 365 days; **CSV** downloads it, one row per day and
+key / template / source. A re-run counts again. Pages billed against credits are on the Billing page.
+
+The overview's **processing time** is the time from upload (or re-run) to the result, as the median and the 95th
+percentile of the period, rounded up to the next step of 2, 4 … 60, 90 s, 2, 3, 5, 10, 30 and 60 minutes.
+
+These pages read daily rollups written when each document finishes; an hourly task fills in any day that has none
+(for example documents finished before an upgrade), from the documents themselves.
 
 ## Templates
 
