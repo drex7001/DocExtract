@@ -123,9 +123,26 @@ function OverviewPage() {
               label="Pages used"
               value={period.pages_used}
               hint={
-                period.unlimited
-                  ? "Unlimited on this instance"
-                  : `of ${period.pages_included ?? 0} included · ${period.credits_remaining ?? 0} credits left`
+                period.unlimited ? (
+                  "Unlimited on this instance"
+                ) : (
+                  <>
+                    of {period.pages_included ?? 0} included · {period.credits_remaining ?? 0} pages
+                    left
+                    {can("billing:read") && (
+                      <>
+                        {" · "}
+                        <Link
+                          to="/o/$slug/billing"
+                          params={{ slug }}
+                          className="underline underline-offset-4"
+                        >
+                          Billing
+                        </Link>
+                      </>
+                    )}
+                  </>
+                )
               }
             />
             <Metric

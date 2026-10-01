@@ -214,7 +214,7 @@ jobs:
       - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      - name: Login → upload → review → approve (scripts/e2e-server.sh starts the server)
+      - name: Review, template builder and billing flows (scripts/e2e-server.sh starts the servers)
         working-directory: frontend
         run: npm run test:e2e
 

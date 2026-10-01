@@ -36,6 +36,10 @@ export type WebhookDelivery = Schemas["WebhookDeliveryOut"];
 export type Member = Schemas["MemberOut"];
 export type Invitation = Schemas["InvitationOut"];
 export type AuditEntry = Schemas["AuditEntryOut"];
+export type Billing = Schemas["BillingOut"];
+export type BillingPlan = Schemas["PlanOut"];
+export type CreditLot = Schemas["LotOut"];
+export type LedgerEntry = Schemas["LedgerEntryOut"];
 
 export const CSRF_COOKIE = "__Host-dx_csrf";
 export const ORG_HEADER = "X-DocExtract-Org";
@@ -91,6 +95,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -98,7 +103,7 @@ export class ApiError extends Error {
 }
 
 interface ErrorEnvelope {
-  error?: { code?: string; message?: string };
+  error?: { code?: string; message?: string } & Record<string, unknown>;
 }
 
 /** Unwrap an openapi-fetch result, turning the Appendix A.2 error envelope into an ApiError. */
@@ -107,10 +112,12 @@ export function unwrap<T>(result: { data?: T; error?: unknown; response: Respons
     return result.data;
   }
   const envelope = (result.error ?? {}) as ErrorEnvelope;
+  const { code, message, ...details } = envelope.error ?? {};
   throw new ApiError(
     result.response.status,
-    envelope.error?.code ?? "internal_error",
-    envelope.error?.message ?? `Request failed with status ${result.response.status}`,
+    code ?? "internal_error",
+    message ?? `Request failed with status ${result.response.status}`,
+    details,
   );
 }
 

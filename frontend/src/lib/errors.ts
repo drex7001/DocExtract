@@ -11,3 +11,8 @@ export function errorMessage(error: unknown): string {
 export function errorCode(error: unknown): string | null {
   return error instanceof ApiError ? error.code : null;
 }
+
+/** The error's details beyond code and message (e.g. `pages_required` of a 402). */
+export function errorDetails(error: unknown): Record<string, unknown> {
+  return error instanceof ApiError ? error.details : {};
+}

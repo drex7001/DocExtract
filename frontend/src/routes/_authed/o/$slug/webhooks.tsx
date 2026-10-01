@@ -5,6 +5,7 @@ import { type SubmitEvent, useState } from "react";
 
 import { api, orgHeader, unwrap, type WebhookDelivery, type WebhookEndpoint } from "@/api/client";
 import { Field, FormError, Notice } from "@/components/auth-page";
+import { ErrorNotice, PlanNotice } from "@/components/billing/error-notice";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ import { copyText } from "@/lib/clipboard";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
 import { formText } from "@/lib/forms";
+import { planAllows } from "@/lib/plan";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/o/$slug/webhooks")({
@@ -192,7 +194,7 @@ function EndpointDialog({
               defaultValue={endpoint?.description ?? ""}
             />
             <EventCheckboxes selected={endpoint?.events ?? EVENTS} />
-            <FormError message={save.error ? errorMessage(save.error) : null} />
+            <ErrorNotice error={save.error} />
             <DialogFooter>
               <Button type="submit" disabled={save.isPending}>
                 {endpoint ? "Save" : "Add endpoint"}
@@ -629,7 +631,8 @@ function DeliveryLog({ endpoints }: { endpoints: WebhookEndpoint[] }) {
 
 /** Webhooks (Appendix D): endpoints, secrets, test events, the delivery log with resend. */
 function WebhooksPage() {
-  const { slug } = useOrg();
+  const { org, slug } = useOrg();
+  const allowed = planAllows(org, "webhooks");
   const [creating, setCreating] = useState(false);
   const endpoints = useQuery({
     queryKey: endpointsKey(slug),
@@ -648,6 +651,7 @@ function WebhooksPage() {
           </p>
         </div>
         <Button
+          disabled={!allowed}
           onClick={() => {
             setCreating(true);
           }}
@@ -656,6 +660,7 @@ function WebhooksPage() {
           Add endpoint
         </Button>
       </div>
+      {!allowed && <PlanNotice>Webhooks come with paid plans.</PlanNotice>}
       <Tabs defaultValue="endpoints">
         <TabsList>
           <TabsTrigger value="endpoints">Endpoints</TabsTrigger>

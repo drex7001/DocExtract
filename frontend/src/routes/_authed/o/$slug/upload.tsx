@@ -5,6 +5,7 @@ import { type DragEvent, useId, useRef, useState } from "react";
 
 import { api, orgHeader, unwrap } from "@/api/client";
 import { FormError } from "@/components/auth-page";
+import { ErrorNotice } from "@/components/billing/error-notice";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { documentQuery, RUNNING, templatesQuery } from "@/hooks/use-documents";
 import { useOrg } from "@/hooks/use-org";
 import { toApiJson } from "@/lib/data";
-import { errorMessage } from "@/lib/errors";
+import { errorCode, errorMessage } from "@/lib/errors";
 import { formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ interface Upload {
   size: number;
   id?: string;
   error?: string;
+  errorCode?: string | null;
 }
 
 /** Live status and result of one uploaded document (polls while it runs). */
@@ -66,7 +68,7 @@ function UploadResult({ upload }: { upload: Upload }) {
           </Link>
         )}
       </div>
-      <FormError message={upload.error} />
+      <ErrorNotice message={upload.error} code={upload.errorCode} />
       {detail?.error && <FormError message={`${detail.error.message} (${detail.error.code})`} />}
       {detail?.result?.data && (
         <details className="text-sm">
@@ -127,7 +129,7 @@ function UploadPage() {
       );
       patch(key, { id: accepted.id });
     } catch (error) {
-      patch(key, { error: errorMessage(error) });
+      patch(key, { error: errorMessage(error), errorCode: errorCode(error) });
     }
   }
 

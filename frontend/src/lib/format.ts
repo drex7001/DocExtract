@@ -67,3 +67,14 @@ export function humanize(key: string): string {
   const words = key.replace(/_/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** A USD price from a decimal string, without converting it to a number: `"2990.00"` → `"$2,990"`. */
+export function formatUsd(decimal: string): string {
+  const trimmed = decimal.endsWith(".00") ? decimal.slice(0, -3) : decimal;
+  return `$${groupDigits(trimmed)}`;
+}
+
+/** A page count with thousands separators: 25000 → "25,000". */
+export function formatCount(count: number): string {
+  return count.toLocaleString("en-US");
+}

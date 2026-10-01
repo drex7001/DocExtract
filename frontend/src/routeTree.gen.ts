@@ -22,6 +22,7 @@ import { Route as InvitationsAcceptRouteImport } from './routes/invitations.acce
 import { Route as AuthedOSlugRouteImport } from './routes/_authed/o/$slug'
 import { Route as AuthedOSlugIndexRouteImport } from './routes/_authed/o/$slug/index'
 import { Route as AuthedOSlugApiKeysRouteImport } from './routes/_authed/o/$slug/api-keys'
+import { Route as AuthedOSlugBillingRouteImport } from './routes/_authed/o/$slug/billing'
 import { Route as AuthedOSlugReviewRouteImport } from './routes/_authed/o/$slug/review'
 import { Route as AuthedOSlugSettingsRouteImport } from './routes/_authed/o/$slug/settings'
 import { Route as AuthedOSlugUploadRouteImport } from './routes/_authed/o/$slug/upload'
@@ -95,6 +96,11 @@ const AuthedOSlugApiKeysRoute = AuthedOSlugApiKeysRouteImport.update({
   path: '/api-keys',
   getParentRoute: () => AuthedOSlugRoute,
 } as any)
+const AuthedOSlugBillingRoute = AuthedOSlugBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => AuthedOSlugRoute,
+} as any)
 const AuthedOSlugReviewRoute = AuthedOSlugReviewRouteImport.update({
   id: '/review',
   path: '/review',
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/o/$slug': typeof AuthedOSlugRouteWithChildren
   '/o/$slug/api-keys': typeof AuthedOSlugApiKeysRoute
+  '/o/$slug/billing': typeof AuthedOSlugBillingRoute
   '/o/$slug/review': typeof AuthedOSlugReviewRoute
   '/o/$slug/settings': typeof AuthedOSlugSettingsRoute
   '/o/$slug/upload': typeof AuthedOSlugUploadRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/invitations/accept': typeof InvitationsAcceptRoute
   '/': typeof AuthedIndexRoute
   '/o/$slug/api-keys': typeof AuthedOSlugApiKeysRoute
+  '/o/$slug/billing': typeof AuthedOSlugBillingRoute
   '/o/$slug/review': typeof AuthedOSlugReviewRoute
   '/o/$slug/settings': typeof AuthedOSlugSettingsRoute
   '/o/$slug/upload': typeof AuthedOSlugUploadRoute
@@ -196,6 +204,7 @@ export interface FileRoutesById {
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/o/$slug': typeof AuthedOSlugRouteWithChildren
   '/_authed/o/$slug/api-keys': typeof AuthedOSlugApiKeysRoute
+  '/_authed/o/$slug/billing': typeof AuthedOSlugBillingRoute
   '/_authed/o/$slug/review': typeof AuthedOSlugReviewRoute
   '/_authed/o/$slug/settings': typeof AuthedOSlugSettingsRoute
   '/_authed/o/$slug/upload': typeof AuthedOSlugUploadRoute
@@ -220,6 +229,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/o/$slug'
     | '/o/$slug/api-keys'
+    | '/o/$slug/billing'
     | '/o/$slug/review'
     | '/o/$slug/settings'
     | '/o/$slug/upload'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/invitations/accept'
     | '/'
     | '/o/$slug/api-keys'
+    | '/o/$slug/billing'
     | '/o/$slug/review'
     | '/o/$slug/settings'
     | '/o/$slug/upload'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/_authed/'
     | '/_authed/o/$slug'
     | '/_authed/o/$slug/api-keys'
+    | '/_authed/o/$slug/billing'
     | '/_authed/o/$slug/review'
     | '/_authed/o/$slug/settings'
     | '/_authed/o/$slug/upload'
@@ -378,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedOSlugApiKeysRouteImport
       parentRoute: typeof AuthedOSlugRoute
     }
+    '/_authed/o/$slug/billing': {
+      id: '/_authed/o/$slug/billing'
+      path: '/billing'
+      fullPath: '/o/$slug/billing'
+      preLoaderRoute: typeof AuthedOSlugBillingRouteImport
+      parentRoute: typeof AuthedOSlugRoute
+    }
     '/_authed/o/$slug/review': {
       id: '/_authed/o/$slug/review'
       path: '/review'
@@ -439,6 +458,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthedOSlugRouteChildren {
   AuthedOSlugApiKeysRoute: typeof AuthedOSlugApiKeysRoute
+  AuthedOSlugBillingRoute: typeof AuthedOSlugBillingRoute
   AuthedOSlugReviewRoute: typeof AuthedOSlugReviewRoute
   AuthedOSlugSettingsRoute: typeof AuthedOSlugSettingsRoute
   AuthedOSlugUploadRoute: typeof AuthedOSlugUploadRoute
@@ -452,6 +472,7 @@ interface AuthedOSlugRouteChildren {
 
 const AuthedOSlugRouteChildren: AuthedOSlugRouteChildren = {
   AuthedOSlugApiKeysRoute: AuthedOSlugApiKeysRoute,
+  AuthedOSlugBillingRoute: AuthedOSlugBillingRoute,
   AuthedOSlugReviewRoute: AuthedOSlugReviewRoute,
   AuthedOSlugSettingsRoute: AuthedOSlugSettingsRoute,
   AuthedOSlugUploadRoute: AuthedOSlugUploadRoute,

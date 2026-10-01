@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type SubmitEvent, useState } from "react";
 
 import { api, type Member, orgHeader, type Role, unwrap } from "@/api/client";
+import { ErrorNotice } from "@/components/billing/error-notice";
 import { FormError, Notice } from "@/components/auth-page";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -248,7 +249,7 @@ export function MembersCard() {
                 Invite
               </Button>
             </form>
-            <FormError message={invite.error ? errorMessage(invite.error) : null} />
+            <ErrorNotice error={invite.error} />
             {invite.isSuccess && <Notice>Invitation sent.</Notice>}
             {(invitations.data ?? []).length > 0 && (
               <ul className="flex flex-col divide-y rounded-lg border">

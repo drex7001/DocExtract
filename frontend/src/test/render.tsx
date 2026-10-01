@@ -84,6 +84,7 @@ export const meta = {
   plugins: ["ee"],
   oidc_providers: [],
   llm: { fake: false, escalate: true },
+  billing: { enabled: false, provider: null },
 };
 
 export const user: User = {
@@ -132,6 +133,7 @@ export const acme = {
   name: "Acme Accounting",
   role: "owner",
   permissions: OWNER_PERMISSIONS,
+  plan: null,
 };
 
 function day(offset: number) {

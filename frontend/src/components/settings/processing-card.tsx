@@ -3,6 +3,7 @@ import { type SubmitEvent, useState } from "react";
 
 import { api, type OrgSettings, orgHeader, type TemplateSummary, unwrap } from "@/api/client";
 import { FormError, Notice } from "@/components/auth-page";
+import { ErrorNotice, PlanNotice } from "@/components/billing/error-notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,7 @@ import { useOrg } from "@/hooks/use-org";
 import { orgSettingsQuery } from "@/hooks/use-org-settings";
 import { errorMessage } from "@/lib/errors";
 import { formText } from "@/lib/forms";
+import { planAllows } from "@/lib/plan";
 
 type Processing = OrgSettings["processing"];
 
@@ -100,7 +102,8 @@ function ClassifyCandidates({
 
 /** Processing settings the pipeline reads (Appendix D → Settings → processing). */
 export function ProcessingCard() {
-  const { slug, can } = useOrg();
+  const { org, slug, can } = useOrg();
+  const autoAllowed = planAllows(org, "auto_classify");
   const settings = useQuery(orgSettingsQuery(slug));
   const templates = useQuery(templatesQuery(slug));
   const save = useSaveSettings();
@@ -156,7 +159,9 @@ export function ProcessingCard() {
                     {template.name}
                   </option>
                 ))}
-                <option value="auto">Classify automatically</option>
+                <option value="auto" disabled={!autoAllowed}>
+                  Classify automatically{autoAllowed ? "" : " (not in your plan)"}
+                </option>
               </NativeSelect>
               <p className="text-xs text-muted-foreground">
                 Used when an upload names no template.
@@ -195,8 +200,11 @@ export function ProcessingCard() {
               key={JSON.stringify(processing.classify_templates)}
               selected={processing.classify_templates}
               templates={templates.data ?? []}
-              editable={editable}
+              editable={editable && autoAllowed}
             />
+            {!autoAllowed && (
+              <PlanNotice>Automatic classification comes with the Growth plan and up.</PlanNotice>
+            )}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="classify_fallback">Automatic classification finds no template</Label>
               <NativeSelect
@@ -209,7 +217,7 @@ export function ProcessingCard() {
                 <option value="not_a_document">Fail as not_a_document</option>
               </NativeSelect>
             </div>
-            <FormError message={save.error ? errorMessage(save.error) : null} />
+            <ErrorNotice error={save.error} />
             {save.isSuccess && <Notice>Saved. New documents use these settings.</Notice>}
             {editable && (
               <Button type="submit" className="self-start" disabled={save.isPending}>
@@ -283,7 +291,7 @@ export function RetentionCard() {
                 </p>
               </div>
             )}
-            <FormError message={save.error ? errorMessage(save.error) : null} />
+            <ErrorNotice error={save.error} />
             {save.isSuccess && <Notice>Saved.</Notice>}
             {editable && (
               <Button type="submit" className="self-start" disabled={save.isPending}>
