@@ -373,7 +373,7 @@ the credit ledger must key reservations per run (M8); a trigram index for docume
 storage / BYO LLM keys / security settings pages (M10); an email to admins when a webhook endpoint is auto-disabled
 (from M5).
 
-### M7 Templates UI ✅ (branch `m7-templates-ui`)
+### M7 Templates UI ✅ (branch `m7-templates-ui`, PR #13)
 
 Decisions: D-035 (kickoff: google-re2 for regex rules, test-on-sample on an existing document charged like a re-run,
 template `description` + auto-classify candidate list), D-036 (build notes).
