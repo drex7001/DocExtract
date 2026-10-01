@@ -1,0 +1,81 @@
+# Plans (ARCHITECTURE.md §14.2–14.3, D-037). `docextract migrate` upserts them into the `plans` table; a plan
+# removed from this file is deactivated, never deleted (subscriptions keep pointing at it). Replace the file with
+# DOCEXTRACT_PLANS_FILE. Used only when billing is on (DOCEXTRACT_BILLING_PROVIDER=paddle in the cloud, or `fake`
+# in development); a self-hosted instance without billing limits nothing.
+#
+# - `tier` orders the plans: a change to a higher tier is an upgrade (applies at once, the extra included pages
+#   for the rest of the period are granted prorated), to a lower one a downgrade (applies at the next renewal).
+# - `included_pages` are granted every month, also on annual plans; they don't roll over. Top-up pages expire
+#   12 months after purchase.
+# - `limits`: `members` (memberships + pending invitations), `custom_templates` (the organization's own,
+#   archived ones excluded), `retention_days` (the longest retention the organization may choose; also the
+#   default when shorter than 30 days), `concurrency` (extractions processed at once), and optionally
+#   `requests_per_min` / `uploads_per_min` (the /v1 rate limits; absent = the instance defaults). A missing or
+#   null limit is unlimited.
+# - `features`: custom_templates, webhooks, auto_classify, byo_storage, priority_queue, sso, scim, audit_export.
+# - `self_serve: false` plans can't be bought in the dashboard (Free is where every organization starts;
+#   Enterprise is set by an operator).
+# - Paddle price IDs come from DOCEXTRACT_PADDLE_PRICE_* variables (read where `docextract migrate` runs).
+
+plans:
+  free:
+    name: Free
+    tier: 0
+    monthly_price_usd: "0"
+    included_pages: 50
+    self_serve: false
+    limits: { members: 1, custom_templates: 0, retention_days: 7, concurrency: 2 }
+    features: []
+
+  starter:
+    name: Starter
+    tier: 1
+    monthly_price_usd: "19"
+    annual_price_usd: "190"
+    included_pages: 1000
+    topup: { pages: 1000, price_usd: "20" }
+    paddle:
+      monthly: "${DOCEXTRACT_PADDLE_PRICE_STARTER_MONTHLY:-}"
+      annual: "${DOCEXTRACT_PADDLE_PRICE_STARTER_ANNUAL:-}"
+      topup: "${DOCEXTRACT_PADDLE_PRICE_STARTER_TOPUP:-}"
+    limits: { members: 3, custom_templates: 3, retention_days: 30, concurrency: 5 }
+    features: [custom_templates, webhooks]
+
+  growth:
+    name: Growth
+    tier: 2
+    monthly_price_usd: "79"
+    annual_price_usd: "790"
+    included_pages: 5000
+    topup: { pages: 5000, price_usd: "75" }
+    paddle:
+      monthly: "${DOCEXTRACT_PADDLE_PRICE_GROWTH_MONTHLY:-}"
+      annual: "${DOCEXTRACT_PADDLE_PRICE_GROWTH_ANNUAL:-}"
+      topup: "${DOCEXTRACT_PADDLE_PRICE_GROWTH_TOPUP:-}"
+    limits: { members: 10, custom_templates: null, retention_days: 90, concurrency: 10 }
+    features: [custom_templates, webhooks, auto_classify]
+
+  scale:
+    name: Scale
+    tier: 3
+    monthly_price_usd: "299"
+    annual_price_usd: "2990"
+    included_pages: 25000
+    topup: { pages: 25000, price_usd: "280" }
+    paddle:
+      monthly: "${DOCEXTRACT_PADDLE_PRICE_SCALE_MONTHLY:-}"
+      annual: "${DOCEXTRACT_PADDLE_PRICE_SCALE_ANNUAL:-}"
+      topup: "${DOCEXTRACT_PADDLE_PRICE_SCALE_TOPUP:-}"
+    limits: { members: 25, custom_templates: null, retention_days: 180, concurrency: 25 }
+    features: [custom_templates, webhooks, auto_classify, byo_storage, priority_queue]
+
+  enterprise:
+    # Contract pricing: an operator sets the plan and the organization's own overrides (included pages, limits,
+    # price for revenue reporting). The numbers here are the starting point.
+    name: Enterprise
+    tier: 4
+    monthly_price_usd: "1000"
+    included_pages: 50000
+    self_serve: false
+    limits: { members: null, custom_templates: null, retention_days: 3650, concurrency: 50 }
+    features: [custom_templates, webhooks, auto_classify, byo_storage, priority_queue, sso, scim, audit_export]

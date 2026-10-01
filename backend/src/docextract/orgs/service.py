@@ -6,8 +6,9 @@ import re
 import secrets
 import unicodedata
 import uuid
+from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,7 +20,7 @@ from docextract.db.engine import Database
 from docextract.db.rls import scoped_session
 from docextract.errors import APIError
 from docextract.ids import uuid7
-from docextract.orgs.models import Membership, Organization
+from docextract.orgs.models import Invitation, Membership, Organization
 
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])$")
 RESERVED_SLUGS = frozenset(
@@ -101,6 +102,52 @@ async def create_organization(
             )
             return organization
     raise APIError(409, "slug_taken", "That URL is already taken. Choose another.", field="slug")
+
+
+async def ensure_no_other_free_org(db: Database, user_id: uuid.UUID) -> None:
+    """With billing, one Free organization per person (§14.2: the free tier's abuse guard): owning one already
+    refuses another until it is upgraded."""
+    from docextract.billing.models import Plan  # billing imports this package
+
+    async with scoped_session(db, user_id=user_id) as session:
+        free = (
+            await session.execute(
+                select(Organization.name)
+                .join(Membership, Membership.organization_id == Organization.id)
+                .outerjoin(Plan, Plan.id == Organization.plan_id)
+                .where(
+                    Membership.user_id == user_id,
+                    Membership.role == Role.OWNER,
+                    (Organization.plan_id.is_(None)) | (Plan.key == "free"),
+                )
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+    if free is not None:
+        raise APIError(
+            403,
+            "plan_limit_reached",
+            f"You already own a Free organization ({free}). Upgrade it to create another one.",
+            limit_name="free_organizations",
+            limit=1,
+            used=1,
+            plan="free",
+        )
+
+
+async def seats_used(session: AsyncSession, org_id: uuid.UUID, now: datetime) -> int:
+    """Members plus pending (unexpired) invitations: what the plans' `members` limit counts (§14.2)."""
+    members = (
+        await session.execute(select(func.count()).select_from(Membership).where(Membership.organization_id == org_id))
+    ).scalar_one()
+    pending = (
+        await session.execute(
+            select(func.count())
+            .select_from(Invitation)
+            .where(Invitation.organization_id == org_id, Invitation.accepted_at.is_(None), Invitation.expires_at > now)
+        )
+    ).scalar_one()
+    return int(members) + int(pending)
 
 
 async def ensure_not_last_owner(session: AsyncSession, org_id: uuid.UUID, membership: Membership) -> None:

@@ -361,6 +361,51 @@ async def check_llm(ctx: DoctorContext) -> CheckResult:
     return CheckResult(name, Status.OK, message)
 
 
+async def check_billing(ctx: DoctorContext) -> CheckResult:
+    """Plans are synced, every self-serve plan has prices with the provider, and the provider answers (§14)."""
+    from docextract.billing.models import Plan
+    from docextract.billing.plans import PlanConfigError, load_plans
+    from docextract.billing.service import open_billing
+
+    name = "billing"
+    settings = ctx.settings
+    try:
+        plans = load_plans(settings.plans_file)
+    except PlanConfigError as exc:
+        return CheckResult(name, Status.FAIL, str(exc), "Fix the plans file (DOCEXTRACT_PLANS_FILE).")
+    if not settings.billing_enabled:
+        return CheckResult(name, Status.OK, "billing off: nothing is limited (DOCEXTRACT_BILLING_PROVIDER=none)")
+    if not ctx.passed("migrations") or ctx.app_engine is None:
+        return _skip(name, "database not migrated")
+    async with ctx.app_engine.connect() as connection:
+        rows = (await connection.execute(text("SELECT * FROM plans WHERE active"))).mappings().all()
+    stored = {row["key"]: row for row in rows}
+    missing = sorted(set(plans.plans) - set(stored))
+    if missing:
+        return CheckResult(
+            name, Status.FAIL, f"plans not in the database: {', '.join(missing)}", "Run `docextract migrate`."
+        )
+    billing = open_billing(settings, ctx.registry)
+    provider = billing.require()
+    try:
+        unpriced = [
+            row["key"] for row in rows if row["self_serve"] and provider.price_id(Plan(**dict(row)), "month") is None
+        ]
+        if unpriced:
+            return CheckResult(
+                name,
+                Status.FAIL,
+                f"self-serve plans without a monthly price: {', '.join(sorted(unpriced))}",
+                "Set the DOCEXTRACT_PADDLE_PRICE_* variables where `docextract migrate` runs, then migrate again.",
+            )
+        await provider.ping()
+    finally:
+        await billing.aclose()
+    if provider.name == "fake":
+        return CheckResult(name, Status.WARN, "fake billing provider: purchases are pretend (development only)")
+    return CheckResult(name, Status.OK, f"{provider.name} billing configured, {len(rows)} active plans")
+
+
 BUILTIN_CHECKS: list[Check] = [
     check_secrets,
     check_database_app,
@@ -374,6 +419,7 @@ BUILTIN_CHECKS: list[Check] = [
     check_email,
     check_tesseract,
     check_llm,
+    check_billing,
 ]
 
 

@@ -5,7 +5,8 @@
 # No LLM key: documents are answered by the Fake provider's canned seed answers (D-028).
 #
 # Needs the test Postgres (`make test-db`; CI: its service container) and a built SPA (`npm run build`).
-#   DOCEXTRACT_TEST_PG_HOST / _PORT (default 127.0.0.1:55432), E2E_PORT (default 8766)
+#   DOCEXTRACT_TEST_PG_HOST / _PORT (default 127.0.0.1:55432), E2E_PORT (default 8766), E2E_DB (default
+#   docextract_e2e), E2E_BILLING_PROVIDER (e.g. `fake`: plans, credits and the Billing page, D-037)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,7 +14,7 @@ cd "$root"
 host="${DOCEXTRACT_TEST_PG_HOST:-127.0.0.1}"
 pg_port="${DOCEXTRACT_TEST_PG_PORT:-55432}"
 port="${E2E_PORT:-8766}"
-db="docextract_e2e"
+db="${E2E_DB:-docextract_e2e}"
 storage="$(mktemp -d "${TMPDIR:-/tmp}/docextract-e2e.XXXXXX")"
 
 [ -f frontend/dist/index.html ] || { echo "frontend/dist is missing: run 'npm run build' in frontend/" >&2; exit 1; }
@@ -26,6 +27,9 @@ export DOCEXTRACT_PUBLIC_BASE_URL="http://localhost:$port"
 export DOCEXTRACT_STORAGE_URL="file://$storage"
 export DOCEXTRACT_EMAIL_BACKEND="console"
 export DOCEXTRACT_LOG_LEVEL="WARNING"
+if [ -n "${E2E_BILLING_PROVIDER:-}" ]; then
+  export DOCEXTRACT_BILLING_PROVIDER="$E2E_BILLING_PROVIDER"
+fi
 
 uv run python - "$host" "$pg_port" "$db" <<'PY'
 import asyncio, sys

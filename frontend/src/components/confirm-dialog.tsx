@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { FormError } from "@/components/auth-page";
+import { UpgradeHint } from "@/components/billing/error-notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isPlanErrorCode } from "@/lib/plan";
 
 /** A confirmation step for destructive or charged actions (never `window.confirm`). */
 export function ConfirmDialog({
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   destructive = false,
   pending = false,
   error,
+  errorCode,
   onConfirm,
   children,
 }: {
@@ -32,6 +35,8 @@ export function ConfirmDialog({
   destructive?: boolean;
   pending?: boolean;
   error?: string | null;
+  /** The error's code: plan and credit errors link to Billing (D-037). */
+  errorCode?: string | null;
   onConfirm: () => void;
   children?: ReactNode;
 }) {
@@ -44,6 +49,7 @@ export function ConfirmDialog({
         </DialogHeader>
         {children}
         <FormError message={error} />
+        {isPlanErrorCode(errorCode) && <UpgradeHint code={errorCode} />}
         <DialogFooter>
           <Button
             variant="outline"

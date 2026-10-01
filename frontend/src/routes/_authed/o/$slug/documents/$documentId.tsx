@@ -32,7 +32,7 @@ import {
 import { useMeta } from "@/hooks/use-meta";
 import { useOrg } from "@/hooks/use-org";
 import { type DataObject, fieldId, inDefinitionOrder, toApiJson } from "@/lib/data";
-import { errorMessage } from "@/lib/errors";
+import { errorCode, errorMessage } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
 
 interface ReviewSearch {
@@ -548,6 +548,7 @@ function ReviewWorkspace({ document }: { document: DocumentDetail }) {
           escalateAvailable={meta.data?.llm.escalate ?? false}
           pending={rerun.isPending}
           error={rerun.error ? errorMessage(rerun.error) : null}
+          errorCode={errorCode(rerun.error)}
           onSubmit={(choice) => {
             rerun.mutate(choice);
           }}

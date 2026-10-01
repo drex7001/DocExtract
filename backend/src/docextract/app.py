@@ -14,7 +14,10 @@ from docextract import __version__
 from docextract.api import docs, health, internal, v1
 from docextract.api.limits import RateLimitHeadersMiddleware
 from docextract.auth.oidc import OIDCClient
+from docextract.billing import provider_routes as billing_routes
 from docextract.billing.credits import credits_for
+from docextract.billing.entitlements import EntitlementsCache
+from docextract.billing.service import open_billing
 from docextract.config import Settings, get_settings
 from docextract.db.engine import app_database
 from docextract.errors import install_error_handlers
@@ -77,6 +80,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             with suppress(asyncio.CancelledError):
                 await worker
         await app.state.rate_limiter.close()
+        await app.state.billing.aclose()
         await app.state.db.dispose()
         shutdown_tracing()
         log.info("shutdown")
@@ -102,6 +106,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.oidc = OIDCClient()
     app.state.blob_store = open_blob_store(settings)
     app.state.credits = credits_for(settings)
+    app.state.billing = open_billing(settings, app.state.plugins)
+    app.state.entitlements_cache = EntitlementsCache()
     app.state.llm_status = llm_status(settings)
 
     install_error_handlers(app)
@@ -110,6 +116,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(docs.router)
     app.include_router(v1.router)
     app.include_router(internal.router)
+    app.include_router(billing_routes.router)
+    for router in app.state.plugins.routers:
+        app.include_router(router)
     app.router.default = SPAFallback(settings.resolved_frontend_dist_dir)
 
     # Last added = outermost: security headers wrap the request-context middleware so even its

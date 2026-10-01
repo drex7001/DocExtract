@@ -24,6 +24,7 @@ from docextract.api.limits import enforce_org_limits
 from docextract.audit.service import record
 from docextract.auth.deps import OrgContext, client_ip, require_permission
 from docextract.auth.permissions import Permission
+from docextract.billing.entitlements import entitlements
 from docextract.errors import APIError
 from docextract.extractions.dashboard import ValidationOut
 from docextract.extractions.models import Extraction
@@ -292,6 +293,14 @@ async def _audit(session: AsyncSession, request: Request, org: OrgContext, actio
 # ---- the library -------------------------------------------------------------------------------------
 
 
+async def _check_custom_template_limit(session: AsyncSession, request: Request, org: OrgContext) -> None:
+    """Plans (§14.2): Free has built-ins only, Starter three custom templates; archived ones don't count."""
+    ent = await entitlements(session, request.app.state.settings, org.org_id)
+    ent.require("custom_templates")
+    if ent.limit("custom_templates") is not None:
+        ent.check_limit("custom_templates", await authoring.active_count(session, org.org_id), what="custom templates")
+
+
 @router.get("", operation_id="listTemplateLibrary")
 async def list_library(
     org: Reader, include_archived: Annotated[bool, Query(description="Also the org's archived templates.")] = False
@@ -316,6 +325,7 @@ async def create_template(body: TemplateCreateIn, request: Request, org: Manager
         raise APIError(400, "invalid_request", "Send either `definition` or `copy_of`.")
     now = clock.utcnow()
     async with org.session() as session:
+        await _check_custom_template_limit(session, request, org)
         if body.copy_of is not None:
             source = (
                 await authoring.builtin_template(session, body.copy_of.key)
@@ -439,6 +449,8 @@ async def archive_template(key: str, request: Request, org: Manager) -> LibraryT
 async def restore_template(key: str, request: Request, org: Manager) -> LibraryTemplateDetail:
     async with org.session() as session:
         template = await authoring.org_template(session, key, for_update=True)
+        if template.archived_at is not None:
+            await _check_custom_template_limit(session, request, org)
         await authoring.restore(session, template)
         await _audit(session, request, org, "template.restored", key=key)
         return await _detail(session, org, key, built_in=False)

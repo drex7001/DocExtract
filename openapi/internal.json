@@ -1026,7 +1026,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "Create an account and email a verification link. An existing address gets a notice instead;\nthe response is the same either way. Registration creates no organization (onboarding does).",
+        "description": "Create an account and email a verification link. An existing address gets a notice instead;\nthe response is the same either way. Registration creates no organization (onboarding does). With billing,\none address may sign up `SIGNUPS_PER_IP_PER_DAY` times a day (the free tier's abuse guard, §14.2).",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -1908,7 +1908,7 @@
           "organizations"
         ],
         "summary": "Get Current Org",
-        "description": "The organization named by `X-DocExtract-Org`, with the caller's role and permissions.",
+        "description": "The organization named by `X-DocExtract-Org`, with the caller's role and permissions (and its plan).",
         "operationId": "getCurrentOrg",
         "parameters": [
           {
@@ -3584,6 +3584,423 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing": {
+      "get": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Get Billing",
+        "operationId": "getBilling",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/ledger": {
+      "get": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "List Ledger",
+        "description": "Every credit entry, newest first.",
+        "operationId": "listCreditLedger",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`next_cursor` of the previous page",
+              "title": "Cursor"
+            },
+            "description": "`next_cursor` of the previous page"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/checkout": {
+      "post": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Start Checkout",
+        "description": "A checkout for a first subscription; the plan applies once the provider confirms the payment.",
+        "operationId": "startCheckout",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedirectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/topup": {
+      "post": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Start Topup",
+        "description": "A checkout for the current plan's top-up pack.",
+        "operationId": "startTopup",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedirectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/portal": {
+      "post": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Open Portal",
+        "description": "The provider's customer portal: payment method and invoices.",
+        "operationId": "openBillingPortal",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedirectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/change-plan": {
+      "post": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Change Plan",
+        "description": "Upgrades apply at once (charged prorated); downgrades at the next renewal (D-037).",
+        "operationId": "changePlan",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/cancel": {
+      "post": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Cancel Subscription",
+        "description": "Cancel at the end of the current period; the organization then returns to the Free plan.",
+        "operationId": "cancelSubscription",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/resume": {
+      "post": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Resume Subscription",
+        "description": "Keep the subscription after all (undo a scheduled cancellation).",
+        "operationId": "resumeSubscription",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingOut"
                 }
               }
             }
@@ -5772,6 +6189,74 @@
         ],
         "title": "AuditPage"
       },
+      "BillingInfo": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Plans, credits and the Billing page apply on this instance."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider",
+            "description": "`paddle`, or `fake` in development."
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "provider"
+        ],
+        "title": "BillingInfo"
+      },
+      "BillingOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/EntitlementsOut"
+          },
+          "subscription": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "credits": {
+            "$ref": "#/components/schemas/CreditsOut"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanOut"
+            },
+            "type": "array",
+            "title": "Plans",
+            "description": "Plans that can be bought here, cheapest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "plan",
+          "subscription",
+          "credits",
+          "plans"
+        ],
+        "title": "BillingOut"
+      },
       "ChangePasswordIn": {
         "properties": {
           "current_password": {
@@ -6219,6 +6704,52 @@
         ],
         "title": "CreatedWebhookEndpoint"
       },
+      "CreditsOut": {
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "title": "Balance",
+            "description": "Pages that can still be used."
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period End"
+          },
+          "included_pages": {
+            "type": "integer",
+            "title": "Included Pages"
+          },
+          "used_pages": {
+            "type": "integer",
+            "title": "Used Pages",
+            "description": "Pages charged in the current credit period."
+          },
+          "lots": {
+            "items": {
+              "$ref": "#/components/schemas/LotOut"
+            },
+            "type": "array",
+            "title": "Lots",
+            "description": "Credits with pages left, the soonest to expire first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "balance",
+          "period_start",
+          "period_end",
+          "included_pages",
+          "used_pages",
+          "lots"
+        ],
+        "title": "CreditsOut"
+      },
       "CurrentOrgOut": {
         "properties": {
           "id": {
@@ -6242,6 +6773,17 @@
             },
             "type": "array",
             "title": "Permissions"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntitlementsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The plan's features and limits when billing is on; null: nothing is limited."
           }
         },
         "type": "object",
@@ -7126,6 +7668,36 @@
         ],
         "title": "EmailIn"
       },
+      "EntitlementsOut": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "plan_name": {
+            "type": "string",
+            "title": "Plan Name"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimitsOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan",
+          "plan_name",
+          "features",
+          "limits"
+        ],
+        "title": "EntitlementsOut"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -7797,6 +8369,137 @@
         ],
         "title": "LLMInfo"
       },
+      "LedgerEntryOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id",
+            "description": "The document the pages were for (`ext_…`)."
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
+          "template_test_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Test Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "pages",
+          "document_id",
+          "run",
+          "template_test_id",
+          "reference",
+          "note",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "LedgerEntryOut"
+      },
+      "LedgerPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "LedgerPage"
+      },
       "LibraryTemplate": {
         "properties": {
           "key": {
@@ -8130,6 +8833,65 @@
         ],
         "title": "LoginResult"
       },
+      "LotOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "grant",
+              "topup",
+              "adjust"
+            ],
+            "title": "Kind"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "remaining": {
+            "type": "integer",
+            "title": "Remaining"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "pages",
+          "remaining",
+          "expires_at",
+          "note",
+          "created_at"
+        ],
+        "title": "LotOut"
+      },
       "MemberOut": {
         "properties": {
           "id": {
@@ -8225,6 +8987,9 @@
           },
           "llm": {
             "$ref": "#/components/schemas/LLMInfo"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/BillingInfo"
           }
         },
         "type": "object",
@@ -8234,7 +8999,8 @@
           "deployment_mode",
           "plugins",
           "oidc_providers",
-          "llm"
+          "llm",
+          "billing"
         ],
         "title": "MetaResponse",
         "description": "Instance facts the SPA needs before login (edition badge, banners, sign-in buttons)."
@@ -8596,6 +9362,205 @@
         ],
         "title": "PeriodUsage"
       },
+      "PlanChoice": {
+        "properties": {
+          "plan": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Plan"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Interval",
+            "default": "month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plan"
+        ],
+        "title": "PlanChoice"
+      },
+      "PlanLimitsOut": {
+        "properties": {
+          "members": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members"
+          },
+          "custom_templates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Templates"
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          },
+          "concurrency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concurrency"
+          },
+          "requests_per_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests Per Min"
+          },
+          "uploads_per_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploads Per Min"
+          }
+        },
+        "type": "object",
+        "required": [
+          "members",
+          "custom_templates",
+          "retention_days",
+          "concurrency",
+          "requests_per_min",
+          "uploads_per_min"
+        ],
+        "title": "PlanLimitsOut"
+      },
+      "PlanOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "monthly_price_usd": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Monthly Price Usd"
+          },
+          "annual_price_usd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Price Usd"
+          },
+          "included_pages": {
+            "type": "integer",
+            "title": "Included Pages"
+          },
+          "topup_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topup Pages"
+          },
+          "topup_price_usd": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topup Price Usd"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PlanLimitsOut"
+          },
+          "monthly": {
+            "type": "boolean",
+            "title": "Monthly",
+            "description": "Can be bought monthly here."
+          },
+          "annual": {
+            "type": "boolean",
+            "title": "Annual",
+            "description": "Can be bought annually here."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "tier",
+          "monthly_price_usd",
+          "annual_price_usd",
+          "included_pages",
+          "topup_pages",
+          "topup_price_usd",
+          "features",
+          "limits",
+          "monthly",
+          "annual"
+        ],
+        "title": "PlanOut"
+      },
       "ProcessingSettings": {
         "properties": {
           "default_template": {
@@ -8881,6 +9846,19 @@
           "recovery_codes"
         ],
         "title": "RecoveryCodesOut"
+      },
+      "RedirectOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "RedirectOut"
       },
       "RegexRule": {
         "properties": {
@@ -9416,6 +10394,77 @@
           "csrf_token"
         ],
         "title": "SessionState"
+      },
+      "SubscriptionOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year"
+            ],
+            "title": "Interval"
+          },
+          "plan": {
+            "type": "string",
+            "title": "Plan"
+          },
+          "scheduled_plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Plan",
+            "description": "A downgrade that starts at the next renewal."
+          },
+          "current_period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period Start"
+          },
+          "current_period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Period End"
+          },
+          "cancel_at_period_end": {
+            "type": "boolean",
+            "title": "Cancel At Period End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "interval",
+          "plan",
+          "scheduled_plan",
+          "current_period_start",
+          "current_period_end",
+          "cancel_at_period_end"
+        ],
+        "title": "SubscriptionOut"
       },
       "SumEqualsRule": {
         "properties": {

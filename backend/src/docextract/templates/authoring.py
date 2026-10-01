@@ -200,6 +200,18 @@ def _stale(revision: int | None) -> APIError:
 # ---- changes -----------------------------------------------------------------------------------------
 
 
+async def active_count(session: AsyncSession, org_id: uuid.UUID) -> int:
+    """The organization's own templates that aren't archived (the plans' `custom_templates` limit)."""
+    count: int = (
+        await session.execute(
+            select(func.count())
+            .select_from(Template)
+            .where(Template.organization_id == org_id, Template.archived_at.is_(None))
+        )
+    ).scalar_one()
+    return count
+
+
 async def create(
     session: AsyncSession,
     *,

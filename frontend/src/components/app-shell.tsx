@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
+  CreditCard,
   FileText,
   Inbox,
   KeyRound,
@@ -29,6 +30,7 @@ type OrgPath =
   | "/o/$slug/templates"
   | "/o/$slug/api-keys"
   | "/o/$slug/webhooks"
+  | "/o/$slug/billing"
   | "/o/$slug/settings";
 
 // Sections of the dashboard (ARCHITECTURE.md Appendix D), shown to roles that may use them (D-024).
@@ -38,6 +40,7 @@ const sections: {
   icon: LucideIcon;
   permission: string;
   exact?: boolean;
+  billing?: boolean; // only on instances with billing (D-037)
 }[] = [
   {
     label: "Overview",
@@ -57,6 +60,13 @@ const sections: {
   },
   { label: "API keys", to: "/o/$slug/api-keys", icon: KeyRound, permission: "api_keys:manage" },
   { label: "Webhooks", to: "/o/$slug/webhooks", icon: Webhook, permission: "webhooks:manage" },
+  {
+    label: "Billing",
+    to: "/o/$slug/billing",
+    icon: CreditCard,
+    permission: "billing:read",
+    billing: true,
+  },
   { label: "Settings", to: "/o/$slug/settings", icon: Settings, permission: "org:read" },
 ];
 
@@ -92,7 +102,11 @@ function OrgSwitcher({ current }: { current: string }) {
 }
 
 function OrgNav({ org, compact = false }: { org: CurrentOrg; compact?: boolean }) {
-  const visible = sections.filter((section) => org.permissions.includes(section.permission));
+  const meta = useMeta();
+  const billing = meta.data?.billing.enabled ?? false;
+  const visible = sections.filter(
+    (section) => org.permissions.includes(section.permission) && (!section.billing || billing),
+  );
   return (
     <>
       {visible.map(({ label, to, icon: Icon, exact }) => (

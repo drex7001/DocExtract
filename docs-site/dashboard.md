@@ -106,7 +106,8 @@ and admins can make a published template the default. See [templates.md](templat
 | Automatic classification finds no template | Use the default template, or fail with `not_a_document` |
 
 **Retention**: the uploaded file, page images and extracted data are deleted this many days after upload —
-30 by default, 1 to 3,650. Self-hosted instances may keep documents forever. A purge runs every hour; the
+30 by default, 1 to 3,650 (with billing, at most the plan's retention: Free 7 days … Scale 180). Self-hosted
+instances without billing may keep documents forever. A purge runs every hour; the
 document's status, dates, metadata and usage stay, and the API reports `purged_at`
 ([api.md](api.md#retention)).
 
@@ -115,3 +116,16 @@ grant or remove the owner role; an organization always keeps one owner). Everyon
 
 **Audit log** (owners and admins): changes to members, invitations, API keys, webhooks and settings; approvals,
 corrections, re-runs, deletions and exports; webhook secret reveals.
+
+## Billing
+
+On instances with billing (DocExtract Cloud; `DOCEXTRACT_BILLING_PROVIDER=fake` to try it), **Billing** shows
+owners and admins the plan and its renewal date, the page credits left with what they are made of (the plan's
+included pages, top-ups, adjustments, each with its expiry), the pages used this credit period, the plans for
+sale (monthly or annually) and the credit history — every reservation, charge, release, grant and expiry, linked
+to its document. Owners subscribe, buy top-up packs, upgrade (at once, prorated) or downgrade (at the next
+renewal), cancel or keep the plan, and open the payment provider's portal for the payment method and invoices.
+
+When something isn't in the plan, its button is greyed out with a link to Billing; uploads, re-runs and template
+tests refused for lack of credits (`402`) link there too. Reviewers and developers are asked to contact an
+owner. See [billing.md](billing.md).

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import type { LibraryTemplate } from "@/api/client";
 import { FormError } from "@/components/auth-page";
+import { PlanNotice } from "@/components/billing/error-notice";
 import { CreateTemplateDialog } from "@/components/templates/create-template-dialog";
 import { TemplateBadges } from "@/components/templates/template-badges";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ import { useOrg } from "@/hooks/use-org";
 import { templateLibraryQuery } from "@/hooks/use-templates";
 import { errorMessage } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
+import { planAllows } from "@/lib/plan";
 import { type StartFrom, startFromOf } from "@/lib/template-builder";
 
 export const Route = createFileRoute("/_authed/o/$slug/templates/")({
@@ -36,11 +38,12 @@ function versionLabel(template: LibraryTemplate): string {
 
 /** Templates (Appendix D): the organization's own templates, then the built-in gallery. */
 function TemplatesPage() {
-  const { slug, can } = useOrg();
+  const { org, slug, can } = useOrg();
   const [showArchived, setShowArchived] = useState(false);
   const library = useQuery(templateLibraryQuery(slug, showArchived));
   const [creating, setCreating] = useState<StartFrom | null>(null);
   const manage = can("templates:manage");
+  const customAllowed = planAllows(org, "custom_templates");
   const all = library.data ?? [];
   const ours = all.filter((template) => !template.built_in);
   const builtIns = all.filter((template) => template.built_in);
@@ -57,6 +60,7 @@ function TemplatesPage() {
         </div>
         {manage && (
           <Button
+            disabled={!customAllowed}
             onClick={() => {
               setCreating("blank");
             }}
@@ -66,6 +70,11 @@ function TemplatesPage() {
           </Button>
         )}
       </div>
+      {manage && !customAllowed && (
+        <PlanNotice>
+          Custom templates come with paid plans; the built-in templates are always available.
+        </PlanNotice>
+      )}
       {library.isError && <FormError message={errorMessage(library.error)} />}
 
       <section aria-labelledby="own-templates" className="flex flex-col gap-3">

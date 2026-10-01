@@ -289,6 +289,7 @@ async def delete_extraction(extraction_id: ExtractionId, request: Request, api_k
     extraction = await actions.delete(
         lambda: tenant_session(_db(request), api_key.org_id),
         request.app.state.blob_store,
+        request.app.state.credits,
         org_id=api_key.org_id,
         extraction_id=_uuid(extraction_id),
         actor=_actor(request, api_key),

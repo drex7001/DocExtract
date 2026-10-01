@@ -20,6 +20,7 @@ export function RerunDialog({
   escalateAvailable,
   pending,
   error,
+  errorCode,
   onSubmit,
 }: {
   open: boolean;
@@ -29,6 +30,7 @@ export function RerunDialog({
   escalateAvailable: boolean;
   pending: boolean;
   error: string | null;
+  errorCode?: string | null;
   onSubmit: (choice: RerunChoice) => void;
 }) {
   const [template, setTemplate] = useState(document.template.key);
@@ -54,6 +56,7 @@ export function RerunDialog({
       confirmLabel="Re-run"
       pending={pending}
       error={error}
+      errorCode={errorCode}
       onConfirm={() => {
         onSubmit({
           template,

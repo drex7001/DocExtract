@@ -119,15 +119,14 @@ def all_roles(host: str, port: int, reload: bool) -> None:
 
 @main.command()
 def migrate() -> None:
-    """Apply database migrations (forward-only) and upsert built-in templates, as the admin role."""
-    from docextract.db.migrate import MigrationError
-    from docextract.db.migrate import migrate as run_migrate
+    """Apply database migrations (forward-only) and upsert built-in templates and plans, as the admin role."""
+    from docextract.db.migrate import MigrationError, migrate_with_plans
     from docextract.logs import configure_logging
 
     settings = _load_settings()
     configure_logging(settings.log_level, settings.log_format)
     try:
-        report = asyncio.run(run_migrate(settings))
+        report, plans = asyncio.run(migrate_with_plans(settings))
     except (MissingSettingError, MigrationError, ValueError) as exc:
         click.echo(str(exc), err=True)
         sys.exit(1)
@@ -135,6 +134,9 @@ def migrate() -> None:
     for label, keys in (("added", report.created), ("new version", report.new_versions), ("archived", report.archived)):
         if keys:
             click.echo(f"Built-in templates {label}: {', '.join(keys)}")
+    for label, keys in (("added", plans.created), ("updated", plans.updated), ("deactivated", plans.deactivated)):
+        if keys:
+            click.echo(f"Plans {label}: {', '.join(keys)}")
 
 
 @main.command()

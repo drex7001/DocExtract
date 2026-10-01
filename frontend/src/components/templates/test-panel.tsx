@@ -21,7 +21,7 @@ import { documentsQuery } from "@/hooks/use-documents";
 import { useOrg } from "@/hooks/use-org";
 import { isTestRunning, templateTestsQuery } from "@/hooks/use-templates";
 import { inDefinitionOrder } from "@/lib/data";
-import { errorMessage } from "@/lib/errors";
+import { errorCode, errorMessage } from "@/lib/errors";
 import { formatDateTime, plural } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -272,6 +272,7 @@ export function TestPanel({
         confirmLabel="Run test"
         pending={start.isPending}
         error={start.error ? errorMessage(start.error) : null}
+        errorCode={errorCode(start.error)}
         onConfirm={() => {
           start.mutate();
         }}

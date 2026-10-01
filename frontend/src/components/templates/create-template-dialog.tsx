@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type SubmitEvent, useState } from "react";
 
 import { api, type LibraryTemplate, orgHeader, unwrap } from "@/api/client";
-import { FormError } from "@/components/auth-page";
+import { ErrorNotice } from "@/components/billing/error-notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
 import { useOrg } from "@/hooks/use-org";
-import { errorMessage } from "@/lib/errors";
 import {
   blankDefinition,
   isValidKey,
@@ -144,7 +143,7 @@ export function CreateTemplateDialog({
               ))}
             </NativeSelect>
           </div>
-          <FormError message={create.error ? errorMessage(create.error) : null} />
+          <ErrorNotice error={create.error} />
           <DialogFooter>
             <Button
               type="button"

@@ -27,7 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from docextract import clock
 from docextract.analytics import rollups
-from docextract.billing.credits import Credits, InsufficientCreditsError
+from docextract.billing.credits import Charge, Credits, InsufficientCreditsError
+from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
 from docextract.errors import APIError
 from docextract.extractions.models import Extraction
@@ -89,16 +90,6 @@ async def start(
         raise APIError(400, "invalid_request", "The original file of that document is no longer stored.")
     test_id = uuid7()
     pages = sample.page_count or 1
-    try:
-        await credits.reserve(session, org_id=sample.organization_id, extraction_id=sample.id, pages=pages)
-    except InsufficientCreditsError as exc:
-        raise APIError(
-            402,
-            "insufficient_credits",
-            "Not enough page credits to test the template on this document.",
-            pages_required=exc.pages_required,
-            pages_remaining=exc.pages_remaining,
-        ) from None
     test = TemplateTest(
         id=test_id,
         organization_id=sample.organization_id,
@@ -114,6 +105,18 @@ async def start(
     )
     session.add(test)
     await session.flush()
+    try:  # keyed by the test run, not the sample's own runs (D-036)
+        await credits.reserve(
+            session, org_id=sample.organization_id, charge=Charge.template_test(sample.id, test_id), pages=pages
+        )
+    except InsufficientCreditsError as exc:
+        raise APIError(
+            402,
+            "insufficient_credits",
+            "Not enough page credits to test the template on this document.",
+            pages_required=exc.pages_required,
+            pages_remaining=exc.pages_remaining,
+        ) from None
     await job_queue.defer_in_tx(session, job(sample.organization_id, test_id))
     return test
 
@@ -153,7 +156,7 @@ async def _claim(res: WorkerResources, org_id: uuid.UUID, test_id: uuid.UUID, no
 
 async def run_test(res: WorkerResources, org_id: uuid.UUID, test_id: uuid.UUID) -> None:
     """`templates.run_test`: shares the organization's pipeline slots (§12.4)."""
-    async with pipeline.org_slot(res.db, org_id, res.settings.pipeline_org_concurrency) as slot:
+    async with pipeline.org_slot(res.db, org_id, await pipeline.org_concurrency(res, org_id)) as slot:
         if slot is None:
             async with tenant_session(res.db, org_id) as session:
                 await res.job_queue.defer_in_tx(
@@ -252,7 +255,9 @@ async def _finish(res: WorkerResources, run: _Run, outcome: engine.ExtractOutcom
         test.pages = pages
         test.llm_cost_usd = run.cost
         test.finished_at = now
-        await res.credits.commit(session, org_id=run.org_id, extraction_id=run.extraction_id, pages=pages)
+        await res.credits.commit(
+            session, org_id=run.org_id, charge=Charge.template_test(run.extraction_id, run.test_id), pages=pages
+        )
         await rollups.record_usage(
             session,
             org_id=run.org_id,
@@ -289,7 +294,9 @@ async def _finish_failed(res: WorkerResources, run: _Run, code: str, message: st
         if run.prepared is not None:
             test.pages = run.prepared.page_count
             test.input_route = run.prepared.route
-        await res.credits.release(session, org_id=run.org_id, extraction_id=run.extraction_id)
+        await res.credits.release(
+            session, org_id=run.org_id, charge=Charge.template_test(run.extraction_id, run.test_id)
+        )
         await rollups.record_usage(
             session,
             org_id=run.org_id,
@@ -303,9 +310,42 @@ async def _finish_failed(res: WorkerResources, run: _Run, code: str, message: st
     log.info("template_test_failed", test_id=str(run.test_id), failure_code=code, message=message)
 
 
+ABANDONED_AFTER = timedelta(hours=2)
+
+
+async def fail_abandoned(db: Database, credits: Credits, now: datetime) -> int:
+    """Runs still unfinished two hours after they were queued (their worker died past every retry) fail
+    uncharged: their reservation is released. Listed across organizations by a SECURITY DEFINER function (ids
+    only, migration 0008), each failed in its own tenant transaction."""
+    async with db.sessionmaker() as session, session.begin():
+        rows = (
+            await session.execute(
+                text("SELECT organization_id, test_id FROM abandoned_template_tests(:before)"),
+                {"before": now - ABANDONED_AFTER},
+            )
+        ).all()
+    failed = 0
+    for org_id, test_id in rows:
+        async with tenant_session(db, org_id) as session:
+            test = (
+                await session.execute(select(TemplateTest).where(TemplateTest.id == test_id).with_for_update())
+            ).scalar_one_or_none()
+            if test is None or test.status not in RUNNING:
+                continue
+            test.status = "failed"
+            test.failure_code = "extraction_failed"
+            test.failure_message = "The test did not finish."
+            test.billed_pages = 0
+            test.finished_at = now
+            await credits.release(session, org_id=org_id, charge=Charge.template_test(test.extraction_id, test.id))
+            failed += 1
+    if failed:
+        log.warning("template_tests_abandoned", count=failed)
+    return failed
+
+
 async def purge_old(session: AsyncSession, now: datetime) -> int:
-    """Null the data of test runs older than 24 h, and fail runs that never finished (SECURITY DEFINER,
-    migration 0007)."""
+    """Null the data of finished test runs older than 24 h (SECURITY DEFINER, migrations 0007/0008)."""
     purged: int = (
         await session.execute(
             text("SELECT purge_template_test_data(:before, :now)"), {"before": now - DATA_RETENTION, "now": now}

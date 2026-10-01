@@ -2,8 +2,8 @@
 
 One job run:
 
-1. **Slot** — one of the organization's N concurrency slots, a session advisory lock held on a
-   dedicated connection for the run (§12.4, D-015); none free → the job is re-deferred 15 s later.
+1. **Slot** — one of the organization's N concurrency slots (N from its plan with billing), a session advisory
+   lock held on a dedicated connection for the run (§12.4, D-015); none free → the job is re-deferred 15 s later.
 2. **Claim** — `queued`, or `processing` whose claim is older than 15 minutes (a dead worker), becomes
    `processing` atomically; anything else is not ours (a duplicate job re-checks when the running
    claim would go stale).
@@ -41,6 +41,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from docextract import clock
 from docextract.analytics import rollups
+from docextract.billing.credits import Charge
+from docextract.billing.entitlements import entitlements
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
 from docextract.extractions.models import Extraction, ExtractionResult
@@ -156,6 +158,16 @@ async def org_slot(db: Database, org_id: uuid.UUID, limit: int) -> AsyncIterator
                     raise
 
 
+async def org_concurrency(res: WorkerResources, org_id: uuid.UUID) -> int:
+    """The organization's slot count: its plan's `concurrency` with billing (Free 2 … Scale 25, §12.4), else
+    `DOCEXTRACT_PIPELINE_ORG_CONCURRENCY`."""
+    if not res.settings.billing_enabled:
+        return res.settings.pipeline_org_concurrency
+    async with tenant_session(res.db, org_id) as session:
+        ent = await entitlements(session, res.settings, org_id)
+    return ent.concurrency(res.settings.pipeline_org_concurrency)
+
+
 # ---- 2. claim ----------------------------------------------------------------------------------------
 
 
@@ -202,7 +214,7 @@ async def _not_claimed(res: WorkerResources, org_id: uuid.UUID, extraction_id: u
 async def process_extraction(
     res: WorkerResources, org_id: uuid.UUID, extraction_id: uuid.UUID, *, final_attempt: bool = True
 ) -> None:
-    async with org_slot(res.db, org_id, res.settings.pipeline_org_concurrency) as slot:
+    async with org_slot(res.db, org_id, await org_concurrency(res, org_id)) as slot:
         if slot is None:
             metrics.EXTRACTIONS_DEFERRED.labels("concurrency").inc()
             await defer_later(res, org_id, extraction_id, clock.utcnow() + CONCURRENCY_RETRY)
@@ -445,7 +457,9 @@ async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome)
             extraction.search_text = search_text(extraction.file_name, run.template.parsed(), result.data)
             if extraction.mode == "live":
                 extraction.billed_pages += pages - reserved  # settles the reservation; earlier runs stay billed
-                await res.credits.commit(session, org_id=run.org_id, extraction_id=run.extraction_id, pages=pages)
+                await res.credits.commit(
+                    session, org_id=run.org_id, charge=Charge.extraction(run.extraction_id, extraction.run), pages=pages
+                )
             await rollups.record_usage(
                 session,
                 org_id=run.org_id,
@@ -507,7 +521,9 @@ async def _finish_failed(res: WorkerResources, run: Run, code: str, message: str
                 extraction.classification = run.classification
             extraction.llm_cost_usd += cost
             extraction.run_llm_cost_usd += cost
-            await res.credits.release(session, org_id=run.org_id, extraction_id=run.extraction_id)
+            await res.credits.release(
+                session, org_id=run.org_id, charge=Charge.extraction(run.extraction_id, extraction.run)
+            )
             await rollups.record_usage(
                 session,
                 org_id=run.org_id,
