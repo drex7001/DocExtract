@@ -179,7 +179,7 @@ async def business(session: AsyncSession, now: dt.datetime) -> Business:
         key=lambda item: (-item.pages, item.slug),
     )[:10]
     margins = []
-    costs = {org_id: cost for org_id, _, _, cost in usage}
+    costs = {org_id: cost for org_id, _, _, cost in usage if cost}
     for org_id in set(costs) | {org_id for org_id, amount in value.items() if amount > 0}:
         found = orgs.get(org_id)
         if found is None:

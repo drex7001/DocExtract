@@ -3412,6 +3412,11 @@ export interface components {
        * @description Failed in the last 7 days, newest first (≤ 50).
        */
       failed_recently: components["schemas"]["FailedDocument"][];
+      /**
+       * Available Plans
+       * @description Every active plan key, for the plan override.
+       */
+      available_plans: string[];
     };
     /** OrgOut */
     OrgOut: {

@@ -53,6 +53,8 @@ describe("overview and navigation", () => {
       "Review queue",
       "Upload",
       "Templates",
+      "Quality",
+      "Usage",
       "Settings",
     ]);
   });

@@ -10660,6 +10660,14 @@
             "type": "array",
             "title": "Failed Recently",
             "description": "Failed in the last 7 days, newest first (≤ 50)."
+          },
+          "available_plans": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Available Plans",
+            "description": "Every active plan key, for the plan override."
           }
         },
         "type": "object",
@@ -10678,7 +10686,8 @@
           "lots",
           "documents_30d",
           "llm_cost_30d_usd",
-          "failed_recently"
+          "failed_recently",
+          "available_plans"
         ],
         "title": "OrgDetail"
       },

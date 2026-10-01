@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The server the Playwright end-to-end test drives (frontend/playwright.config.ts starts it): a fresh
 # database on the test Postgres, migrated, the demo organization seeded (owner@example.com / password),
-# then `docextract all` — API, the built SPA (frontend/dist) and the embedded worker — on E2E_PORT.
+# a platform operator (ops@example.com / operator-password), then `docextract all` — API, the built SPA
+# (frontend/dist) and the embedded worker — on E2E_PORT.
 # No LLM key: documents are answered by the Fake provider's canned seed answers (D-028).
 #
 # Needs the test Postgres (`make test-db`; CI: its service container) and a built SPA (`npm run build`).
@@ -52,4 +53,6 @@ asyncio.run(main())
 PY
 uv run docextract migrate >/dev/null
 uv run docextract create-admin --demo >/dev/null
+# A platform operator for the operator console (ops@example.com / operator-password).
+echo "operator-password" | uv run docextract create-admin --email ops@example.com --name "Ops" --password-stdin >/dev/null
 exec uv run docextract all --host 127.0.0.1 --port "$port"

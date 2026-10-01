@@ -157,6 +157,7 @@ class OrgDetail(OrgRow):
     documents_30d: int
     llm_cost_30d_usd: Decimal
     failed_recently: list[FailedDocument] = Field(description="Failed in the last 7 days, newest first (≤ 50).")
+    available_plans: list[str] = Field(description="Every active plan key, for the plan override.")
 
 
 @router.get("/orgs/{org_id}", operation_id="getAdminOrg")
@@ -194,6 +195,7 @@ async def get_org(org_id: str, request: Request, admin: PlatformAdmin, db: Admin
             )
         ).scalar_one_or_none()
         plan_keys = dict((await session.execute(select(Plan.id, Plan.key))).all())
+        available = list((await session.execute(select(Plan.key).where(Plan.active).order_by(Plan.tier))).scalars())
         failed = (
             await session.execute(
                 select(Extraction)
@@ -259,6 +261,7 @@ async def get_org(org_id: str, request: Request, admin: PlatformAdmin, db: Admin
         documents_30d=int(documents),
         llm_cost_30d_usd=Decimal(cost),
         failed_recently=failed_docs,
+        available_plans=available,
     )
 
 
