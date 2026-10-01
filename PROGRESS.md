@@ -14,7 +14,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 | **1. Platform foundation** | Runnable skeleton, tenancy isolation, identity | M1 Foundation ✅ · M2 Identity & orgs ✅ | ✅ |
 | **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks ✅ | ✅ |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core ✅ · M7 Templates UI ✅ | ✅ |
-| **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) · M9 Dashboards | ⬜ |
+| **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) ✅ · M9 Dashboards | 🟡 |
 | **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
 
 ---
@@ -435,14 +435,72 @@ page (M9).
 
 ## Phase 4 — Commercial & insight
 
-### M8 Billing (`ee/`) ⬜
+### M8 Billing (`ee/`) ✅ (branch `m8-billing`)
 
-- ⬜ Plans seeded from config; entitlements (typed); 403 `feature_not_in_plan`
-- ⬜ Credit ledger: reserve (per-org lock) / commit / release, renewal (expire + grant), top-ups, Free-plan monthly grant (D-018)
-- ⬜ `PaddleBilling` in `ee/`: checkout, portal, webhooks (signature + idempotent `billing_events`), daily reconciliation
-- ⬜ Billing UI, 402 handling in API + UI, nightly ledger invariant task
-- ⬜ Tests: concurrent reservations cannot overdraw; failed jobs released; duplicate webhooks processed once
-- ⬜ Decide BYO-storage plan (D-021)
+Decisions: D-018, D-037 (kickoff: BYO storage on Scale + Enterprise, Paddle checkout on its own page, annual billing
+with monthly page grants, upgrades now / downgrades at renewal, the `fake` billing provider), D-038 (build notes).
+Exit: with billing on, every organization has a plan whose entitlements are enforced (403 `feature_not_in_plan` /
+`plan_limit_reached`), pages are reserved / committed / released per run in an append-only ledger that concurrent
+uploads can't overdraw (402 `insufficient_credits`), subscriptions and top-ups bought through Paddle (or the fake
+provider) are mirrored from provider events exactly once and reconciled daily, and owners manage it all on the
+Billing page. Without billing nothing changes for self-hosters.
+
+- ✅ **Migration 0008** — `plans` (app role read-only), `organizations.plan_id` → plans + `plan_overrides`,
+  `subscriptions`, append-only `credit_ledger` (no UPDATE/DELETE for the app role), `org_credit_locks`, `billing_events`
+  (unique provider event id); SECURITY DEFINER lookups (subscription / customer → org, org ids, open subscriptions,
+  ledger violations, abandoned test runs); plan-capped `retention_due_extractions`. *Proof: `test_migrations.py`
+  (models ↔ migrations), `test_rls.py`, `test_billing.py` (app role can't change plans or ledger rows).*
+- ✅ **Plans + entitlements** — `billing/plans.yaml` (Free, Starter, Growth, Scale, Enterprise; monthly + annual prices,
+  top-up packs, limits, features; Paddle price ids from `DOCEXTRACT_PADDLE_PRICE_*`) upserted by `docextract migrate`;
+  typed `Entitlements` with operator overrides; `UNLIMITED` without billing. *Proof: `test_billing.py` (shipped plans,
+  env prices, invalid files, idempotent sync + deactivation, override resolution).*
+- ✅ **Enforcement** — custom templates (feature + count), webhooks (create / re-enable, `webhook_url`), automatic
+  classification (`template=auto`, default, candidates, re-runs), members (invite + accept), retention cap (settings +
+  purge), per-plan concurrency, priority queue (Scale), plan rate limits, one Free organization per owner, 10 sign-ups /
+  IP / day. *Proof: `test_billing.py` (Free and Starter limits through the API, `/v1` 403s, override lifting a limit and
+  setting a rate limit, concurrency 2, priority 10, retention due at 8 days on Free).*
+- ✅ **Credit ledger** — lots (grants, top-ups, adjustments) with soonest-expiry-first reservations under a per-org row
+  lock; commit / release per extraction run or template test run (D-034/D-036); monthly grants (Free on the signup
+  anniversary, annual plans monthly), no rollover, 1-day renewal grace, 12-month top-ups; deleting a queued document and
+  abandoned test runs release. *Proof: `test_billing.py` — grant/reserve/commit/release rows, 402 with details and
+  nothing stored, **12 concurrent reservations against 5 pages → exactly 5 succeed**, re-runs / deletes / test runs keyed
+  per run, month arithmetic, sweep grants and expiry, ledger check finds unsettled reservations and negative balances.*
+- ✅ **Providers** — `BillingProvider` protocol; `FakeBilling` (local checkout / portal pages, signed tokens, refused in
+  cloud); `PaddleBilling` in `ee/` (httpx client, transactions for checkout and top-ups, subscription PATCH with
+  proration modes, cancel / resume, portal sessions, webhook signature verification and normalization, paginated
+  listing, checkout page with its own CSP), registered by the ee plugin in cloud mode. *Proof: `ee/tests/test_paddle.py`
+  (16: signature vector, bad signatures, rotation, normalization, every API call against `httpx.MockTransport`,
+  errors, registration), `test_billing_paddle_app.py` (cloud app: signed webhook applied once, forged refused, checkout
+  page, doctor wants prices; skipped in the community build).*
+- ✅ **Subscription mirror + events** — snapshots → `subscriptions` + org plan; upgrades at once with a prorated extra
+  grant (once per period and plan), downgrades scheduled for the renewal, cancellation at period end, canceled / paused →
+  Free; top-ups → lots; webhook endpoint `/billing/webhooks/<provider>`; `billing_events` exactly-once (concurrent
+  duplicates lose on the unique index); stale snapshots ignored; daily reconciliation. *Proof: `test_billing.py`
+  (checkout → Starter, upgrade at 15 days → +half of 4,000 pages, no double grant, downgrade at renewal, annual monthly
+  pages, cancel / resume / canceled → Free, **4 concurrent deliveries of one event → processed once**, unmatched and
+  unknown prices, stale snapshot).*
+- ✅ **Scheduled work + doctor** — hourly credit sweep, nightly ledger invariant check (log + metric), daily
+  reconciliation; doctor `billing` check (plans synced, self-serve plans priced, provider ping; `fake` warns).
+  *Proof: `test_billing.py`, `test_billing_paddle_app.py`.*
+- ✅ **Billing UI + 402 handling** — Billing page (plan and renewal, credits with lots and period usage, plans with
+  monthly / annual prices, upgrade / downgrade / cancel / keep, top-up, portal, credit history), Billing in the navigation
+  only with billing and `billing:read`, upgrade links on 402 / 403 plan errors (upload, re-run, template test, template
+  create, webhooks, invitations, settings), plan-gated buttons greyed out with a notice. *Proof: 7 new Vitest tests
+  (`billing.test.tsx`; 78 in all), Playwright `e2e/billing.spec.ts` on a second server with the fake provider.*
+- ✅ **Docs** — `docs-site/billing.md` (plans, enforcement, ledger, plan changes, Paddle setup with the signature
+  vector, the fake provider), API and dashboard guides, `.env.example`, Compose, CLAUDE.md (layout, conventions,
+  D-037/D-038).
+- ✅ **BYO-storage plan decided** (D-021 → D-037: Scale and Enterprise).
+- ✅ **End to end** on `docker compose up` with `DOCEXTRACT_BILLING_PROVIDER=fake` (OpenAI key blanked, Fake LLM):
+  migration 0008 + plans synced, doctor green (dev secrets, no provider and fake billing warn), the Playwright billing
+  flow through Vite (Free limits → Starter checkout → top-up → Growth upgrade → upload charged), `/v1/usage` with the
+  credit period and balance, an `auto` upload accepted on Growth.
+
+Deferred / follow-ups: disposable-email blocking for Free sign-ups (needs a maintained domain list with a compatible
+licence; M11); operator credit adjustments and plan overrides UI (M9 tools; the ledger's `adjust` and
+`plan_overrides` exist); BYO-LLM add-on pricing (M10 with BYO keys); a balance snapshot if ledgers grow large (lots
+are summed on every reservation); no real Paddle sandbox run (no account) — the adapter follows Paddle Billing's
+documented API and is verified against mocked HTTP.
 
 ### M9 Dashboards ⬜
 
@@ -567,3 +625,10 @@ page (M9).
   an org draft with a built-in's key hid the built-in until published (resolution now needs a published version);
   `required_if.if_equals` changed meaning after a round trip as a decimal string; `make smoke`'s `down -v` targeted the
   dev stack's own volumes (now a separate Compose project). Phase 3 (product UI) complete. Next: M8 Billing.
+- 2026-10-02 — M8 started on branch `m8-billing` (the user asked to finish phase 4: M8 and M9 as two branches /
+  PRs). Kickoff (D-037): BYO storage on Scale + Enterprise, Paddle checkout on its own page, annual billing with
+  monthly page grants, upgrades now / downgrades at renewal, a `fake` billing provider for development and E2E.
+- 2026-10-02 — M8 done: migration 0008, plans + entitlements + enforcement, the credit ledger keyed per run, the
+  subscription mirror with exactly-once provider events and reconciliation, Paddle in `ee/`, the fake provider, the
+  Billing page and plan-aware UI. Backend 929 tests (community build 905 + 1 skipped), frontend 78 Vitest + 3
+  Playwright; ruff, mypy, ESLint, tsc clean; public API unchanged; dev stack end to end on the fake provider.

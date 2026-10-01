@@ -91,7 +91,7 @@ webhooks again when it finishes.
 | `DELETE /v1/extractions/{id}` | Delete the stored file and results now. |
 | `GET /v1/extractions/{id}/pages/{n}` | `302` to a five-minute URL of page `n` as a JPEG (long edge at most 2,000 px), once processing has rendered it; `404` before that. |
 | `GET /v1/templates`, `GET /v1/templates/{key}` | Available templates — the built-ins and your organization's published ones ([templates.md](templates.md)); the detail includes the JSON Schema the result matches. |
-| `GET /v1/usage` | Pages used this period, what's included and remaining, test-key pages today. |
+| `GET /v1/usage` | The current credit period, pages charged in it, the plan's included pages and the remaining balance (`unlimited: true` without billing), and test-key pages today ([billing.md](billing.md)). |
 
 ## Retention
 
@@ -150,6 +150,11 @@ Every error has the same shape, and every response carries `X-Request-Id`:
 
 Password-protected or damaged PDFs are accepted at upload (with one page reserved) and then fail with
 `pdf_encrypted` / `pdf_corrupt` as the extraction's `error.code`; you are not charged for failures.
+
+With billing (DocExtract Cloud, [billing.md](billing.md)): `402 insufficient_credits` carries `pages_required`
+and `pages_remaining`; `403 feature_not_in_plan` (`feature`, `plan`) answers `template=auto` without automatic
+classification and `webhook_url` without webhooks in the organization's plan. Plans may also set the
+organization's rate limits.
 
 ## Versioning
 

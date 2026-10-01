@@ -71,6 +71,6 @@ test("Free plan limits, subscribe, top up, upgrade, and pages charged per docume
   await expect(upload.getByText("Completed")).toBeVisible();
   await nav(page).getByRole("link", { name: "Billing" }).click();
   await expect(page.getByRole("cell", { name: /^Charged/ })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Reserved" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Reserved", exact: true })).toBeVisible();
   await snap(page, "billing-history");
 });
