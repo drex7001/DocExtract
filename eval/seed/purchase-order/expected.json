@@ -1,0 +1,39 @@
+{
+  "po_number": "PO-55102",
+  "order_date": "2026-09-18",
+  "delivery_date": "2026-10-02",
+  "currency": "GBP",
+  "buyer": {
+    "name": "Harbor Works Inc.",
+    "tax_id": "91-1234567",
+    "address": "22 Pier Street, Seattle"
+  },
+  "vendor": {
+    "name": "Northwind Office Furniture",
+    "tax_id": "GB 123 4567 89",
+    "address": "8 Dock Road, Bristol BS1 4ND"
+  },
+  "ship_to": "Harbor Works Warehouse, 9 Freight Way, Tacoma",
+  "payment_terms": "Net 30",
+  "line_items": [
+    {
+      "item_code": "NW-CH-01",
+      "description": "Ergonomic office chair",
+      "quantity": 6,
+      "unit": "pcs",
+      "unit_price": 189.00,
+      "amount": 1134.00
+    },
+    {
+      "item_code": "NW-DK-02",
+      "description": "Standing desk",
+      "quantity": 3,
+      "unit": "pcs",
+      "unit_price": 420.00,
+      "amount": 1260.00
+    }
+  ],
+  "subtotal": 2394.00,
+  "tax_total": 478.80,
+  "total": 2872.80
+}

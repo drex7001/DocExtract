@@ -1,0 +1,5 @@
+{
+  "description": "Purchase order with item codes, units and a delivery address, extracted with the purchase_order template.",
+  "template": "purchase_order",
+  "input_route": "text"
+}

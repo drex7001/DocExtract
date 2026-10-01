@@ -1,0 +1,30 @@
+{
+  "extract": {
+    "credit_note_number": "CN-2026-021",
+    "credit_note_date": "2026-09-25",
+    "original_invoice_number": "INV-2026-0419",
+    "reason": "Damaged goods returned",
+    "currency": "USD",
+    "vendor": {
+      "name": "Acme Supplies Ltd",
+      "tax_id": "123456789-7000",
+      "address": "12 Main St, Springfield"
+    },
+    "buyer": {
+      "name": "Example Corp",
+      "tax_id": null,
+      "address": "400 Market Street, Riverton"
+    },
+    "line_items": [
+      {
+        "description": "Returned A4 Paper 80gsm",
+        "quantity": 2,
+        "unit_price": 12.50,
+        "amount": 25.00
+      }
+    ],
+    "subtotal": 25.00,
+    "tax_total": 4.50,
+    "total": 29.50
+  }
+}
