@@ -10,6 +10,7 @@ from procrastinate import JobContext, RetryStrategy
 from sqlalchemy import text
 
 from docextract import clock, ratelimit
+from docextract.analytics import backfill as rollup_backfill
 from docextract.auth import emails
 from docextract.billing import maintenance as billing_maintenance
 from docextract.extractions import retention
@@ -232,3 +233,10 @@ async def reconcile_billing(timestamp: int) -> int:
     if not res.billing.enabled:
         return 0
     return (await res.billing.reconcile(res.db, clock.utcnow())).changed
+
+
+@procrastinate_app.periodic(cron="52 * * * *", periodic_id="backfill-rollups")
+@procrastinate_app.task(name="analytics.backfill_rollups", queue=QUEUE_MAINTENANCE, queueing_lock="backfill-rollups")
+async def backfill_rollups(timestamp: int) -> int:
+    """Fill rollup days that have none from the extractions (§15.1, `analytics/backfill.py`)."""
+    return await rollup_backfill.backfill(resources().db, clock.utcnow())

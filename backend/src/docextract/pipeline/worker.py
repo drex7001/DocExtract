@@ -377,6 +377,11 @@ def call_rows(
     ]
 
 
+def _duration_s(extraction: Extraction, now: datetime) -> float | None:
+    """Queued (upload or re-run) → finished: what the customer waited, for the p50/p95 on the overview."""
+    return (now - extraction.queued_at).total_seconds() if extraction.queued_at else None
+
+
 def _cost(run: Run) -> Decimal:
     return sum((call.cost_usd for call in run.calls), Decimal(0))
 
@@ -468,6 +473,8 @@ async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome)
                 pages=pages,
                 llm_cost_usd=cost,
                 fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
+                origin=rollups.Origin(extraction.source, extraction.api_key_id, run.template.key),
+                duration_s=_duration_s(extraction, now),
             )
             await rollups.record_extracted_fields(
                 session,
@@ -532,6 +539,12 @@ async def _finish_failed(res: WorkerResources, run: Run, code: str, message: str
                 pages=extraction.page_count or 0,
                 llm_cost_usd=cost,
                 fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
+                origin=rollups.Origin(
+                    extraction.source,
+                    extraction.api_key_id,
+                    run.template.key if run.template else extraction.template_key,
+                ),
+                duration_s=_duration_s(extraction, now),
             )
             await webhooks.enqueue_extraction_event(
                 session, res.job_queue, extraction=extraction, event="extraction.failed", now=now

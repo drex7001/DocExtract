@@ -59,6 +59,7 @@ class WebhookDelivery(UUIDv7PrimaryKey, CreatedAt, Base):
         CheckConstraint("kind IN ('endpoint', 'override', 'test')", name="kind"),
         Index("ix_webhook_deliveries_organization_id_created_at", "organization_id", "created_at"),
         Index("ix_webhook_deliveries_endpoint_id_created_at", "endpoint_id", "created_at"),
+        Index("ix_webhook_deliveries_created_at", "created_at"),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))

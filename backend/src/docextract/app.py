@@ -82,6 +82,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.rate_limiter.close()
         await app.state.billing.aclose()
         await app.state.db.dispose()
+        if getattr(app.state, "admin_db", None) is not None:  # the operator console's, opened on first use
+            await app.state.admin_db.dispose()
         shutdown_tracing()
         log.info("shutdown")
 

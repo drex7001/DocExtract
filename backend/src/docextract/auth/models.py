@@ -83,6 +83,9 @@ class UserSession(UUIDv7PrimaryKey, CreatedAt, Base):
     expires_at: Mapped[datetime]  # absolute limit; the idle limit is last_seen_at + 12 h
     ip: Mapped[str | None] = mapped_column(String(64))
     user_agent: Mapped[str | None] = mapped_column(String(512))
+    # A platform operator viewing an organization read-only (M9), until `impersonation_expires_at`.
+    impersonated_org_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("organizations.id", ondelete="SET NULL"))
+    impersonation_expires_at: Mapped[datetime | None]
 
 
 class ApiKey(UUIDv7PrimaryKey, CreatedAt, Base):

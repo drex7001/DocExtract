@@ -979,6 +979,60 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/internal/org/quality": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Quality */
+    get: operations["getQuality"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/usage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Usage Report */
+    get: operations["getUsageReport"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/usage/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export Usage
+     * @description CSV: `date, dimension, key, name, documents, pages`, one row per day and API key, template and source.
+     */
+    get: operations["exportUsage"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/internal/org/billing": {
     parameters: {
       query?: never;
@@ -1130,6 +1184,232 @@ export interface paths {
      * @description Keep the subscription after all (undo a scheduled cancellation).
      */
     post: operations["resumeSubscription"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/business": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Business */
+    get: operations["getAdminBusiness"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/operations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Operations */
+    get: operations["getAdminOperations"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/orgs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Orgs */
+    get: operations["listAdminOrgs"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/orgs/{org_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Org */
+    get: operations["getAdminOrg"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/orgs/{org_id}/impersonate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Impersonate
+     * @description View the organization's dashboard read-only from this browser for an hour (audited in its log).
+     */
+    post: operations["startImpersonation"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/impersonation": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Stop Impersonating */
+    delete: operations["stopImpersonation"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/orgs/{org_id}/credits": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Adjust Credits
+     * @description Add or take page credits (an `adjust` ledger entry, audited in the organization's log).
+     */
+    post: operations["adjustCredits"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/orgs/{org_id}/plan": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Plan
+     * @description Set the organization's plan and its overrides (audited).
+     */
+    put: operations["setOrgPlan"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/orgs/{org_id}/requeue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Requeue Org
+     * @description Process the organization's failed documents again (each as a new run; audited).
+     */
+    post: operations["requeueOrgFailures"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/requeue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Requeue All
+     * @description Every organization's failed documents (e.g. `provider_unavailable` after an outage); `failure_code` is
+     *     required here.
+     */
+    post: operations["requeueFailures"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/providers/force": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Force Provider
+     * @description The kill-switch: keep a (provider, model) breaker open — skipped in every route — until released.
+     */
+    post: operations["forceProvider"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Operator Log
+     * @description Every operator action, newest first.
+     */
+    get: operations["listOperatorLog"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1628,6 +1908,36 @@ export interface components {
        */
       tolerance: string;
     };
+    /** AdminLot */
+    AdminLot: {
+      /** Kind */
+      kind: string;
+      /** Pages */
+      pages: number;
+      /** Remaining */
+      remaining: number;
+      /** Expires At */
+      expires_at: string | null;
+      /** Note */
+      note: string | null;
+    };
+    /** AdminSubscription */
+    AdminSubscription: {
+      /** Provider */
+      provider: string;
+      /** Status */
+      status: string;
+      /** Interval */
+      interval: string;
+      /** Plan */
+      plan: string;
+      /** Scheduled Plan */
+      scheduled_plan: string | null;
+      /** Current Period End */
+      current_period_end: string | null;
+      /** Cancel At Period End */
+      cancel_at_period_end: boolean;
+    };
     /** ApiKeyOut */
     ApiKeyOut: {
       /** Id */
@@ -1702,6 +2012,11 @@ export interface components {
       /** Next Cursor */
       next_cursor: string | null;
     };
+    /** Balance */
+    Balance: {
+      /** Balance */
+      balance: number;
+    };
     /** BillingInfo */
     BillingInfo: {
       /**
@@ -1727,6 +2042,60 @@ export interface components {
        * @description Plans that can be bought here, cheapest first.
        */
       plans: components["schemas"]["PlanOut"][];
+    };
+    /** Breaker */
+    Breaker: {
+      /** Provider */
+      provider: string;
+      /** Model */
+      model: string;
+      /** State */
+      state: string;
+      /** Forced Open */
+      forced_open: boolean;
+      /** Forced Reason */
+      forced_reason: string | null;
+      /** Open Until */
+      open_until: string | null;
+      /** Last Error Class */
+      last_error_class: string | null;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /** Business */
+    Business: {
+      /** Organizations */
+      organizations: number;
+      /** By Plan */
+      by_plan: components["schemas"]["PlanCount"][];
+      /** Mrr Usd */
+      mrr_usd: string;
+      /** Active Subscriptions */
+      active_subscriptions: number;
+      /** Canceled 30D */
+      canceled_30d: number;
+      /**
+       * Churn 30D
+       * @description Canceled ÷ (active + canceled), last 30 days.
+       */
+      churn_30d: string | null;
+      /** Created 30D */
+      created_30d: number;
+      /**
+       * Converted 30D
+       * @description Of the organizations created in the last 30 days, those that subscribed.
+       */
+      converted_30d: number;
+      /** Top By Pages */
+      top_by_pages: components["schemas"]["TopOrg"][];
+      /**
+       * Margins
+       * @description Highest cost share first.
+       */
+      margins: components["schemas"]["Margin"][];
     };
     /** ChangePasswordIn */
     ChangePasswordIn: {
@@ -1895,6 +2264,19 @@ export interface components {
        */
       secret: string;
     };
+    /** CreditAdjustment */
+    CreditAdjustment: {
+      /**
+       * Pages
+       * @description Added (positive) or taken (negative) pages.
+       */
+      pages: number;
+      /**
+       * Note
+       * @description Why — shown in the organization's credit history.
+       */
+      note: string;
+    };
     /** CreditsOut */
     CreditsOut: {
       /**
@@ -1938,6 +2320,12 @@ export interface components {
       permissions: string[];
       /** @description The plan's features and limits when billing is on; null: nothing is limited. */
       plan?: components["schemas"]["EntitlementsOut"] | null;
+      /**
+       * Read Only
+       * @description A platform operator viewing the organization (read-only).
+       * @default false
+       */
+      read_only: boolean;
     };
     /** DailyCounts */
     DailyCounts: {
@@ -2357,6 +2745,24 @@ export interface components {
        */
       next_cursor: string | null;
     };
+    /** FailedDocument */
+    FailedDocument: {
+      /** Id */
+      id: string;
+      /** Failure Code */
+      failure_code: string | null;
+      /** Template */
+      template: string;
+      /** Completed At */
+      completed_at: string | null;
+    };
+    /** FailureCount */
+    FailureCount: {
+      /** Code */
+      code: string;
+      /** Count */
+      count: number;
+    };
     /** FieldDef */
     FieldDef: {
       /** Key */
@@ -2397,15 +2803,57 @@ export interface components {
       /** @description Element definition of an `array` field. */
       items?: components["schemas"]["ItemDef"] | null;
     };
+    /** FieldQuality */
+    FieldQuality: {
+      /**
+       * Path
+       * @description `vendor.name`, `line_items[].amount`.
+       */
+      path: string;
+      /**
+       * Extracted
+       * @description Results that contained the field (one per finished run).
+       */
+      extracted: number;
+      /**
+       * Corrected
+       * @description Approvals that changed it.
+       */
+      corrected: number;
+    };
     /** FileLink */
     FileLink: {
       /** Url */
       url: string;
     };
+    /** ForceOpenIn */
+    ForceOpenIn: {
+      /** Provider */
+      provider: string;
+      /** Model */
+      model: string;
+      /**
+       * Open
+       * @description True: skip this model in every route until closed again.
+       */
+      open: boolean;
+      /** Reason */
+      reason?: string | null;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /** Impersonation */
+    Impersonation: {
+      /** Slug */
+      slug: string;
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
     };
     /** InvitationOut */
     InvitationOut: {
@@ -2710,6 +3158,34 @@ export interface components {
        */
       created_at: string;
     };
+    /** Margin */
+    Margin: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+      /** Plan */
+      plan: string;
+      /**
+       * Revenue Usd
+       * @description 30 days: the plan's monthly value plus top-ups bought.
+       */
+      revenue_usd: string;
+      /** Llm Cost Usd */
+      llm_cost_usd: string;
+      /**
+       * Cost Share
+       * @description LLM cost ÷ revenue; null without revenue.
+       */
+      cost_share: string | null;
+      /**
+       * Flagged
+       * @description LLM cost above half the revenue, or any cost without revenue.
+       */
+      flagged: boolean;
+    };
     /** MemberOut */
     MemberOut: {
       /** Id */
@@ -2760,6 +3236,26 @@ export interface components {
       oidc_providers: components["schemas"]["OIDCProviderInfo"][];
       llm: components["schemas"]["LLMInfo"];
       billing: components["schemas"]["BillingInfo"];
+    };
+    /** ModelCalls */
+    ModelCalls: {
+      /** Provider */
+      provider: string;
+      /** Model */
+      model: string;
+      /** Calls */
+      calls: number;
+      /** Errors */
+      errors: number;
+      /**
+       * Fallbacks
+       * @description Calls made as a fallback (not the route's first choice).
+       */
+      fallbacks: number;
+      /** P50 Ms */
+      p50_ms: number | null;
+      /** P95 Ms */
+      p95_ms: number | null;
     };
     /**
      * MultiplyEqualsRule
@@ -2821,6 +3317,102 @@ export interface components {
       /** Fields */
       fields: string[];
     };
+    /** Operations */
+    Operations: {
+      /** Queues */
+      queues: components["schemas"]["QueueStats"][];
+      /**
+       * Jobs Per Min
+       * @description Jobs finished per minute over the last 10 minutes.
+       */
+      jobs_per_min: string;
+      /** Failures 24H */
+      failures_24h: components["schemas"]["FailureCount"][];
+      /** Breakers */
+      breakers: components["schemas"]["Breaker"][];
+      /** Llm Last Hour */
+      llm_last_hour: components["schemas"]["ModelCalls"][];
+      /**
+       * Fallback Rate 24H
+       * @description Share of successful LLM calls that were fallbacks.
+       */
+      fallback_rate_24h: string | null;
+      spend: components["schemas"]["Spend"];
+      webhooks_24h: components["schemas"]["WebhookStats"];
+    };
+    /** OperatorAction */
+    OperatorAction: {
+      /** Id */
+      id: string;
+      /** Action */
+      action: string;
+      /**
+       * Organization
+       * @description The organization's slug, if the action concerned one.
+       */
+      organization: string | null;
+      /** Operator */
+      operator: string | null;
+      /** Meta */
+      meta: {
+        [key: string]: unknown;
+      };
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /** OperatorLog */
+    OperatorLog: {
+      /** Items */
+      items: components["schemas"]["OperatorAction"][];
+      /** Next Cursor */
+      next_cursor: string | null;
+    };
+    /** OrgDetail */
+    OrgDetail: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+      /** Plan */
+      plan: string;
+      /** Members */
+      members: number;
+      /** Pages 30D */
+      pages_30d: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Plan Overrides */
+      plan_overrides: {
+        [key: string]: unknown;
+      };
+      subscription: components["schemas"]["AdminSubscription"] | null;
+      /**
+       * Billing
+       * @description The instance has billing (credits below are meaningful).
+       */
+      billing: boolean;
+      /** Balance */
+      balance: number | null;
+      /** Lots */
+      lots: components["schemas"]["AdminLot"][];
+      /** Documents 30D */
+      documents_30d: number;
+      /** Llm Cost 30D Usd */
+      llm_cost_30d_usd: string;
+      /**
+       * Failed Recently
+       * @description Failed in the last 7 days, newest first (≤ 50).
+       */
+      failed_recently: components["schemas"]["FailedDocument"][];
+    };
     /** OrgOut */
     OrgOut: {
       /** Id */
@@ -2830,6 +3422,26 @@ export interface components {
       /** Name */
       name: string;
       role: components["schemas"]["Role"];
+    };
+    /** OrgRow */
+    OrgRow: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+      /** Plan */
+      plan: string;
+      /** Members */
+      members: number;
+      /** Pages 30D */
+      pages_30d: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
     };
     /** OrgSettingsIn */
     OrgSettingsIn: {
@@ -2848,6 +3460,7 @@ export interface components {
     /** Overview */
     Overview: {
       period: components["schemas"]["PeriodUsage"];
+      processing_time: components["schemas"]["ProcessingTime"];
       /**
        * Trend
        * @description The last 30 days (UTC), oldest first, zero-filled.
@@ -2928,6 +3541,15 @@ export interface components {
        */
       interval: "month" | "year";
     };
+    /** PlanCount */
+    PlanCount: {
+      /** Plan */
+      plan: string;
+      /** Organizations */
+      organizations: number;
+      /** Mrr Usd */
+      mrr_usd: string;
+    };
     /** PlanLimitsOut */
     PlanLimitsOut: {
       /** Members */
@@ -2975,6 +3597,21 @@ export interface components {
        */
       annual: boolean;
     };
+    /** PlanOverride */
+    PlanOverride: {
+      /**
+       * Plan
+       * @description Any plan key, also ones not sold in the dashboard (Enterprise).
+       */
+      plan: string;
+      /**
+       * Overrides
+       * @description `included_pages`, `limits` (null = unlimited), `features` (replaces the plan's), `monthly_price_usd`.
+       */
+      overrides?: {
+        [key: string]: unknown;
+      };
+    };
     /** ProcessingSettings */
     ProcessingSettings: {
       /**
@@ -3004,6 +3641,19 @@ export interface components {
        * @description Template keys auto-classification may pick; null: every published template (D-035).
        */
       classify_templates: string[] | null;
+    };
+    /**
+     * ProcessingTime
+     * @description Upload (or re-run) to finished, over the period. Percentiles are the upper bound of a histogram bucket
+     *     (2, 4, … 60, 90, 120 … 3,600 s); null with `runs` > 0 means slower than an hour.
+     */
+    ProcessingTime: {
+      /** Runs */
+      runs: number;
+      /** P50 S */
+      p50_s: number | null;
+      /** P95 S */
+      p95_s: number | null;
     };
     /** ProcessingUpdate */
     ProcessingUpdate: {
@@ -3039,6 +3689,68 @@ export interface components {
       schema: {
         [key: string]: unknown;
       };
+    };
+    /** Quality */
+    Quality: {
+      /**
+       * Start
+       * Format: date
+       */
+      start: string;
+      /**
+       * End
+       * Format: date
+       */
+      end: string;
+      /**
+       * Templates
+       * @description Most corrected (relative) first.
+       */
+      templates: components["schemas"]["TemplateQuality"][];
+      /**
+       * Worst Fields
+       * @description The fields corrected most often (at least 5 extractions).
+       */
+      worst_fields: components["schemas"]["WorstField"][];
+      /**
+       * Trend
+       * @description Every day of the range, oldest first, zero-filled.
+       */
+      trend: components["schemas"]["QualityDay"][];
+    };
+    /** QualityDay */
+    QualityDay: {
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Extracted */
+      extracted: number;
+      /** Corrected */
+      corrected: number;
+    };
+    /** QueueStats */
+    QueueStats: {
+      /** Queue */
+      queue: string;
+      /**
+       * Ready
+       * @description Jobs waiting to run now.
+       */
+      ready: number;
+      /**
+       * Scheduled
+       * @description Jobs scheduled for later (retries, waits).
+       */
+      scheduled: number;
+      /** Running */
+      running: number;
+      /**
+       * Oldest Ready S
+       * @description How long the oldest ready job has waited.
+       */
+      oldest_ready_s: number | null;
     };
     /** RangeRule */
     RangeRule: {
@@ -3104,6 +3816,37 @@ export interface components {
       email: string;
       /** Password */
       password: string;
+    };
+    /** RequeueIn */
+    RequeueIn: {
+      /**
+       * Failure Code
+       * @description Only documents failed with this code.
+       */
+      failure_code?: string | null;
+      /**
+       * Since Hours
+       * @description Failed within the last N hours.
+       * @default 24
+       */
+      since_hours: number;
+      /**
+       * Limit
+       * @default 50
+       */
+      limit: number;
+    };
+    /** RequeueResult */
+    RequeueResult: {
+      /** Requeued */
+      requeued: string[];
+      /**
+       * Skipped
+       * @description `{id, reason}`: no file any more, no credits, …
+       */
+      skipped: {
+        [key: string]: string;
+      }[];
     };
     /**
      * RequiredIfRule
@@ -3271,6 +4014,21 @@ export interface components {
       user: components["schemas"]["UserOut"] | null;
       /** Csrf Token */
       csrf_token: string;
+    };
+    /** Spend */
+    Spend: {
+      /** Today Usd */
+      today_usd: string;
+      /**
+       * Average 7D Usd
+       * @description Average of the 7 days before today.
+       */
+      average_7d_usd: string;
+      /**
+       * Spike
+       * @description Today above twice the average.
+       */
+      spike: boolean;
     };
     /** SubscriptionOut */
     SubscriptionOut: {
@@ -3518,6 +4276,22 @@ export interface components {
       /** Message */
       message: string;
     };
+    /** TemplateQuality */
+    TemplateQuality: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Extracted */
+      extracted: number;
+      /** Corrected */
+      corrected: number;
+      /**
+       * Fields
+       * @description Most corrected first.
+       */
+      fields: components["schemas"]["FieldQuality"][];
+    };
     /** TemplateRef */
     TemplateRef: {
       /**
@@ -3671,6 +4445,21 @@ export interface components {
       /** Token */
       token: string;
     };
+    /** TopOrg */
+    TopOrg: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Slug */
+      slug: string;
+      /** Plan */
+      plan: string;
+      /** Documents */
+      documents: number;
+      /** Pages */
+      pages: number;
+    };
     /** TotpCodeIn */
     TotpCodeIn: {
       /** Code */
@@ -3781,6 +4570,66 @@ export interface components {
       test_pages_today: number;
       /** Test Pages Daily Limit */
       test_pages_daily_limit: number;
+    };
+    /** UsageDay */
+    UsageDay: {
+      /**
+       * Date
+       * Format: date
+       */
+      date: string;
+      /** Documents */
+      documents: number;
+      /** Pages */
+      pages: number;
+    };
+    /** UsageItem */
+    UsageItem: {
+      /**
+       * Key
+       * @description The API key's id (`key_…`; empty for dashboard uploads), template key or source.
+       */
+      key: string;
+      /** Name */
+      name: string;
+      /** Documents */
+      documents: number;
+      /** Pages */
+      pages: number;
+    };
+    /** UsageReport */
+    UsageReport: {
+      /**
+       * Start
+       * Format: date
+       */
+      start: string;
+      /**
+       * End
+       * Format: date
+       */
+      end: string;
+      /**
+       * Documents
+       * @description Processing runs finished in the range (a re-run counts again).
+       */
+      documents: number;
+      /**
+       * Pages
+       * @description Pages processed in the range (billed pages: see Billing).
+       */
+      pages: number;
+      /**
+       * Days
+       * @description Every day of the range, oldest first, zero-filled.
+       */
+      days: components["schemas"]["UsageDay"][];
+      /** By Api Key */
+      by_api_key: components["schemas"]["UsageItem"][];
+      /** By Template */
+      by_template: components["schemas"]["UsageItem"][];
+      /** By Source */
+      by_source: components["schemas"]["UsageItem"][];
     };
     /** UserOut */
     UserOut: {
@@ -4038,6 +4887,37 @@ export interface components {
       secret: string;
       /** Previous Secret Expires At */
       previous_secret_expires_at: string | null;
+    };
+    /** WebhookStats */
+    WebhookStats: {
+      /** Succeeded */
+      succeeded: number;
+      /** Failed */
+      failed: number;
+      /** Pending */
+      pending: number;
+    };
+    /** WorstField */
+    WorstField: {
+      /**
+       * Path
+       * @description `vendor.name`, `line_items[].amount`.
+       */
+      path: string;
+      /**
+       * Extracted
+       * @description Results that contained the field (one per finished run).
+       */
+      extracted: number;
+      /**
+       * Corrected
+       * @description Approvals that changed it.
+       */
+      corrected: number;
+      /** Template */
+      template: string;
+      /** Template Name */
+      template_name: string;
     };
   };
   responses: never;
@@ -6480,6 +7360,111 @@ export interface operations {
       };
     };
   };
+  getQuality: {
+    parameters: {
+      query?: {
+        /** @description The last N days (UTC), today included. */
+        days?: number;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Quality"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getUsageReport: {
+    parameters: {
+      query?: {
+        /** @description The last N days (UTC), today included. */
+        days?: number;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UsageReport"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  exportUsage: {
+    parameters: {
+      query?: {
+        /** @description The last N days (UTC), today included. */
+        days?: number;
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One row per day and API key / template / source. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "text/csv": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   getBilling: {
     parameters: {
       query?: never;
@@ -6735,6 +7720,364 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BillingOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getAdminBusiness: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Business"];
+        };
+      };
+    };
+  };
+  getAdminOperations: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Operations"];
+        };
+      };
+    };
+  };
+  listAdminOrgs: {
+    parameters: {
+      query?: {
+        /** @description Part of the name or slug, or an `org_…` id. */
+        q?: string | null;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrgRow"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getAdminOrg: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrgDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  startImpersonation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Impersonation"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  stopImpersonation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+    };
+  };
+  adjustCredits: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreditAdjustment"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Balance"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  setOrgPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanOverride"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  requeueOrgFailures: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RequeueIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RequeueResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  requeueFailures: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RequeueIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RequeueResult"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  forceProvider: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ForceOpenIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listOperatorLog: {
+    parameters: {
+      query?: {
+        cursor?: string | null;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OperatorLog"];
         };
       };
       /** @description Validation Error */
