@@ -102,9 +102,15 @@ def _check_app_role_exists(connection: Connection, app_role: str) -> None:
         )
 
 
+# Serializes concurrent `docextract migrate` runs (several pods' init containers start at once on Kubernetes): the
+# first upgrades, the others wait, then find nothing to do.
+MIGRATION_LOCK_KEY = 0x646F6378  # "docx"
+
+
 def _run(connection: Connection, config: Config, action: str) -> None:
     config.attributes["connection"] = connection
     if action == "upgrade":
+        connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK_KEY})
         _check_app_role_exists(connection, config.attributes["app_role"])
         set_aside = unknown_revisions(connection, config)
         for revision in set_aside:  # restored below, in the same transaction
@@ -128,6 +134,21 @@ async def upgrade_to_head(settings: Settings) -> None:
             await connection.run_sync(_run, alembic_config(settings), "upgrade")
     finally:
         await db.dispose()
+
+
+async def pending_heads(settings: Settings) -> frozenset[str]:
+    """Heads the database hasn't reached yet, read with the app role (pods wait on this before starting)."""
+    from docextract.db.engine import Database
+
+    config = alembic_config(settings)
+    heads = frozenset(ScriptDirectory.from_config(config).get_heads())
+    db = Database(settings.database_url, use_pool=False)
+    try:
+        async with db.engine.connect() as connection:
+            current = await connection.run_sync(current_revisions)
+    finally:
+        await db.dispose()
+    return heads - current
 
 
 async def check_models_match_schema(settings: Settings) -> None:

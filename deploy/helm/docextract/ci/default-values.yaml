@@ -1,0 +1,8 @@
+# `helm lint` / `helm template` in CI: the chart's defaults plus the secrets it can't run without.
+secrets:
+  create: true
+  values:
+    DOCEXTRACT_DATABASE_URL: postgresql+asyncpg://docextract_app:app@postgres:5432/docextract
+    DOCEXTRACT_ADMIN_DATABASE_URL: postgresql+asyncpg://docextract_admin:admin@postgres:5432/docextract
+    DOCEXTRACT_SECRET_KEY: ci-secret-key-0123456789abcdef0123456789
+    DOCEXTRACT_ENCRYPTION_MASTER_KEY: ci-master-key-0123456789abcdef0123456789

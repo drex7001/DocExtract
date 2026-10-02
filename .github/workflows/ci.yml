@@ -288,3 +288,46 @@ jobs:
           persist-credentials: false
       - name: Smoke test the dev stack
         run: bash scripts/smoke-compose.sh
+
+  helm:
+    name: Helm chart (lint, schema, kind install)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: v3.19.0
+      - name: helm lint
+        run: |
+          for values in deploy/helm/docextract/ci/default-values.yaml deploy/helm/docextract/ci/full-values.yaml; do
+            helm lint deploy/helm/docextract -f "$values" --strict
+          done
+      - name: Rendered manifests against the Kubernetes and CRD schemas (kubeconform)
+        run: |
+          mkdir -p "$RUNNER_TEMP/manifests"
+          for name in default full; do
+            helm template dx deploy/helm/docextract -f "deploy/helm/docextract/ci/$name-values.yaml" \
+              > "$RUNNER_TEMP/manifests/$name.yaml"
+          done
+          docker run --rm -v "$RUNNER_TEMP/manifests:/m:ro" \
+            ghcr.io/yannh/kubeconform:v0.8.0-alpine@sha256:6b90a5f23d846140ce0194fe050b1995e546eba938f3a6bf10c039dd5e24588f \
+            -strict -summary -kubernetes-version 1.31.0 -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            /m/default.yaml /m/full.yaml
+      - uses: helm/kind-action@06c1ae10762d3b9c1644e7fe69596ae519e015a2 # v1.15.0
+        with:
+          install_only: true
+      - name: Install on kind (migrate, roll out, readyz, doctor, upgrade)
+        run: bash scripts/smoke-helm.sh
+
+  caddy:
+    name: Self-host stack behind Caddy (automatic HTTPS)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Smoke test the caddy profile
+        run: bash scripts/smoke-caddy.sh

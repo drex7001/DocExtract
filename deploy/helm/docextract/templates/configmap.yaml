@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "docextract.fullname" . }}
+  labels:
+    {{- include "docextract.labels" . | nindent 4 }}
+data:
+  DOCEXTRACT_DEPLOYMENT_MODE: {{ .Values.config.deploymentMode | quote }}
+  DOCEXTRACT_PUBLIC_BASE_URL: {{ .Values.config.publicBaseUrl | quote }}
+  DOCEXTRACT_STORAGE_URL: {{ .Values.config.storageUrl | default "file:///data" | quote }}
+  {{- with .Values.config.storagePublicEndpoint }}
+  DOCEXTRACT_STORAGE_PUBLIC_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  DOCEXTRACT_EMAIL_BACKEND: {{ .Values.config.emailBackend | quote }}
+  {{- with .Values.config.emailFrom }}
+  DOCEXTRACT_EMAIL_FROM: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.smtpHost }}
+  DOCEXTRACT_SMTP_HOST: {{ . | quote }}
+  {{- end }}
+  DOCEXTRACT_SMTP_PORT: {{ .Values.config.smtpPort | quote }}
+  DOCEXTRACT_SMTP_SECURITY: {{ .Values.config.smtpSecurity | quote }}
+  DOCEXTRACT_RATE_LIMIT_BACKEND: {{ .Values.config.rateLimitBackend | quote }}
+  DOCEXTRACT_BILLING_PROVIDER: {{ .Values.config.billingProvider | quote }}
+  DOCEXTRACT_PIPELINE_ORG_CONCURRENCY: {{ .Values.config.pipelineOrgConcurrency | quote }}
+  DOCEXTRACT_FORWARDED_ALLOW_IPS: {{ .Values.config.forwardedAllowIps | quote }}
+  DOCEXTRACT_LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  {{- with .Values.config.metricsPort }}
+  DOCEXTRACT_METRICS_PORT: {{ . | quote }}
+  {{- end }}
+  {{- if .Values.llmRouting }}
+  DOCEXTRACT_LLM_ROUTING_FILE: /config/llm.yaml
+  {{- end }}
+  {{- range $name, $value := .Values.config.extraEnv }}
+  {{ $name }}: {{ $value | quote }}
+  {{- end }}
+{{- if .Values.llmRouting }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "docextract.fullname" . }}-llm
+  labels:
+    {{- include "docextract.labels" . | nindent 4 }}
+data:
+  llm.yaml: |
+    {{- .Values.llmRouting | nindent 4 }}
+{{- end }}

@@ -1,0 +1,156 @@
+# DocExtract on Kubernetes (docs-site/self-hosting.md → Kubernetes). External PostgreSQL 16+ and object storage are
+# required for more than one replica: point `config.storageUrl` at S3 / GCS / Azure (or an S3-compatible service).
+
+image:
+  repository: ghcr.io/drex7001/docextract
+  tag: ""  # default: the chart's appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Plain settings → a ConfigMap of DOCEXTRACT_* variables (docs-site/self-hosting.md lists them all).
+config:
+  publicBaseUrl: https://docextract.example.com
+  deploymentMode: selfhost
+  # s3://bucket/prefix | gs://bucket/prefix | az://container/prefix. Empty: file:///data on `persistence` (one
+  # replica per role only, or a ReadWriteMany volume).
+  storageUrl: ""
+  storagePublicEndpoint: ""
+  emailBackend: console  # smtp | ses | console
+  emailFrom: ""
+  smtpHost: ""
+  smtpPort: 587
+  smtpSecurity: starttls
+  rateLimitBackend: postgres  # valkey: set DOCEXTRACT_VALKEY_URL in the secret
+  billingProvider: none
+  pipelineOrgConcurrency: 10
+  # Trusted proxies for X-Forwarded-*: the ingress controller's pods (cluster-internal addresses).
+  forwardedAllowIps: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  logLevel: INFO
+  metricsPort: 9100  # Prometheus /metrics on every pod (port `metrics`); null to turn off
+  extraEnv: {}  # more DOCEXTRACT_* (or OTEL_*) plain values
+
+# Secret settings: DOCEXTRACT_DATABASE_URL (app role), DOCEXTRACT_ADMIN_DATABASE_URL (docextract_admin),
+# DOCEXTRACT_SECRET_KEY, DOCEXTRACT_ENCRYPTION_MASTER_KEY and, as needed, provider keys, SMTP password, licence key,
+# storage options (DOCEXTRACT_STORAGE_OPTIONS_JSON), Valkey URL…
+secrets:
+  # Use your own Secret (recommended: sealed-secrets, external-secrets, SOPS…) holding those keys.
+  existingSecret: ""
+  # Or let the chart create one from `values` (convenient for trials; the values end up in Helm's release data).
+  create: false
+  values: {}
+
+# Your own llm.yaml (routes, providers, policy), mounted at /config/llm.yaml; empty: the default shipped in the image.
+llmRouting: ""
+
+api:
+  replicas: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {memory: 1Gi}
+  pdb:
+    enabled: true
+    minAvailable: 1
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+worker:
+  replicas: 1
+  concurrency: 4
+  queues: []  # default: extract, webhooks, email
+  # Workers finish in-flight jobs for up to 120 s on SIGTERM (ARCHITECTURE.md §12).
+  terminationGracePeriodSeconds: 130
+  resources:
+    requests: {cpu: 500m, memory: 1Gi}
+    limits: {memory: 2Gi}
+  # Scale on queue depth with KEDA's PostgreSQL scaler (D-018). Needs KEDA installed and a libpq connection string
+  # (postgresql://docextract_app:…@host:5432/docextract?sslmode=require) under `connectionSecret`.
+  keda:
+    enabled: false
+    minReplicaCount: 1
+    maxReplicaCount: 10
+    pollingInterval: 15
+    cooldownPeriod: 300
+    jobsPerReplica: 8
+    connectionSecret:
+      name: ""  # default: the chart's secret
+      key: DOCEXTRACT_KEDA_CONNECTION
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+scheduler:
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# The API pods run `docextract migrate` in an init container before they start (concurrent pods take turns on an
+# advisory lock); workers and the scheduler wait until the database is at the code's migrations. `false`: migrate
+# yourself (`kubectl exec … docextract migrate`); every pod then waits.
+migrate:
+  enabled: true
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # proxy-body-size for uploads (20 MB + multipart) — e.g. nginx.ingress.kubernetes.io/proxy-body-size: 25m
+  hosts:
+    - host: docextract.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Local storage (file:///data) when `config.storageUrl` is empty.
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+  size: 20Gi
+
+# A Prometheus Operator PodMonitor for the `metrics` port of every pod.
+podMonitor:
+  enabled: false
+  interval: 30s
+  labels: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}  # e.g. IRSA / workload identity for object storage
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]

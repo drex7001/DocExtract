@@ -1,0 +1,12 @@
+apiVersion: v2
+name: docextract
+description: DocExtract — documents to validated JSON. API, workers and scheduler on Kubernetes (ARCHITECTURE.md §3.2).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/drex7001/DocExtract
+sources:
+  - https://github.com/drex7001/DocExtract
+keywords: [documents, extraction, invoices, llm]
+maintainers:
+  - name: DocExtract authors
