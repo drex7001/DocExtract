@@ -24,6 +24,10 @@ env:
   DOCEXTRACT_TEST_S3_ENDPOINT: http://127.0.0.1:58333
   DOCEXTRACT_TEST_VALKEY_URL: redis://127.0.0.1:56379/0
   SEAWEEDFS_IMAGE: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+  # TLS-only PostgreSQL for test_db_tls.py (test certificates in deploy/postgres/test-tls/), started with `docker run`
+  # because service containers can't take a command.
+  POSTGRES_IMAGE: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+  DOCEXTRACT_TEST_PG_TLS_PORT: "55433"
 
 jobs:
   backend:
@@ -56,6 +60,8 @@ jobs:
             sleep 1
           done
           docker logs s3-test; exit 1
+      - name: Start the TLS-only PostgreSQL (database TLS tests)
+        run: bash scripts/start-tls-postgres.sh
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: ${{ env.UV_VERSION }}
@@ -117,6 +123,8 @@ jobs:
             sleep 1
           done
           docker logs s3-test; exit 1
+      - name: Start the TLS-only PostgreSQL (database TLS tests)
+        run: bash scripts/start-tls-postgres.sh
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: ${{ env.UV_VERSION }}

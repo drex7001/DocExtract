@@ -155,6 +155,43 @@ def migrate(check: bool) -> None:
             click.echo(f"Plans {label}: {', '.join(keys)}")
 
 
+@main.command("bootstrap-db")
+@click.option("--maintenance-db", default="postgres", show_default=True, help="Database the master user connects to.")
+def bootstrap_db(maintenance_db: str) -> None:
+    """Create the admin and app roles and the database as a managed PostgreSQL's master user (RDS, Cloud SQL, Azure).
+
+    Roles, passwords and the database come from DOCEXTRACT_ADMIN_DATABASE_URL and DOCEXTRACT_DATABASE_URL; the master
+    user from DOCEXTRACT_BOOTSTRAP_USER and DOCEXTRACT_BOOTSTRAP_PASSWORD (prompted when unset). Safe to run again:
+    roles get the URLs' passwords, the database keeps its data. Then run `docextract migrate`.
+    """
+    from docextract.db.bootstrap import BootstrapError, bootstrap_database
+
+    settings = _load_settings()
+    password = settings.bootstrap_password.get_secret_value() if settings.bootstrap_password else None
+    if password is None:
+        if not sys.stdin.isatty():
+            click.echo("Set DOCEXTRACT_BOOTSTRAP_PASSWORD (the master user's password).", err=True)
+            sys.exit(2)
+        password = click.prompt(f"Password of {settings.bootstrap_user}", hide_input=True)
+    try:
+        report = asyncio.run(
+            bootstrap_database(
+                settings,
+                master_user=settings.bootstrap_user,
+                master_password=password,
+                maintenance_db=maintenance_db,
+            )
+        )
+    except (MissingSettingError, BootstrapError) as exc:
+        click.echo(str(exc), err=True)
+        sys.exit(1)
+    for item in report.created:
+        click.echo(f"Created {item}")
+    for item in report.updated:
+        click.echo(f"Role {item} exists: password set from its URL")
+    click.echo(f"Database {report.database} is ready. Next: docextract migrate")
+
+
 @main.command()
 @click.option("--json", "as_json", is_flag=True, help="Machine-readable output.")
 def doctor(as_json: bool) -> None:

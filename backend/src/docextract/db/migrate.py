@@ -142,7 +142,7 @@ async def pending_heads(settings: Settings) -> frozenset[str]:
 
     config = alembic_config(settings)
     heads = frozenset(ScriptDirectory.from_config(config).get_heads())
-    db = Database(settings.database_url, use_pool=False)
+    db = Database(settings.database_url, use_pool=False, ca_pem=settings.database_ca_cert_pem)
     try:
         async with db.engine.connect() as connection:
             current = await connection.run_sync(current_revisions)

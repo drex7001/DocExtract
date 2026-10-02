@@ -37,10 +37,11 @@ def _normalize_asyncpg_url(url: str) -> str:
     raise ValueError("must be a PostgreSQL URL (postgresql+asyncpg://user:password@host:5432/db)")
 
 
-def psycopg_conninfo(url: str) -> str:
-    """Convert a SQLAlchemy asyncpg URL into a libpq URI for psycopg (Procrastinate's connector)."""
-    parts = urlsplit(url)
-    return urlunsplit(("postgresql", parts.netloc, parts.path, parts.query, parts.fragment))
+def psycopg_conninfo(url: str, ca_pem: str | None = None) -> str:
+    """Convert a SQLAlchemy asyncpg URL into a libpq URI for psycopg (Procrastinate's connector), TLS included."""
+    from docextract.db.tls import libpq_conninfo
+
+    return libpq_conninfo(url, ca_pem)
 
 
 def url_username(url: str) -> str:
@@ -70,6 +71,12 @@ class Settings(BaseSettings):
     database_url: str
     # docextract_admin: owns tables, BYPASSRLS. Used by migrations, doctor, scheduler cross-tenant jobs.
     admin_database_url: str | None = None
+    # Root certificate(s) for `sslmode=verify-full` / `verify-ca` when the URLs name no `sslrootcert` file: the PEM
+    # itself (an ECS task can't mount a file; RDS signs with its own certificate authorities).
+    database_ca_cert_pem: str | None = None
+    # The managed PostgreSQL's master user, only for `docextract bootstrap-db` (creates the two roles and the database).
+    bootstrap_user: str = "postgres"
+    bootstrap_password: SecretStr | None = None
     db_pool_size: int = Field(default=10, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
 
@@ -168,6 +175,22 @@ class Settings(BaseSettings):
     @classmethod
     def _asyncpg_url(cls, value: str | None) -> str | None:
         return None if value is None else _normalize_asyncpg_url(value)
+
+    @field_validator("database_url", "admin_database_url", mode="after")
+    @classmethod
+    def _tls_parameters(cls, value: str | None) -> str | None:
+        if value is not None:
+            from docextract.db.tls import tls_params
+
+            tls_params(value)  # raises on an unknown sslmode
+        return value
+
+    @field_validator("database_ca_cert_pem")
+    @classmethod
+    def _pem(cls, value: str | None) -> str | None:
+        if value is not None and "-----BEGIN CERTIFICATE-----" not in value:
+            raise ValueError("must be PEM text (-----BEGIN CERTIFICATE----- …), not a file path")
+        return value
 
     @field_validator("storage_url")
     @classmethod

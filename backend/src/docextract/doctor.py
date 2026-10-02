@@ -210,7 +210,7 @@ async def check_admin_role(ctx: DoctorContext) -> CheckResult:
     if not ctx.passed("migrations") or ctx.admin_engine is None:
         return _skip(name, "migrations are not current")
     async with ctx.admin_engine.connect() as connection:
-        bypass = (
+        bypass: bool = (
             await connection.execute(text("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname = current_user"))
         ).scalar_one()
         blocked: list[str] = list((await connection.execute(text(ADMIN_BLOCKED_TABLES_SQL))).scalars())
@@ -473,8 +473,11 @@ BUILTIN_CHECKS: list[Check] = [
 
 
 async def run_doctor(settings: Settings, registry: PluginRegistry) -> list[CheckResult]:
-    app_db = Database(settings.database_url, use_pool=False)
-    admin_db = Database(settings.admin_database_url, use_pool=False) if settings.admin_database_url else None
+    ca_pem = settings.database_ca_cert_pem
+    app_db = Database(settings.database_url, use_pool=False, ca_pem=ca_pem)
+    admin_db = (
+        Database(settings.admin_database_url, use_pool=False, ca_pem=ca_pem) if settings.admin_database_url else None
+    )
     ctx = DoctorContext(settings, registry, app_db.engine, admin_db.engine if admin_db else None)
     try:
         for check in [*BUILTIN_CHECKS, *registry.doctor_checks]:
