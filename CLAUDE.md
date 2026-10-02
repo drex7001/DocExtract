@@ -42,7 +42,7 @@ Before adding a dependency: check its licence and add it to `docs-site/licences.
 backend/                     # uv workspace member: package `docextract` (AGPL-3.0)
   src/docextract/
     app.py                   # FastAPI factory (create_app)
-    cli.py                   # docextract api|worker|scheduler|all|migrate|create-admin|doctor|eval
+    cli.py                   # docextract api|worker|scheduler|all|migrate [--check]|create-admin|doctor|eval
     config.py                # Settings (pydantic-settings, env prefix DOCEXTRACT_)
     doctor.py                # doctor checks registry + built-in checks
     errors.py                # APIError + Appendix A.2 error envelope handlers
@@ -52,7 +52,9 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     middleware.py            # request id, security headers, access log (pure ASGI)
     requestctx.py            # request-id context var
     responses.py             # DecimalJSONResponse
-    plugins.py               # docextract.plugins entry-point loader + PluginRegistry
+    plugins.py               # docextract.plugins entry-point loader + PluginRegistry (routers, internal routers,
+                             #   migrations, models, login guards, doctor checks, billing providers, the edition)
+    edition.py               # community / enterprise / cloud; which ee/ features are on (licence state, grace)
     spa.py                   # serves the built SPA (frontend/dist) in production mode
     openapi_export.py        # writes openapi/public.json + openapi/internal.json
     pdf.py                   # PDFium access behind the process-wide lock (the pipeline renders under it too)
@@ -82,6 +84,10 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
                              #   (business, operations; admin-role reads), tools (impersonation, credits, plan
                              #   overrides, re-queue, kill-switch, operator log; app-role writes, audited)
     observability/           # metrics (Prometheus, own listener), tracing (OpenTelemetry)
+    storage/ (M10)           # byo (validation, SSRF guard, StoreResolver: every document's store, /files/byo links),
+                             #   models (storage_configs), settings_routes (/api/internal/org/storage)
+    llm/ (M10)               # byo (OrgKeyring: organizations' own keys → Router.for_org), credential_routes
+                             #   (/api/internal/org/llm-keys), models.LlmCredential
     webhooks/                # models, service (events → deliveries), delivery (task), sender + ssrf (the only
                              #   outbound HTTP to customer URLs), signing, routes (/api/internal/org/webhooks)
     billing/                 # plans (plans.yaml → `plans` at migrate), entitlements (403 feature_not_in_plan /
@@ -91,11 +97,17 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
                              #   maintenance (sweep, ledger check), internal_routes (/api/internal/org/billing),
                              #   provider_routes (/billing/webhooks/<provider>, fake pages), routes (/v1/usage)
     static/scalar/           # vendored Scalar bundle (scripts/vendor-scalar.sh)
-    auth/ orgs/ email/       # orgs/settings_routes: processing + retention settings
+    auth/ orgs/ email/       # orgs/settings_routes: processing + retention settings; orgs/roles (custom roles: list,
+                             #   resolve, grant rules), orgs/security_routes (require 2FA); auth/guards (login guards)
   migrations/                # Alembic (forward-only; revision ids 0001, 0002, …)
   tests/
 ee/                          # uv workspace member: package `docextract_ee` (LICENSE-EE); billing_paddle/ (Paddle
-                             #   client, webhook verification, checkout page; registered in cloud mode)
+                             #   client, webhook verification, checkout page; registered in cloud mode); licensing/
+                             #   (Ed25519 keys: token, keys, status + doctor check, console route, `python -m` tool);
+                             #   models.py + migrations/versions/ee_NNNN (the `ee` Alembic branch); deps (feature_org);
+                             #   domains/ (verified domains), sso_saml/ (protocol on signxml, routes, enforcement guard),
+                             #   scim/ (service, /scim/v2 routes, manage_routes), audit_export/, roles/ (custom role
+                             #   CRUD), provisioning.py (accounts + memberships from the IdP)
 frontend/                    # React SPA (Vite); build output frontend/dist served by FastAPI; e2e/ (Playwright)
 templates/                   # builtin/<key>.json, template.schema.json (meta-schema), rule_tests.json (vectors)
 openapi/                     # public.json (public API snapshot), internal.json (dashboard client)
@@ -103,16 +115,20 @@ eval/                        # seed/ (canned Fake answers) + benchmark/ (shared 
                              # golden/ (real / unverified-licence documents): gitignored — see eval/README.md
 deploy/                      # docker-compose.yml (self-host), docker-compose.dev.yml (dev overlay),
                              # docker-compose.s3.yml (SeaweedFS overlay for either), docker-compose.test.yml
-                             # (test Postgres + SeaweedFS + Valkey + `tests`), postgres/init, .env.example, helm/, terraform/
-docs-site/                   # product docs (Markdown), licences.md
+                             # (test Postgres + SeaweedFS + Valkey + `tests`), postgres/init, .env.example, caddy/
+                             # (Caddyfile of the `caddy` profile), helm/docextract (chart; ci/ values + smoke Postgres),
+                             # grafana/docextract.json, terraform/
+docs-site/                   # product docs (Markdown): self-hosting, upgrading, licensing, sso, scim, …, licences.md
 scripts/                     # strip-ee.sh, test-community.sh, check_licences.py, check_coverage.py,
-                             # smoke-image.sh, smoke-compose.sh, e2e-server.sh, vendor-scalar.sh, make_seed_fixtures.py,
+                             # smoke-image.sh, smoke-compose.sh, smoke-caddy.sh, smoke-helm.sh, e2e-server.sh,
+                             # e2e-enterprise.py + e2e-saml-idp.py (Playwright SSO), vendor-scalar.sh, make_seed_fixtures.py,
                              # build_eval_dataset.py, build_image_eval_cases.py, verify_eval_dataset.py,
                              # fetch_eval_receipts.sh (+ normalize_sroie_dates.py)
 .github/                     # workflows/ci.yml, workflows/api-contract.yml (oasdiff; SHA-pinned actions),
                              # dependabot.yml (3-day cooldown)
 compose.yaml                 # dev stack = deploy/docker-compose.yml + deploy/docker-compose.dev.yml
 Dockerfile                   # one image; targets: runtime (default), dev
+SECURITY.md CONTRIBUTING.md CHANGELOG.md CLA.md TRADEMARK.md   # CLA / TRADEMARK: placeholders pending legal review
 ```
 
 ## Commands
@@ -142,6 +158,8 @@ make openapi          # regenerate openapi/*.json, templates/template.schema.jso
 make api-diff         # oasdiff breaking-change check of openapi/public.json vs origin/master (as CI does)
 make migrate          # docextract migrate against the dev database
 make smoke            # docker compose up from scratch, check API + Vite proxy, tear down
+bash scripts/smoke-caddy.sh   # the self-host stack behind the `caddy` profile (HTTPS on 127.0.0.1:8443)
+bash scripts/smoke-helm.sh    # the Helm chart on a throwaway kind cluster (needs kind, helm, kubectl)
 make audit            # uv lock --check, pip-audit, npm audit --omit=dev, licence list check
 ```
 
@@ -153,6 +171,8 @@ uv run docextract doctor                        # config / DB / migrations / RLS
 uv run docextract create-admin --email a@b.c --org-name Ops   # verified platform admin (+ org); password prompted
 docker compose exec app docextract create-admin --demo       # demo org, owner@example.com / password, live key
 uv run docextract rotate-keys [--dry-run]       # re-wrap stored secrets after changing ENCRYPTION_MASTER_KEY
+uv run docextract migrate --check               # exit 1 until the database is at every branch's head (app role)
+uv run python -m docextract_ee.licensing keygen|issue|inspect   # Enterprise licence keys (docs-site/licensing.md)
 uv run ruff check . && uv run mypy              # lint + types (mypy config in pyproject.toml)
 cd frontend && npm run dev | npm test | npm run lint | npm run typecheck | npm run gen:api | npm run test:e2e
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d   # self-host production stack
@@ -186,7 +206,13 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
 - Settings only via `docextract.config.get_settings()`; every env var is prefixed `DOCEXTRACT_`
   (including variables interpolated into `llm.yaml`).
 - Core never imports `docextract_ee` (ruff `TID251` + `test_core_never_imports_ee`). `ee/` plugs in
-  through `docextract.plugins` entry points calling `register(registry: PluginRegistry)`.
+  through `docextract.plugins` entry points calling `register(registry: PluginRegistry)`. Its routes are always
+  registered (dashboard ones with `add_internal_router`: under `/api/internal`, CSRF, exported to internal.json) and
+  check their feature per request (`docextract_ee.deps.feature_org`); ee features (`sso`, `scim`, `audit_export`,
+  `custom_roles`) need the edition (`docextract.edition`: cloud, or a licence) *and* the plan — `Entitlements.has` /
+  `.require` check both. Its tables live in the `ee` Alembic branch (`ee_NNNN`, independent of core; `migrate` runs core
+  first). App-level tests of ee features are `backend/tests/test_ee_*.py` (`pytest.importorskip("docextract_ee")`
+  first); the `enterprise` fixture / `use_edition()` set the edition.
 - Tenant data is only touched inside `tenant_session(db, org_id)` / `scoped_session(db, org_id=…,
   user_id=…)` (sets `app.org_id` / `app.user_id` with `set_config(..., true)` in the transaction);
   internal routes use `OrgContext.session()`. The admin engine (BYPASSRLS role) is used only by
@@ -196,16 +222,24 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   `create_lookup_function()` (SECURITY DEFINER, ids only). `test_every_tenant_table_has_rls` and
   `docextract doctor` enforce RLS on both kinds.
 - Internal routes: session cookie auth (`CurrentUser`), org from `X-DocExtract-Org` via
-  `require_permission(Permission.X)` (matrix in `auth/permissions.py`, D-024); the CSRF dependency
+  `require_permission(Permission.X)` (matrix in `auth/permissions.py`, D-024; `OrgContext.can()` also resolves custom
+  roles; granting a role goes through `orgs.roles.resolve_grant` / `can_grant`: nobody hands out a permission they
+  don't hold; organizations requiring 2FA refuse members without it unless `allow_without_two_factor`); the CSRF dependency
   sits on the whole internal router. Public `/v1` routes use `require_scope("…", bucket=…)` (API key +
   per-org rate-limit bucket `default`/`upload`/`poll`; `RateLimit-*` headers come from middleware).
 - `/v1` handlers that return data build the body themselves and return `DecimalJSONResponse` (money in
   `data` is exact); the Pydantic models in `extractions/schemas.py` only document the contract. The
   public contract is `openapi/public.json`: additive changes only (CI `api-contract`, `make api-diff`).
-- Storage: only through `BlobStore` (`app.state.blob_store`, `resources().blob_store`); keys from
-  `storage/keys.py`; originals get `content_disposition="attachment"`; storage failures are
-  `StorageUnavailableError` → 503 `storage_unavailable`. PDFium only under `docextract.pdf.PDFIUM_LOCK`.
-- LLM calls only through `Router.run(purpose, request, accept, budget)` (`resources().llm.router`): adapters
+- Storage: only through `BlobStore`; keys from `storage/keys.py`; originals get `content_disposition="attachment"`;
+  storage failures are `StorageUnavailableError` → 503 `storage_unavailable`. A document's files live in the store it
+  was written to (`extractions.storage_config_id`: NULL = the platform's, else the organization's own bucket): get it
+  with `StoreResolver.get(session, config_id)` (`app.state.stores`, `resources().stores`) inside the organization's
+  transaction, new uploads with `for_uploads`, browser links with `stores.signed_url(...)` (BYO objects stream through
+  `/files/byo/<token>`). `blob_store` alone is only for platform-store work (health, the orphan sweep). PDFium only
+  under `docextract.pdf.PDFIUM_LOCK`.
+- LLM calls only through `Router.run(purpose, request, accept, budget)` — for an organization's documents the router
+  from `resources().byo_llm.router(session, org_id, ent)` (its own keys, M10; `CallRecord.byo` → `llm_calls.byo`,
+  `usage_daily.byo_llm_cost_usd`; platform spend = `llm_cost_usd − byo_llm_cost_usd`): adapters
   never retry (SDK `max_retries=0`), raise the `llm/base.py` error taxonomy (`retryable` / `unavailable`), and
   receive the *portable* schema (they translate it). Model output is parsed with `jsonutil.loads` (Decimal) —
   never from SDK objects that went through float. Prompts are files `pipeline/prompts/<name>_NNN.md` with
@@ -237,6 +271,9 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   returns a `read_only` `OrgContext`, and `require_permission` refuses unsafe methods for it.
 - Secrets at rest: `Keyring.encrypt(value, context="<table>.<column>:<row id>")`; register the
   column in `security/envelope.py` `ENCRYPTED_COLUMNS` so `rotate-keys` re-wraps it.
+- Identity providers (ee/, D-041): SAML and SCIM act only on email addresses of the organization's verified domains
+  (`domains.service`); accounts and memberships they create go through `docextract_ee.provisioning`; password and OIDC
+  sign-ins pass the plugins' login guards (`auth/guards.check_login`) after the credentials check out.
 - Emails: enqueue an `email` queue task that mints any link token itself; tokens go in the URL
   fragment (`#token=`), never in job args, logs or query strings.
 - Time: call `docextract.clock.utcnow()` (tests freeze it).
@@ -292,7 +329,7 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-018 | M8/M10: core Alembic owns every §7 table (billing included; ledger + entitlements live in core `billing/`), `ee/` ships its own Alembic branch via the plugin entry point; `ee/` is installed in the single image and activated only by cloud mode or a valid licence key, `--build-arg EDITION=community` strips it; SES via its SMTP endpoint (`EMAIL_BACKEND=ses` ≡ smtp); Free plan's 50 pages granted monthly by a scheduler task on the org's signup anniversary; LICENSE-EE / CLA.md / TRADEMARK.md are placeholders marked "requires legal review"; worker autoscaling via an optional KEDA PostgreSQL scaler. (Q34, Q35, Q36-SES, Q37–Q39) |
 | D-019 | Interpretations: §7 is the minimum column set (timestamps, token hashes, and the tables the spec mentions but §7 omits — `provider_health`, `org_credit_locks`, rate-limit and idempotency tables — are added); RLS uses `app_current_org_id()` = `NULLIF(current_setting('app.org_id', true), '')::uuid` so an unset org sees no rows; claim query is `WHERE id = :id AND (status='queued' OR (status='processing' AND started_at < now() - interval '15 minutes'))`; FastAPI's default 422 → 400 `invalid_request`; `meta.schema_version` is a constant response-format version; `TELEMETRY_ENABLED` is a no-op until an endpoint is chosen; model IDs/prices are looked up from provider docs in M4. |
 | D-020 | Risk mitigations: verify BYPASSRLS on managed Postgres in M11 (fallback: ownership bypass without FORCE on admin-only paths); process-wide lock around all pdfium calls; private-use/control chars count as non-printable in the text-layer check; SeaweedFS runs via a `docker run` step in CI; orphan-blob cleanup (pre-generated key, delete on failure, periodic sweep); `/tmp` is a writable tmpfs under the read-only root FS. |
-| D-021 | **Open** (ask at the milestone): ~~which plan gets BYO storage~~ (Scale + Enterprise, D-037); ~~audit-log export and custom roles~~ (both in M10, D-041); where KMS support lives (core optional extra vs `ee/`) (Q36). |
+| D-021 | **Open** (ask at the milestone): ~~which plan gets BYO storage~~ (Scale + Enterprise, D-037); ~~audit-log export and custom roles~~ (both in M10, D-041); where KMS support lives (core optional extra vs `ee/`) (Q36) — M11. |
 | D-022 | M1 build choices (1/2): hatchling build backend for workspace members; `.python-version` = 3.12; Node 24 LTS in Docker/CI (local Node ≥ 22 works); Tailwind v4; Postgres 16 in CI/Compose (the minimum supported); base images pinned by digest; `all` role runs the Procrastinate worker (all queues, incl. periodic tasks) inside the API process lifespan so uvicorn owns signals and hot reload; `worker`/`scheduler` run standalone Procrastinate workers (scheduler = `maintenance` queue + admin DB access). |
 | D-023 | M1 build choices (2/2): **TypeScript 5.9** (typescript-eslint supports < 6.1 and openapi-typescript needs 5.x; TS 7 later); SQLAlchemy **2.1** (current 2.x line, same 2.0-style async API); FastAPI ≥ 0.141 keeps included routers nested, so OpenAPI export walks `fastapi.routing.iter_route_contexts`; Procrastinate's `with_connector` copy breaks periodic tasks, so `open_queue()` opens the one module-level app on its own psycopg pool; the SPA is Starlette's router *default* handler (real routes keep 405s, backend prefixes keep JSON 404s); dev Postgres published on 5433 to avoid local 5432 clashes; Dockerfile `APT_CHECK_DATE` build arg (default strict) for hosts with a skewed clock. |
 | D-024 | M2: **role → permission matrix approved as proposed** (source of truth `backend/src/docextract/auth/permissions.py`, mirrored in `docs-site/roles.md`); **signup is open on every instance** (no signup-mode setting); npm **`qrcode`** renders 2FA QR codes. Interpretations: login is blocked until the email is verified (accepting an invitation or an IdP-verified email counts); 10 single-use TOTP recovery codes; `ENCRYPTION_MASTER_KEY` is required; `docextract rotate-keys` re-wraps data keys, old keys listed in `DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS`; internal routes take the org slug in `X-DocExtract-Org`; email tokens travel in the URL fragment and are generated inside the email task (never stored in plaintext, never in job args); email goes through the `email` queue; the Postgres rate limiter is pulled into M2 for login throttling (M3 adds `/v1` limits + Valkey); user-level audit rows (no org) are insert-only for the app role; accepting an invitation requires the signed-in email to match; Microsoft's `email` claim counts as verified only with `xms_edov`; API keys belong to the org; a user with no org is sent to onboarding to create one (registration creates no org). |
@@ -313,3 +350,4 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-039 | M9 (approved 2026-10-02): **operator actions on an organization are audited in its own audit log** (its owners and admins see impersonation, credit adjustments, plan changes and re-queues, with the operator's email in `meta`) **and listed in the console's operator log** (every `operator.*` entry; the kill-switch, which concerns no organization, only there). |
 | D-040 | M9 build notes. Rollups: `usage_breakdown_daily` (per day × `api_key` / `template` / `source`, key `""` for no API key; template tests are source `template_test`) and `processing_times_daily` (queued → finished histogram, buckets 2 s … 3,600 s, Python `bisect_right` = Postgres `width_bucket`; percentiles are bucket upper bounds, null past an hour), both backfilled at migration 0009 from each extraction's latest run; the hourly backfill (:52) fills (organization, day) pairs with finished documents and no rollup row (SECURITY DEFINER `rollup_gaps`, last 35 days) and never changes existing rows. Quality = `field_corrections` grouped by template key (all versions), field rate = corrected ÷ extracted, worst fields need ≥ 5 extractions. Usage pages are processed pages (failed runs count 0), not billed pages. Operator console: platform admins only (404 otherwise); cross-tenant reads with the admin role (the API process needs `DOCEXTRACT_ADMIN_DATABASE_URL`, 503 without); MRR = monthly price, annual ÷ 12, operator-set plans at `monthly_price_usd`; churn = canceled 30 d ÷ (active + canceled); "trial → paid" = Free organizations created in 30 days that subscribed (no trials exist); margin flags cost > 50 % of revenue or cost without revenue; spend spike = today > 2 × the previous 7 days' average; jobs/min from `procrastinate_events`. Tools: impersonation = `sessions.impersonated_org_id` for 1 h (a read-only `OrgContext` with owner permissions; unsafe methods → 403 `read_only`; banner + stop); credit adjustments = ledger `adjust` (billing only); plan override sets `plan_id` + `plan_overrides` (validated) and grants the new period; re-queue = `actions.rerun` with the same template version and route (charged like a re-run; one org's last 7 days, or every org's by failure code in 24 h, ≤ 200); kill-switch = `provider_health.forced_open` (breakers skip it, synced within 5 s; never written by the breakers). Indexes for cross-tenant windows: `llm_calls(created_at)`, failed `extractions(completed_at)`, `webhook_deliveries(created_at)`. A platform admin without an organization lands on `/admin`. E2E: the default server seeds `ops@example.com`; `operator.spec.ts`. |
 | D-041 | M10 (approved 2026-10-02): **SAML with signxml** (Apache-2.0, pure Python on lxml + cryptography) and a narrow service provider of our own (SP-initiated, Redirect-binding request, POST-binding response, signed assertion required) instead of python3-saml / pysaml2 (xmlsec C bindings, libxml2 mismatches); **SAML and SCIM act only on verified domains** — owners prove a domain with a DNS TXT record (**dnspython**, ISC) or a platform admin verifies it by hand — so one organization's identity provider can never sign in as, or create, someone at another company; **licence: warn, then grace** — seats (users with a membership) and expiry only warn, 14 days after expiry the ee features switch off, core keeps working; **audit-log export, custom roles and the BYO-LLM add-on are built in M10** (closes D-021's Q33 and D-038's deferral). |
+| D-042 | M10 build notes. **Editions**: `docextract.edition` (published by `load_plugins`; `publish_edition=False` for lookups) — ee installed: cloud = every ee feature, self-hosted = the licence's features while valid or in its 14-day grace; `Entitlements.has/require` need the edition *and* the plan; ee routers always registered and gated per request. **Licence**: `dxl1.<b64url JSON>.<b64url Ed25519 sig over "dxl1.<payload>">` (`kid`, `lid`, `licensee`, `seats`, `features`, `iat`, `exp`), trusted keys compiled into `ee/licensing/keys.py` (production `0b5650bf6ff0e14f`, private key with the maintainer, never in the repo); warnings from 30 days before expiry and above the seat count (users with a membership, SECURITY DEFINER count) in doctor, the console and the startup log. **Migrations**: plugin branches have no `depends_on` (Alembic folds a dependency's row into the dependent's, so core's revision would vanish with the plugin); `migrate` upgrades core's head then `heads` under `pg_advisory_xact_lock`, sets aside revisions of removed plugins; `migrate --check` reads them with the app role. **Custom roles** live in core (`custom_roles`, `memberships`/`invitations` role `custom` + `custom_role_id`, RESTRICT) so access survives a lapsed licence; grant = owner, or `members:manage` and target ⊆ own permissions; owner-only permissions never in a custom role; ≤ 50; CRUD in ee. **2FA requirement**: `settings.security.require_two_factor`; `GET /org` and leaving still work. **BYO storage**: `storage_configs.organization_id` is NOT NULL (the platform store stays in the environment — the §7 NULL row is not used); options one envelope-encrypted JSON; another URL retires the previous config, the same URL updates credentials in place; `StoreResolver` caches per (id, verified_at); BYO links stream through `/files/byo/<token>` (Signer `files-byo`, five minutes, content type and disposition signed) so buckets stay private and the CSP is unchanged; option allow-list (no file paths, credential endpoints, ambient-credential switches); custom endpoints pass the webhook SSRF guard at save and at open (obstore resolves DNS itself: rebinding residual, documented); cloud needs explicit credentials and public https; retention skips an organization whose bucket fails; the orphan sweep stays on the platform store. **BYO LLM**: keys per provider type (openai / anthropic / gemini; `base_url` OpenAI only), tested with `ping` on a model of the declared routes; `LLMConfig.declared` keeps entries the platform has no key for; `Router.for_org(OrgKeys)` = the organization's entries with its key + the platform's unless keys-only; BYO calls skip breakers (the kill-switch still applies) and auth-error alerts; keys-only with no covering key → `provider_unavailable` at once; keys savable on any plan, used only with `byo_llm`. **Add-on**: `plans.yaml addons.byo_llm` (40 %), `SubscriptionSnapshot.addons` → `subscriptions.addons` → `byo_llm` + forced keys-only; needs an active self-serve subscription and one key; Paddle = a subscription discount from the next period (`DOCEXTRACT_PADDLE_DISCOUNT_BYO_LLM`) and `discount_id` on top-ups; MRR net of it. **Domains**: TXT `docextract-verification=<token>` on the domain (dnspython, 5 s), one organization per verified domain, manual verification by platform admins (`operator.domain_verified`). **SAML**: one IdP per organization (`sso_settings`), SP URLs keyed by the org's public id (`/saml/<org>/metadata|login|acs`), unsigned Redirect-binding request, `__Host-dx_saml` cookie (SameSite=None, ten minutes) binding the response to the browser, signxml at `./` or `./saml:Assertion/` with exactly one assertion and only the signed element read, no SHA-1 / encrypted / IdP-initiated, replay ids per organization; `user_identities.provider = saml:<org id>`; existing accounts linked by email on verified domains; enforcement through login guards with owners as break-glass; TOTP still asked. **SCIM**: `dxscim_` tokens (≤ 5, prefix lookup), `scim_users` keep `user_name` / `display_name` (users' RLS hides non-members from the org), role = highest mapped built-in group role, else first custom, else the SSO default; owners never changed, last owner 409; `userName` immutable; 600/min. **Audit export**: ≤ 366 days, keyset batches of 1,000. **Packaging**: Caddy 2.11.4 profile (no ACME email: an empty `email` breaks the Caddyfile); Helm migrates in the API init container (a post-install hook deadlocks `helm install --wait`), workers and scheduler wait on `migrate --check`; KEDA counts waiting + running `procrastinate_jobs`; image `ghcr.io/drex7001/docextract` (published in M11); CI jobs `helm` (helm 3.19 lint, kubeconform 0.8 with the CRDs catalog, kind install) and `caddy`; Grafana dashboard checked against the registry; Playwright SSO on an Enterprise E2E server (throwaway licence trusted by `scripts/e2e-enterprise.py` only) with a Python test IdP on another origin. Findings: inclusive C14N breaks an assertion signed on its own then embedded (IdPs use exclusive C14N); obstore constructors read `AWS_*` from the environment; Helm 4 is current (the v2 chart works with 3 and 4). |
