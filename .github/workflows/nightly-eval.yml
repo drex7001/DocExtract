@@ -1,0 +1,112 @@
+name: Nightly eval
+
+# Regression run on the shared benchmark (ARCHITECTURE.md §16: "nightly regression on certified models, small budget,
+# with alerting"; deferred from M4). Each provider's cheap model answers eval/benchmark/ (16 fictional cases, a few
+# cents per run). A model whose key isn't configured as a repository secret is skipped, so the workflow does nothing
+# until keys are added. Below the accuracy floor (repository variable EVAL_FAIL_UNDER, default 0.8) the run fails and
+# an issue labelled `eval-regression` is opened or updated. `workflow_dispatch` with `fake:seed` runs offline.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Comma-separated provider:model list (fake:seed runs offline on eval/seed)
+        default: openai:gpt-6-luna,anthropic:claude-haiku-4-5,gemini:gemini-3.5-flash-lite
+
+permissions: {}
+
+env:
+  UV_VERSION: "0.11.28"
+
+jobs:
+  models:
+    runs-on: ubuntu-24.04
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          MODELS: ${{ inputs.models || 'openai:gpt-6-luna,anthropic:claude-haiku-4-5,gemini:gemini-3.5-flash-lite' }}
+        run: echo "list=$(python3 -c 'import json,os; print(json.dumps([m.strip() for m in os.environ["MODELS"].split(",") if m.strip()]))')" >> "$GITHUB_OUTPUT"
+
+  eval:
+    name: ${{ matrix.model }}
+    needs: models
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.models.outputs.list) }}
+    env:
+      MODEL: ${{ matrix.model }}
+      FAIL_UNDER: ${{ vars.EVAL_FAIL_UNDER || '0.8' }}
+      DOCEXTRACT_OPENAI_API_KEY: ${{ secrets.DOCEXTRACT_OPENAI_API_KEY }}
+      DOCEXTRACT_ANTHROPIC_API_KEY: ${{ secrets.DOCEXTRACT_ANTHROPIC_API_KEY }}
+      DOCEXTRACT_GEMINI_API_KEY: ${{ secrets.DOCEXTRACT_GEMINI_API_KEY }}
+    steps:
+      - id: key
+        name: Is this provider's key configured?
+        run: |
+          provider="${MODEL%%:*}"
+          var="DOCEXTRACT_$(echo "$provider" | tr '[:lower:]' '[:upper:]')_API_KEY"
+          if [ "$provider" = "fake" ] || [ -n "${!var:-}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Skipped $MODEL: no $var secret." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.run == 'true'
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        if: steps.key.outputs.run == 'true'
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install Tesseract (orientation data)
+        if: steps.key.outputs.run == 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-osd
+      - name: docextract eval
+        if: steps.key.outputs.run == 'true'
+        run: |
+          uv sync --locked --all-packages
+          cases=()
+          case "$MODEL" in fake:*) ;; *) cases=(--cases eval/benchmark) ;; esac
+          status=0
+          uv run docextract eval --model "$MODEL" "${cases[@]}" --json --fail-under "$FAIL_UNDER" > report.json || status=$?
+          python3 - "$MODEL" "$FAIL_UNDER" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          summary = json.load(open("report.json"))["summary"]
+          print(f"### {sys.argv[1]} (floor {sys.argv[2]})\n\n| Metric | Value |\n|---|---|")
+          for key, value in summary.items():
+              print(f"| {key} | {value} |")
+          PY
+          exit "$status"
+
+  alert:
+    name: Open an issue on a regression
+    needs: eval
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create eval-regression --repo "$REPO" --color B60205 --description "Nightly eval below the floor" 2>/dev/null || true
+          existing="$(gh issue list --repo "$REPO" --label eval-regression --state open --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "Still failing: $RUN"
+          else
+            gh issue create --repo "$REPO" --label eval-regression --title "Nightly eval below the accuracy floor" \
+              --body "The nightly benchmark run failed: $RUN — see docs-site/llm.md (evaluation) before changing models or prompts."
+          fi
