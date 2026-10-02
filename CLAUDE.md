@@ -25,9 +25,9 @@ Progress is tracked in `PROGRESS.md` (whole roadmap, phased). Update it whenever
 
 | Area | Choice |
 |---|---|
-| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.x async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI), Authlib + joserfc, argon2-cffi, pyotp, cryptography, httpx, obstore (S3/GCS/Azure), pypdfium2, python-multipart (streaming uploads, D-026), redis-py (Valkey rate limits, D-026), Pillow + pi-heif (not pillow-heif — D-012) + pytesseract (OSD), PyYAML, official `openai` / `anthropic` / `google-genai` SDKs (their HTTP stack is `httpx2`), prometheus-client + OpenTelemetry (D-028), XlsxWriter (XLSX export, D-033) |
+| Backend | Python 3.12, `uv` workspace (hash-pinned `uv.lock`), FastAPI + Uvicorn, SQLAlchemy 2.x async + asyncpg, Alembic, Pydantic v2, pydantic-settings, Procrastinate (worker connector: psycopg 3), structlog, orjson (Decimal-verbatim JSON), click (CLI), Authlib + joserfc, argon2-cffi, pyotp, cryptography, httpx, obstore (S3/GCS/Azure), pypdfium2, python-multipart (streaming uploads, D-026), redis-py (Valkey rate limits, D-026), Pillow + pi-heif (not pillow-heif — D-012) + pytesseract (OSD), PyYAML, official `openai` / `anthropic` / `google-genai` SDKs (their HTTP stack is `httpx2`), prometheus-client + OpenTelemetry (D-028), XlsxWriter (XLSX export, D-033), botocore (AWS KMS envelope keys, D-043) |
 | Frontend | React + TypeScript (`strict`), Vite, TanStack Router + Query, Tailwind v4, shadcn/ui (Radix dialog/tabs), Recharts, `openapi-typescript` + `openapi-fetch` generated client |
-| Infra | PostgreSQL 16+ (data + queue + rate limits + breaker state), BlobStore (local / S3 / GCS / Azure), Valkey (optional rate-limit backend), Mailpit (dev only), SeaweedFS (optional S3 profile + S3 test suite) |
+| Infra | PostgreSQL 16+ (data + queue + rate limits + breaker state), BlobStore (local / S3 / GCS / Azure), Valkey (optional rate-limit backend), Mailpit (dev only), SeaweedFS (optional S3 profile + S3 test suite); the Cloud on AWS via Terraform (ECS Fargate, RDS, S3, ElastiCache, KMS, SES, CloudFront + WAF) |
 | Tooling | ruff, mypy (strict on `src/`), pytest + pytest-asyncio, ESLint, Prettier, Vitest, Playwright (`frontend/e2e/`) |
 
 **Forbidden dependencies**: PyMuPDF/fitz, LiteLLM or any LLM meta-router, MinIO in default Compose
@@ -60,8 +60,10 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     pdf.py                   # PDFium access behind the process-wide lock (the pipeline renders under it too)
     evaluation.py            # `docextract eval`: runs the pipeline on case directories, §16 metrics
     api/                     # routers: v1 (public), internal (dashboard), health, docs (Scalar /docs,
-                             #   /v1/openapi.json), spec.py (public/internal specs), limits.py (/v1 rate limits)
-    db/                      # engine/session, Base, RLS helpers, migration helpers
+                             #   /v1/openapi.json), spec.py (public/internal specs), limits.py (/v1 rate limits),
+                             #   status.py (public /api/internal/status: extraction degraded, §18)
+    db/                      # engine/session, Base, RLS helpers (+ admin_access policies, D-043), migration helpers,
+                             #   tls.py (libpq TLS parameters for asyncpg and psycopg), bootstrap.py (`bootstrap-db`)
     queue/                   # Procrastinate app, JobQueue (defer_in_tx), tasks, runners
     storage/                 # BlobStore protocol, local_store (+ /files routes), obstore_store, keys (§8.3)
     extractions/             # /v1/extractions routes, streaming upload, multipart reader, sniffing, service,
@@ -83,11 +85,15 @@ backend/                     # uv workspace member: package `docextract` (AGPL-3
     admin/                   # operator console /api/internal/admin (platform admins, 404 otherwise): metrics
                              #   (business, operations; admin-role reads), tools (impersonation, credits, plan
                              #   overrides, re-queue, kill-switch, operator log; app-role writes, audited)
-    observability/           # metrics (Prometheus, own listener), tracing (OpenTelemetry)
+    observability/           # metrics (Prometheus, own listener), tracing (OpenTelemetry), cloudwatch (queue depth as
+                             #   Embedded Metric Format for ECS autoscaling)
+    security/                # envelope (Keyring: master key or AWS KMS, D-043), kms (botocore client), rotation,
+                             #   tokens (signed payloads)
     storage/ (M10)           # byo (validation, SSRF guard, StoreResolver: every document's store, /files/byo links),
                              #   models (storage_configs), settings_routes (/api/internal/org/storage)
     llm/ (M10)               # byo (OrgKeyring: organizations' own keys → Router.for_org), credential_routes
-                             #   (/api/internal/org/llm-keys), models.LlmCredential
+                             #   (/api/internal/org/llm-keys), models.LlmCredential, egress (SSRF-guarded transport for
+                             #   organizations' own base URLs, M11)
     webhooks/                # models, service (events → deliveries), delivery (task), sender + ssrf (the only
                              #   outbound HTTP to customer URLs), signing, routes (/api/internal/org/webhooks)
     billing/                 # plans (plans.yaml → `plans` at migrate), entitlements (403 feature_not_in_plan /
@@ -117,14 +123,20 @@ deploy/                      # docker-compose.yml (self-host), docker-compose.de
                              # docker-compose.s3.yml (SeaweedFS overlay for either), docker-compose.test.yml
                              # (test Postgres + SeaweedFS + Valkey + `tests`), postgres/init, .env.example, caddy/
                              # (Caddyfile of the `caddy` profile), helm/docextract (chart; ci/ values + smoke Postgres),
-                             # grafana/docextract.json, terraform/
-docs-site/                   # product docs (Markdown): self-hosting, upgrading, licensing, sso, scim, …, licences.md
+                             # grafana/docextract.json, prometheus/ (alerts.yml + promtool tests; the chart's
+                             # files/prometheus-alerts.yml is its copy), postgres/test-tls (generated TLS fixtures),
+                             # terraform/aws (the Cloud: module, examples/production, tests/ with mocked providers)
+docs-site/                   # product docs (Markdown): self-hosting, upgrading, licensing, sso, scim, …, licences.md,
+                             # subprocessors.md; ops/ (runbooks, alerts, releasing, load testing, security review)
 scripts/                     # strip-ee.sh, test-community.sh, check_licences.py, check_coverage.py,
                              # smoke-image.sh, smoke-compose.sh, smoke-caddy.sh, smoke-helm.sh, e2e-server.sh,
                              # e2e-enterprise.py + e2e-saml-idp.py (Playwright SSO), vendor-scalar.sh, make_seed_fixtures.py,
                              # build_eval_dataset.py, build_image_eval_cases.py, verify_eval_dataset.py,
-                             # fetch_eval_receipts.sh (+ normalize_sroie_dates.py)
-.github/                     # workflows/ci.yml, workflows/api-contract.yml (oasdiff; SHA-pinned actions),
+                             # fetch_eval_receipts.sh (+ normalize_sroie_dates.py), load-test.sh + loadtest.py,
+                             # backup-restore-drill.sh + backup_restore_drill.py, release_version.py,
+                             # make_test_tls.py + start-tls-postgres.sh, update_disposable_domains.py
+.github/                     # workflows/ci.yml, workflows/api-contract.yml (oasdiff), workflows/release.yml (tag →
+                             # signed multi-arch images, SBOMs, chart), workflows/nightly-eval.yml; SHA-pinned actions;
                              # dependabot.yml (3-day cooldown)
 compose.yaml                 # dev stack = deploy/docker-compose.yml + deploy/docker-compose.dev.yml
 Dockerfile                   # one image; targets: runtime (default), dev
@@ -160,6 +172,8 @@ make migrate          # docextract migrate against the dev database
 make smoke            # docker compose up from scratch, check API + Vite proxy, tear down
 bash scripts/smoke-caddy.sh   # the self-host stack behind the `caddy` profile (HTTPS on 127.0.0.1:8443)
 bash scripts/smoke-helm.sh    # the Helm chart on a throwaway kind cluster (needs kind, helm, kubectl)
+bash scripts/load-test.sh     # 100 concurrent uploads, the primary provider fails mid-run (needs make test-db)
+bash scripts/backup-restore-drill.sh   # seed, dump as the admin role, restore, serve, verify (needs make test-db, Docker)
 make audit            # uv lock --check, pip-audit, npm audit --omit=dev, licence list check
 ```
 
@@ -170,7 +184,8 @@ uv run pytest backend/tests -k rls -x          # subset of backend tests
 uv run docextract doctor                        # config / DB / migrations / RLS / encryption / email / Tesseract
 uv run docextract create-admin --email a@b.c --org-name Ops   # verified platform admin (+ org); password prompted
 docker compose exec app docextract create-admin --demo       # demo org, owner@example.com / password, live key
-uv run docextract rotate-keys [--dry-run]       # re-wrap stored secrets after changing ENCRYPTION_MASTER_KEY
+uv run docextract rotate-keys [--dry-run]       # re-wrap stored secrets (new master key, onto KMS, another KMS key)
+uv run docextract bootstrap-db                  # roles + database as a managed PostgreSQL's master user (BOOTSTRAP_*)
 uv run docextract migrate --check               # exit 1 until the database is at every branch's head (app role)
 uv run python -m docextract_ee.licensing keygen|issue|inspect   # Enterprise licence keys (docs-site/licensing.md)
 uv run ruff check . && uv run mypy              # lint + types (mypy config in pyproject.toml)
@@ -185,11 +200,15 @@ uv run docextract eval --model openai:gpt-6-luna --cases eval/golden   # a real 
 uv run python scripts/make_seed_fixtures.py     # regenerate eval/seed (commit the result)
 uv run python scripts/verify_eval_dataset.py    # provenance + labels of eval/benchmark (also in the test suite)
 bash scripts/fetch_eval_receipts.sh             # 50 real SROIE receipts into eval/golden/ (local only, never committed)
+uv run python scripts/release_version.py bump|check|notes 1.2.0   # version fields, changelog (docs-site/ops/releasing.md)
+cd deploy/terraform/aws && terraform init -backend=false && terraform test   # mocked providers, no AWS account
+docker run --rm --entrypoint promtool -v "$PWD/deploy/prometheus:/rules:ro" prom/prometheus:v3.15.0 test rules /rules/alerts.test.yml
 ```
 
 Tests needing the Tesseract binary are marked `requires_tesseract` and skip locally when it is
 missing (`sudo apt install tesseract-ocr tesseract-ocr-osd` / `brew install tesseract`, or `make test-docker`);
-the S3 (SeaweedFS) and Valkey tests skip locally when `make test-db` isn't running (`require_service`).
+the S3 (SeaweedFS), Valkey and TLS-PostgreSQL tests skip locally when `make test-db` isn't running (`require_service`;
+`make test-db` also generates the gitignored TLS fixtures).
 CI always runs all of them.
 
 Local quirks: on this workstation (macOS arm64 since 2026-09-29) `psql`/`node` are lerd shims and `psql`
@@ -270,7 +289,18 @@ build with `DOCEXTRACT_APT_CHECK_DATE=false` (Compose) or `--build-arg APT_CHECK
   `operator.*` audit entries in that organization's log (D-039). Impersonation is a session attribute: `resolve_org`
   returns a `read_only` `OrgContext`, and `require_permission` refuses unsafe methods for it.
 - Secrets at rest: `Keyring.encrypt(value, context="<table>.<column>:<row id>")`; register the
-  column in `security/envelope.py` `ENCRYPTED_COLUMNS` so `rotate-keys` re-wraps it.
+  column in `security/envelope.py` `ENCRYPTED_COLUMNS` (with its context prefix) so `rotate-keys` re-wraps it. With
+  `KMS_KEY_ARN` the data key is KMS-wrapped (blob version 2); the keyring API stays synchronous (KMS calls happen on
+  writes and on a value's first read per process, cached five minutes).
+- Database URLs carry libpq's TLS parameters (`sslmode`, `sslrootcert`, …); build engines with `Database(url,
+  ca_pem=settings.database_ca_cert_pem)` / `app_database` / `admin_database` and psycopg conninfo with
+  `config.psycopg_conninfo(url, ca_pem)` — never hand a raw URL to a driver.
+- Row-Level Security for the admin role is the `admin_access` policy (`db/rls.py`, D-043), added by the RLS helpers;
+  hand-written policies need `ensure_admin_rls_access()` in their migration. Never require BYPASSRLS.
+- Outbound HTTP to URLs an organization chooses goes through an SSRF guard at every connection: webhooks via
+  `webhooks.sender.post`, LLM gateways via `llm.egress.guarded_client` (the HTTP clients' own request logs stay off).
+- Alerts (`deploy/prometheus/alerts.yml`) query existing metrics and link to a `docs-site/ops/` section; copy the file
+  into the chart's `files/` (`test_ops_docs.py` checks both).
 - Identity providers (ee/, D-041): SAML and SCIM act only on email addresses of the organization's verified domains
   (`domains.service`); accounts and memberships they create go through `docextract_ee.provisioning`; password and OIDC
   sign-ins pass the plugins' login guards (`auth/guards.check_login`) after the credentials check out.
@@ -352,3 +382,4 @@ Approved 2026-09-28 unless noted. "Q" numbers refer to the M1 kickoff review.
 | D-041 | M10 (approved 2026-10-02): **SAML with signxml** (Apache-2.0, pure Python on lxml + cryptography) and a narrow service provider of our own (SP-initiated, Redirect-binding request, POST-binding response, signed assertion required) instead of python3-saml / pysaml2 (xmlsec C bindings, libxml2 mismatches); **SAML and SCIM act only on verified domains** — owners prove a domain with a DNS TXT record (**dnspython**, ISC) or a platform admin verifies it by hand — so one organization's identity provider can never sign in as, or create, someone at another company; **licence: warn, then grace** — seats (users with a membership) and expiry only warn, 14 days after expiry the ee features switch off, core keeps working; **audit-log export, custom roles and the BYO-LLM add-on are built in M10** (closes D-021's Q33 and D-038's deferral). |
 | D-042 | M10 build notes. **Editions**: `docextract.edition` (published by `load_plugins`; `publish_edition=False` for lookups) — ee installed: cloud = every ee feature, self-hosted = the licence's features while valid or in its 14-day grace; `Entitlements.has/require` need the edition *and* the plan; ee routers always registered and gated per request. **Licence**: `dxl1.<b64url JSON>.<b64url Ed25519 sig over "dxl1.<payload>">` (`kid`, `lid`, `licensee`, `seats`, `features`, `iat`, `exp`), trusted keys compiled into `ee/licensing/keys.py` (production `0b5650bf6ff0e14f`, private key with the maintainer, never in the repo); warnings from 30 days before expiry and above the seat count (users with a membership, SECURITY DEFINER count) in doctor, the console and the startup log. **Migrations**: plugin branches have no `depends_on` (Alembic folds a dependency's row into the dependent's, so core's revision would vanish with the plugin); `migrate` upgrades core's head then `heads` under `pg_advisory_xact_lock`, sets aside revisions of removed plugins; `migrate --check` reads them with the app role. **Custom roles** live in core (`custom_roles`, `memberships`/`invitations` role `custom` + `custom_role_id`, RESTRICT) so access survives a lapsed licence; grant = owner, or `members:manage` and target ⊆ own permissions; owner-only permissions never in a custom role; ≤ 50; CRUD in ee. **2FA requirement**: `settings.security.require_two_factor`; `GET /org` and leaving still work. **BYO storage**: `storage_configs.organization_id` is NOT NULL (the platform store stays in the environment — the §7 NULL row is not used); options one envelope-encrypted JSON; another URL retires the previous config, the same URL updates credentials in place; `StoreResolver` caches per (id, verified_at); BYO links stream through `/files/byo/<token>` (Signer `files-byo`, five minutes, content type and disposition signed) so buckets stay private and the CSP is unchanged; option allow-list (no file paths, credential endpoints, ambient-credential switches); custom endpoints pass the webhook SSRF guard at save and at open (obstore resolves DNS itself: rebinding residual, documented); cloud needs explicit credentials and public https; retention skips an organization whose bucket fails; the orphan sweep stays on the platform store. **BYO LLM**: keys per provider type (openai / anthropic / gemini; `base_url` OpenAI only), tested with `ping` on a model of the declared routes; `LLMConfig.declared` keeps entries the platform has no key for; `Router.for_org(OrgKeys)` = the organization's entries with its key + the platform's unless keys-only; BYO calls skip breakers (the kill-switch still applies) and auth-error alerts; keys-only with no covering key → `provider_unavailable` at once; keys savable on any plan, used only with `byo_llm`. **Add-on**: `plans.yaml addons.byo_llm` (40 %), `SubscriptionSnapshot.addons` → `subscriptions.addons` → `byo_llm` + forced keys-only; needs an active self-serve subscription and one key; Paddle = a subscription discount from the next period (`DOCEXTRACT_PADDLE_DISCOUNT_BYO_LLM`) and `discount_id` on top-ups; MRR net of it. **Domains**: TXT `docextract-verification=<token>` on the domain (dnspython, 5 s), one organization per verified domain, manual verification by platform admins (`operator.domain_verified`). **SAML**: one IdP per organization (`sso_settings`), SP URLs keyed by the org's public id (`/saml/<org>/metadata|login|acs`), unsigned Redirect-binding request, `__Host-dx_saml` cookie (SameSite=None, ten minutes) binding the response to the browser, signxml at `./` or `./saml:Assertion/` with exactly one assertion and only the signed element read, no SHA-1 / encrypted / IdP-initiated, replay ids per organization; `user_identities.provider = saml:<org id>`; existing accounts linked by email on verified domains; enforcement through login guards with owners as break-glass; TOTP still asked. **SCIM**: `dxscim_` tokens (≤ 5, prefix lookup), `scim_users` keep `user_name` / `display_name` (users' RLS hides non-members from the org), role = highest mapped built-in group role, else first custom, else the SSO default; owners never changed, last owner 409; `userName` immutable; 600/min. **Audit export**: ≤ 366 days, keyset batches of 1,000. **Packaging**: Caddy 2.11.4 profile (no ACME email: an empty `email` breaks the Caddyfile); Helm migrates in the API init container (a post-install hook deadlocks `helm install --wait`), workers and scheduler wait on `migrate --check`; KEDA counts waiting + running `procrastinate_jobs`; image `ghcr.io/drex7001/docextract` (published in M11); CI jobs `helm` (helm 3.19 lint, kubeconform 0.8 with the CRDs catalog, kind install) and `caddy`; Grafana dashboard checked against the registry; Playwright SSO on an Enterprise E2E server (throwaway licence trusted by `scripts/e2e-enterprise.py` only) with a Python test IdP on another origin. Findings: inclusive C14N breaks an assertion signed on its own then embedded (IdPs use exclusive C14N); obstore constructors read `AWS_*` from the environment; Helm 4 is current (the v2 chart works with 3 and 4). |
 | D-043 | M11 (approved 2026-10-02): **AWS KMS in core** — optional `DOCEXTRACT_KMS_KEY_ARN`: each secret's data key is generated and wrapped by KMS (botocore, Apache-2.0) with a brief in-memory cache of unwrapped keys; `rotate-keys` moves values wrapped by the local master key onto KMS; available to self-hosters on AWS too (closes D-021's Q36); **RLS admin-role policies instead of BYPASSRLS** — the RDS master user is NOSUPERUSER without Bypass RLS and PostgreSQL only lets a superuser / BYPASSRLS role grant it, so every RLS table gets a permissive policy for the admin role (the role running migrations) and the admin role is created without BYPASSRLS everywhere (closes D-020's managed-Postgres risk); **Terraform validated offline** (fmt, validate, `terraform test` with mocked providers, tflint, Trivy) — no AWS account used; **CloudFront fronts the whole app and carries the WAF** (§3.3 put the rate rules on the ALB, which behind CloudFront only sees CloudFront's addresses); the ALB accepts CloudFront only and `FORWARDED_ALLOW_IPS` trusts the CloudFront + VPC ranges so per-IP limits see real clients. |
+| D-044 | M11 build notes. **RLS**: `admin_access` policies `TO CURRENT_USER` (the migrating role) from the RLS helpers, migration 0011 adds them to existing tables (`ENSURE_ADMIN_POLICIES_SQL`, idempotent); `01-roles.sh` creates the admin role NOBYPASSRLS; doctor `rls.admin_role`, and the app role is refused when it is a member of a table owner; logical dumps / restores as the admin role need `--enable-row-security`. **bootstrap-db**: master user from `DOCEXTRACT_BOOTSTRAP_USER` / `_PASSWORD`, roles, passwords and database from the two URLs; PostgreSQL 16 makes a CREATEROLE creator an administrator without SET, so it grants itself `SET TRUE, INHERIT FALSE` before owning the database; existing roles only get their password back (CREATEROLE can't remove BYPASSRLS); `REVOKE CREATE ON SCHEMA public FROM PUBLIC` as the owner. **Database TLS**: asyncpg refused `sslmode` and psycopg `ssl`, so no URL worked for both; `db/tls.py` gives both libpq's meaning (`require` checks the chain when a root certificate is given), the inline PEM becomes a 0600 temp file for libpq; a TLS-only test PostgreSQL with generated, gitignored certificates. **KMS**: blob v2 = `0x02 | kid (sha256 of the key ARN) | length | KMS ciphertext | nonce | ciphertext`, KMS encryption context `{"docextract:context": <row context>}`, data AAD unchanged (`0x01|context`) so rewraps never touch values; unwrapped keys cached per (wrapped key, context) five minutes, 1,024 entries; key ARNs only (an alias could point elsewhere later); `ReEncrypt` between KMS keys; `EncryptedColumn.context_prefix` (TOTP's is `users.totp_secret`); the master key is optional with KMS (a field validator, so it is reported with other missing settings). **Review findings** F1–F11: `docs-site/ops/security-review.md`. **Disposable emails**: the CC0 list at commit `0c4fd3aa` (9,199 domains, subdomains matched), `/register` only, with billing, `400 disposable_email`. **Status**: `/api/internal/status` cached 10 s; degraded = every platform `extract` entry open and not due for a probe, or kill-switched. **EMF**: `WorkerJobs` (no dimension) and per-`Queue` `Waiting` / `Running` printed by the heartbeat (CloudWatch extracts EMF without a header since 2023). **Alerts**: 13 rules (`page` / `ticket`), promtool unit tests, the chart's copy checked by `test_ops_docs.py`. **Load test**: mock OpenAI-compatible providers answering in 1–2.5 s, the outage triggered by the primary's own call count, upload limits raised; locally 100/100 finished in 16 s. **Backup drill**: pg tools from the pinned postgres:16 image (`--network host` on Linux, `host.docker.internal` on macOS). **Terraform**: module + `examples/production`, aws ≥ 6.60 < 7, random, http (the RDS regional CA bundle); Fargate ARM64; the API task migrates in an init container, workers and scheduler wait on `migrate --check`; worker scaling `IF(tasks > 0, jobs / tasks, jobs)` over `WorkerJobs` and Container Insights' RunningTaskCount; CloudFront forwards `Host` so it can verify the ALB's certificate for the app's name (assets: a Host-only origin request policy); `X-Origin-Verify` secret header; `FORWARDED_ALLOW_IPS` = VPC CIDR + CloudFront ranges (uvicorn resolves right to left, CIDRs allowed); DKIM tokens through the `aws_sesv2_email_identity` data source (mock providers can't fill nested blocks); `terraform test` with ARN-shaped mocks (the provider validates them); Trivy IaC findings accepted inline with reasons. **Release**: push by digest → Trivy per platform → cosign keyless → syft SPDX attested → `imagetools` tags; chart to `oci://ghcr.io/<owner>/charts`, signed; the release drafted from the changelog and published last; `release_version.py` checks six version fields; the SPA stage builds on `$BUILDPLATFORM`; rehearsed against a local registry (cosign 3 needs `--use-signing-config=false` to sign with a key without Rekor). **Tool pins** (3-day cooldown): Trivy 0.74.0, syft 1.52.0, cosign 3.1.3, Terraform 1.16.4, tflint 0.64.0 + AWS ruleset 0.49.0, promtool 3.15.0, actionlint 1.7.12. **Nightly eval**: each provider's cheap model on `eval/benchmark/`, skipped without its key secret, `EVAL_FAIL_UNDER` 0.8, issue `eval-regression`. Findings: Trivy can't parse a multi-member uv workspace lock (pip-audit covers it, the image scan reads installed distributions); RDS PostgreSQL 15+ forces TLS by default; Docker Desktop's `--network host` doesn't publish to the macOS host (`smoke-image.sh`'s last step is Linux-only). |
