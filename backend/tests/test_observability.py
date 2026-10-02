@@ -176,3 +176,30 @@ async def test_stalled_jobs_of_worker_queues_are_retried() -> None:
     assert retried == 2
     assert [job.queue for job in manager.retried] == [QUEUE_EXTRACT, "email"]
     assert manager.asked == {"seconds_since_heartbeat": tasks.STALLED_AFTER_S}
+
+
+def test_the_grafana_dashboard_queries_only_metrics_that_exist() -> None:
+    """deploy/grafana/docextract.json stays in step with observability/metrics.py."""
+    import json
+    import re
+    from pathlib import Path
+
+    from docextract.observability.metrics import REGISTRY
+
+    dashboard = json.loads((Path(__file__).resolve().parents[2] / "deploy" / "grafana" / "docextract.json").read_text())
+    expressions = [
+        target["expr"] for panel in dashboard["panels"] for target in panel.get("targets", []) if target.get("expr")
+    ]
+    assert expressions
+    queried = {
+        re.sub(r"_(bucket|sum|count)$", "", name)
+        for expr in expressions
+        for name in re.findall(r"docextract_\w+", expr)
+    }
+    exported = set()
+    for collector in REGISTRY._collector_to_names:
+        for metric in collector.describe():
+            exported.add(metric.name)
+            exported.add(metric.name + "_total")
+    assert queried - exported == set(), f"the dashboard queries unknown metrics: {sorted(queried - exported)}"
+    assert {panel["id"] for panel in dashboard["panels"]} == set(range(1, len(dashboard["panels"]) + 1))
