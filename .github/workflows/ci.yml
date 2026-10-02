@@ -28,6 +28,9 @@ env:
   # because service containers can't take a command.
   POSTGRES_IMAGE: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
   DOCEXTRACT_TEST_PG_TLS_PORT: "55433"
+  # Trivy (Apache-2.0): secrets and IaC misconfigurations in the repository, vulnerabilities in the image. Accepted
+  # findings are listed with their reasons in .trivyignore.yaml.
+  TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
 
 jobs:
   backend:
@@ -252,6 +255,11 @@ jobs:
         run: npm audit --omit=dev
       - name: Every direct dependency is in docs-site/licences.md
         run: python3 scripts/check_licences.py
+      - name: Secrets and IaC misconfigurations (Trivy; Helm, Dockerfile, Terraform)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" fs --scanners secret,misconfig \
+            --ignorefile .trivyignore.yaml --skip-dirs deploy/helm/docextract/ci --skip-dirs frontend/node_modules \
+            --skip-dirs eval --skip-dirs deploy/postgres/test-tls --exit-code 1 .
 
   docker:
     name: Docker image (read-only, non-root smoke test)
@@ -286,6 +294,10 @@ jobs:
           SMOKE_APP_URL: postgresql+asyncpg://docextract_app:app@127.0.0.1:5432/docextract_smoke
           SMOKE_ADMIN_URL: postgresql+asyncpg://docextract_admin:admin@127.0.0.1:5432/docextract_smoke
         run: bash scripts/smoke-image.sh docextract:ci
+      - name: Image vulnerabilities (Trivy; fixable HIGH / CRITICAL fail the build)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --scanners vuln,secret \
+            --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 docextract:ci
 
   compose:
     name: docker compose up from a clean clone

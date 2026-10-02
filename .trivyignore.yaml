@@ -1,0 +1,20 @@
+# Trivy findings accepted on purpose (CI job `security-scan`, `docs-site/ops/security-review.md`). Each entry says why;
+# remove one when its reason stops being true.
+
+misconfigurations:
+  - id: KSV-0011 # CPU limits on Kubernetes containers
+    statement: >-
+      Deliberately unset: CPU limits throttle the API and workers under burst; requests are set and the HPA / KEDA
+      scale on them. Memory limits are set.
+  - id: KSV-0110 # no namespace in the rendered Deployment
+    statement: The chart installs into the namespace `helm install -n` chooses.
+  - id: KSV-0125 # image "from an untrusted registry"
+    statement: ghcr.io/drex7001/docextract is this project's own registry (signed with cosign, docs-site/ops/releasing.md).
+  - id: KSV-01010 # "sensitive" keys in the ConfigMap
+    statement: >-
+      False positive on names: the ConfigMap holds DOCEXTRACT_SMTP_PORT, LOG_LEVEL and the like; secrets go in the
+      chart's Secret or an existing one.
+  - id: DS-0026 # HEALTHCHECK in the Dockerfile
+    statement: >-
+      One image runs several roles (api, worker, scheduler, migrate); Compose and Kubernetes define the right probe per
+      role (/healthz, /readyz, `docextract migrate --check`).
