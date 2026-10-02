@@ -2,15 +2,17 @@
 
 TEST ONLY — never use these files anywhere else. Writes deploy/postgres/test-tls/: a certificate authority (`ca.crt`), a
 server certificate for localhost / 127.0.0.1 / postgres-tls-test signed by it (`server.crt`, `server.key`), and a
-second, unrelated authority (`other-ca.crt`) that must be refused. Valid for 50 years so CI never trips over expiry.
+second, unrelated authority (`other-ca.crt`) that must be refused. Nothing is committed (keys are gitignored): `make
+test-db` and CI run this first; existing files are kept unless `--force`.
 
-    uv run python scripts/make_test_tls.py
+    uv run python scripts/make_test_tls.py [--force]
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import ipaddress
+import sys
 from pathlib import Path
 
 from cryptography import x509
@@ -44,6 +46,10 @@ def _authority(name: str) -> tuple[ec.EllipticCurvePrivateKey, x509.Certificate]
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    names = ("ca.crt", "other-ca.crt", "server.crt", "server.key")
+    if all((OUT / name).exists() for name in names) and "--force" not in sys.argv[1:]:
+        print(f"{OUT}: fixtures exist (--force regenerates)")
+        return
     ca_key, ca = _authority("DocExtract TEST ONLY database CA")
     _, other = _authority("DocExtract TEST ONLY unrelated CA")
     key = ec.generate_private_key(ec.SECP256R1())

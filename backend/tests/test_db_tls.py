@@ -7,6 +7,8 @@ from __future__ import annotations
 import os
 import ssl
 import stat
+import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -28,6 +30,13 @@ _HOST = os.environ.get("DOCEXTRACT_TEST_PG_TLS_HOST", "127.0.0.1")
 _PORT = os.environ.get("DOCEXTRACT_TEST_PG_TLS_PORT", "55433")
 BASE = f"postgresql+asyncpg://postgres:postgres@{_HOST}:{_PORT}/postgres"
 IS_TLS = "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()"
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _fixtures() -> None:
+    """The certificates are generated, never committed (`make test-db` and CI create them first)."""
+    if not CA.exists():
+        subprocess.run([sys.executable, str(TLS_DIR.parents[2] / "scripts" / "make_test_tls.py")], check=True)
 
 
 def test_ssl_is_an_alias_of_sslmode_and_unknown_modes_are_refused() -> None:

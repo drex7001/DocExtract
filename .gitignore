@@ -39,3 +39,5 @@ eval/results/
 .idea/
 *.swp
 .api-diff/
+# Generated per machine by scripts/make_test_tls.py (test-only TLS fixtures)
+deploy/postgres/test-tls/*.crt

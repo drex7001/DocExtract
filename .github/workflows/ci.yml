@@ -60,8 +60,6 @@ jobs:
             sleep 1
           done
           docker logs s3-test; exit 1
-      - name: Start the TLS-only PostgreSQL (database TLS tests)
-        run: bash scripts/start-tls-postgres.sh
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: ${{ env.UV_VERSION }}
@@ -78,6 +76,8 @@ jobs:
           DOCEXTRACT_DB_APP_PASSWORD: app
         run: sh deploy/postgres/init/01-roles.sh
       - run: uv sync --locked --all-packages
+      - name: Start the TLS-only PostgreSQL (database TLS tests)
+        run: bash scripts/start-tls-postgres.sh
       - name: Lint
         run: |
           uv run ruff check .
@@ -123,8 +123,6 @@ jobs:
             sleep 1
           done
           docker logs s3-test; exit 1
-      - name: Start the TLS-only PostgreSQL (database TLS tests)
-        run: bash scripts/start-tls-postgres.sh
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           version: ${{ env.UV_VERSION }}
@@ -142,6 +140,8 @@ jobs:
       - name: Delete ee/ and re-lock without it
         run: sh scripts/strip-ee.sh
       - run: uv sync --locked --all-packages
+      - name: Start the TLS-only PostgreSQL (database TLS tests)
+        run: bash scripts/start-tls-postgres.sh
       - name: Assert no ee package and no plugins
         run: |
           uv run python -c "
