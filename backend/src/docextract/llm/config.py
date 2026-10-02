@@ -304,6 +304,9 @@ class LLMStatus:
     fake: bool
     escalate: bool
     problem: str | None = None
+    # The platform's `extract` route as (provider, model), for the public status (§18): empty when an entry needs no
+    # provider (the Fake provider is always there).
+    extract_entries: tuple[tuple[str, str], ...] = ()
 
 
 def llm_status(settings: Settings, environ: Mapping[str, str] | None = None) -> LLMStatus:
@@ -313,7 +316,8 @@ def llm_status(settings: Settings, environ: Mapping[str, str] | None = None) -> 
         return LLMStatus(fake=False, escalate=False, problem=str(exc))
     extract = config.route("extract")
     fake = config.auto_fake or any(config.providers[entry.provider].type == FAKE for entry in extract)
-    return LLMStatus(fake=fake, escalate=bool(config.route("escalate")))
+    entries = () if fake else tuple((entry.provider, entry.model) for entry in extract)
+    return LLMStatus(fake=fake, escalate=bool(config.route("escalate")), extract_entries=entries)
 
 
 def single_entry(config: LLMConfig, purpose: Purpose, label: str) -> LLMConfig:

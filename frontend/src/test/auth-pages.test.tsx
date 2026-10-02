@@ -93,3 +93,34 @@ describe("sign-up and email links", () => {
     });
   });
 });
+
+describe("service status", () => {
+  it("shows every component operational", async () => {
+    mockApi({
+      "GET /api/internal/status": {
+        status: "operational",
+        api: "operational",
+        extraction: "operational",
+        checked_at: "2026-10-02T12:00:00Z",
+      },
+    });
+    await renderRoute("/status");
+    expect(await screen.findByText("All systems operational")).toBeInTheDocument();
+    expect(screen.getAllByText("Operational")).toHaveLength(2);
+  });
+
+  it("explains degraded extraction: uploads are queued, nothing is lost", async () => {
+    mockApi({
+      "GET /api/internal/status": {
+        status: "degraded",
+        api: "operational",
+        extraction: "degraded",
+        checked_at: "2026-10-02T12:00:00Z",
+      },
+    });
+    await renderRoute("/status");
+    expect(await screen.findByText("Degraded service")).toBeInTheDocument();
+    expect(screen.getByText("Degraded")).toBeInTheDocument();
+    expect(screen.getByText(/Uploads are accepted and queued/)).toBeInTheDocument();
+  });
+});
