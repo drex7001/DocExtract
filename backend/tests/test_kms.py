@@ -181,7 +181,7 @@ def test_settings_accept_key_arns_and_need_a_master_key_or_kms() -> None:
         make_settings(kms_key_arn="arn:aws:kms:eu-west-1:123456789012:alias/docextract")
     with pytest.raises(ValidationError, match="KMS key ARN"):
         make_settings(kms_previous_key_arns="not-an-arn")
-    with pytest.raises(ValidationError, match="ENCRYPTION_MASTER_KEY is required"):
+    with pytest.raises(ValidationError, match="KMS_KEY_ARN for AWS KMS"):
         make_settings(encryption_master_key=None)
 
 
