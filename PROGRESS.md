@@ -551,7 +551,7 @@ the runbooks, M11); a trigram index / materialized views if the cross-tenant win
 
 ## Phase 5 — Distribution & launch
 
-### M10 Self-host packaging & EE ✅ (branch `m10-selfhost-ee`)
+### M10 Self-host packaging & EE ✅ (branch `m10-selfhost-ee`, PR #16)
 
 Decisions: D-041 (kickoff: signxml-based SAML SP, verified domains for SAML/SCIM, licence warn-then-grace,
 audit-log export + custom roles + the BYO-LLM add-on in scope), D-042 (build notes).
