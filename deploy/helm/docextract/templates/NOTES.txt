@@ -11,7 +11,7 @@ The API pods migrate the database before starting; workers and the scheduler wai
 {{- end }}
 
 2. Create the first platform admin:
-   kubectl exec deploy/{{ include "docextract.fullname" . }}-api -- docextract create-admin --email you@example.com --org-name "Your company"
+   kubectl exec -it deploy/{{ include "docextract.fullname" . }}-api -- docextract create-admin --email you@example.com --org-name "Your company"
 
 3. Check the configuration:
    kubectl exec deploy/{{ include "docextract.fullname" . }}-api -- docextract doctor

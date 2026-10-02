@@ -148,6 +148,24 @@ Instance-wide: `DOCEXTRACT_PIPELINE_ORG_CONCURRENCY` (documents of one organizat
 time, default 10; plans set it from the billing milestone) and `DOCEXTRACT_WORKER_CONCURRENCY` (jobs per
 worker process, default 4).
 
+## Your organization's own keys
+
+Settings → LLM keys (owners and admins, `security:manage`): an organization can use its own OpenAI, Anthropic or
+Gemini account. A key is tested with one tiny call to a model the routes use before it is saved, stored encrypted
+(`llm_credentials`, rotated by `docextract rotate-keys`) and shown back as its last four characters. For OpenAI an
+optional base URL points at a compatible gateway or proxy serving the same models.
+
+- The organization's key is used for **every route entry of that provider type**, with the same models — also
+  entries the instance has no key for. Entries of other providers still use the instance's keys…
+- …unless **use only our keys** is on: then documents never go through the instance's provider accounts, and a
+  route none of the organization's keys covers fails at once with `provider_unavailable` (in the cloud the BYO-LLM
+  add-on keeps this on, [billing.md](billing.md#the-byo-llm-add-on)).
+- Calls on an organization's key never trip the shared circuit breakers (a revoked customer key doesn't take a
+  provider out for everyone); only the operator's kill-switch stops them. They are marked `byo` in `llm_calls`, and
+  their cost is kept apart (`usage_daily.byo_llm_cost_usd`): it still counts toward the per-document cost cap, but
+  not toward the instance's spend metric or the operator's margins.
+- Available on every self-hosted instance; in the cloud with the BYO-LLM add-on or the Enterprise plan.
+
 ## Monitoring
 
 - **Metrics**: set `DOCEXTRACT_METRICS_PORT` (for example `9100`) and scrape `http://<container>:9100/metrics`.

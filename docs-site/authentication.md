@@ -66,6 +66,11 @@ Every user can turn on TOTP codes (any authenticator app) under **Account → Tw
 authentication**. Enabling it shows 10 one-time recovery codes. Codes can't be reused, and five wrong
 codes in five minutes pause the second step. The TOTP secret is stored encrypted.
 
+An organization can **require** it (Settings → Security, `security:manage`): members without 2FA are refused
+everywhere in that organization (`403 two_factor_required`) except seeing its name and leaving, and the dashboard
+asks them to set it up. Whoever turns the requirement on must have 2FA already. SAML single sign-on per organization
+is an Enterprise feature: [sso.md](sso.md).
+
 ## Sessions
 
 Sessions last until 12 hours of inactivity, and at most 30 days. Changing or resetting a password
