@@ -6,6 +6,8 @@ cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf - | tar -xf - -C "$work"
+# The TLS-only test PostgreSQL runs with this checkout's generated (gitignored) certificates: the copy must trust them.
+cp deploy/postgres/test-tls/*.crt deploy/postgres/test-tls/server.key "$work/deploy/postgres/test-tls/" 2>/dev/null || true
 cd "$work"
 sh scripts/strip-ee.sh
 uv sync --locked --all-packages --quiet
