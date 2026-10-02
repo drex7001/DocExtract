@@ -118,8 +118,17 @@ async def test_entitlements_resolve_overrides(admin_db: Database) -> None:
     assert (custom.limit("members"), custom.limit("concurrency"), custom.included_pages) == (None, 40, 9000)
     assert custom.has("webhooks")
     assert not custom.has("auto_classify")
-    assert UNLIMITED.has("sso")
+    assert UNLIMITED.has("byo_storage")
+    assert not UNLIMITED.has("sso")  # community edition: ee/ features need a licence (or cloud mode)
     assert UNLIMITED.limit("members") is None
+    with_addon = resolve(growth, {}, frozenset({"byo_llm"}))
+    assert with_addon.has("byo_llm")
+    assert not plain.has("byo_llm")
+
+
+def test_ee_features_need_the_edition(enterprise: object) -> None:
+    assert UNLIMITED.has("sso")
+    assert UNLIMITED.has("custom_roles")
 
 
 # ---- months -----------------------------------------------------------------------------------------

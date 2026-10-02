@@ -12,7 +12,8 @@
 #   default when shorter than 30 days), `concurrency` (extractions processed at once), and optionally
 #   `requests_per_min` / `uploads_per_min` (the /v1 rate limits; absent = the instance defaults). A missing or
 #   null limit is unlimited.
-# - `features`: custom_templates, webhooks, auto_classify, byo_storage, priority_queue, sso, scim, audit_export.
+# - `features`: custom_templates, webhooks, auto_classify, byo_storage, byo_llm, priority_queue, sso, scim, audit_export,
+#   custom_roles. `sso`, `scim`, `audit_export` and `custom_roles` are implemented by ee/ (cloud mode).
 # - `self_serve: false` plans can't be bought in the dashboard (Free is where every organization starts;
 #   Enterprise is set by an operator).
 # - Paddle price IDs come from DOCEXTRACT_PADDLE_PRICE_* variables (read where `docextract migrate` runs).
@@ -78,4 +79,5 @@ plans:
     included_pages: 50000
     self_serve: false
     limits: { members: null, custom_templates: null, retention_days: 3650, concurrency: 50 }
-    features: [custom_templates, webhooks, auto_classify, byo_storage, priority_queue, sso, scim, audit_export]
+    features:
+      [custom_templates, webhooks, auto_classify, byo_storage, byo_llm, priority_queue, sso, scim, audit_export, custom_roles]

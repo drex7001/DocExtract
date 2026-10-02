@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+from datetime import UTC, datetime
 from importlib.metadata import EntryPoint
 from pathlib import Path
 
 import pytest
 
-from docextract import plugins
+from docextract import edition, plugins
+from docextract.edition import Licence
 from docextract.plugins import PluginLoadError, PluginRegistry, load_plugins
 
 from .conftest import make_settings
@@ -38,8 +40,32 @@ def test_registry_extension_points() -> None:
 
     registry.add_doctor_check(extra_check)  # type: ignore[arg-type]
     assert registry.doctor_checks == [extra_check]
-    registry.enterprise_licensed = True
+    assert registry.edition == "community"
+    licence = Licence(
+        licence_id="lic_1",
+        licensee="Acme",
+        seats=None,
+        features=frozenset({"sso"}),
+        issued_at=datetime(2026, 1, 1, tzinfo=UTC),
+        expires_at=None,
+        key_id="k",
+    )
+    registry.set_ee(licence=licence, licence_error=None)
     assert registry.edition == "enterprise"
+    assert registry.edition_info.ee_features() == {"sso"}
+    registry.add_migrations(Path("/plugin/versions"))
+    assert registry.migration_locations == [Path("/plugin/versions")]
+
+
+def test_lookups_leave_the_process_edition_alone() -> None:
+    edition.set_current(edition.EditionInfo(deployment_mode="cloud", ee_installed=True))
+    try:
+        load_plugins(make_settings(), publish_edition=False)
+        assert edition.current().edition() == "cloud"
+        load_plugins(make_settings())
+        assert edition.current().edition() == "community"
+    finally:
+        edition.set_current(edition.COMMUNITY)
 
 
 def test_core_never_imports_ee() -> None:

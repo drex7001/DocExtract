@@ -72,6 +72,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     start_metrics_server(settings.metrics_port, settings.metrics_host)
     worker = _start_embedded_worker(settings) if settings.embedded_worker else None
     log.info("startup", version=__version__, edition=app.state.plugins.edition, embedded_worker=worker is not None)
+    for warning in app.state.plugins.startup_warnings():
+        log.warning("edition_warning", message=warning)
     try:
         yield
     finally:
@@ -121,6 +123,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(billing_routes.router)
     for router in app.state.plugins.routers:
         app.include_router(router)
+    if app.state.plugins.internal_routers:
+        plugin_internal = internal.plugin_router()
+        for router in app.state.plugins.internal_routers:
+            plugin_internal.include_router(router)
+        app.include_router(plugin_internal)
     app.router.default = SPAFallback(settings.resolved_frontend_dist_dir)
 
     # Last added = outermost: security headers wrap the request-context middleware so even its

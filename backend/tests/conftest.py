@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import asyncpg
@@ -19,10 +20,12 @@ import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
 
+from docextract import edition
 from docextract.app import create_app
 from docextract.config import Settings, get_settings
 from docextract.db.engine import Database
 from docextract.db.migrate import migrate
+from docextract.edition import EditionInfo, Licence
 
 _HOST = os.environ.get("DOCEXTRACT_TEST_PG_HOST", "127.0.0.1")
 _PORT = os.environ.get("DOCEXTRACT_TEST_PG_PORT", "55432")
@@ -109,6 +112,31 @@ def make_settings(**overrides: object) -> Settings:
 @pytest.fixture
 def settings() -> Settings:
     return make_settings()
+
+
+def use_edition(monkeypatch: pytest.MonkeyPatch, info: EditionInfo) -> EditionInfo:
+    """Run the test as `info`'s edition; apps and workers built meanwhile don't replace it (load_plugins would
+    publish the edition their settings imply)."""
+    monkeypatch.setattr(edition, "_current", info)
+    monkeypatch.setattr(edition, "set_current", lambda _info: None)
+    return info
+
+
+ENTERPRISE_LICENCE = Licence(
+    licence_id="lic_tests",
+    licensee="Test Corp",
+    seats=None,
+    features=frozenset(edition.EE_FEATURES),
+    issued_at=datetime(2026, 1, 1, tzinfo=UTC),
+    expires_at=None,
+    key_id="tests",
+)
+
+
+@pytest.fixture
+def enterprise(monkeypatch: pytest.MonkeyPatch) -> EditionInfo:
+    """A self-hosted Enterprise edition with every ee/ feature licensed."""
+    return use_edition(monkeypatch, EditionInfo(ee_installed=True, licence=ENTERPRISE_LICENCE))
 
 
 async def _superuser_connection() -> asyncpg.Connection:

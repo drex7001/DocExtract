@@ -29,7 +29,16 @@ DEFAULT_PLANS_FILE = Path(__file__).resolve().parent / "plans.yaml"
 FREE = "free"
 
 Feature = Literal[
-    "custom_templates", "webhooks", "auto_classify", "byo_storage", "priority_queue", "sso", "scim", "audit_export"
+    "custom_templates",
+    "webhooks",
+    "auto_classify",
+    "byo_storage",
+    "byo_llm",
+    "priority_queue",
+    "sso",
+    "scim",
+    "audit_export",
+    "custom_roles",
 ]
 FEATURES: tuple[str, ...] = get_args(Feature)
 Interval = Literal["month", "year"]

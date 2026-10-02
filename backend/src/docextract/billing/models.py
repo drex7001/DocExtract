@@ -18,7 +18,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import ARRAY, CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -78,6 +78,8 @@ class Subscription(UUIDv7PrimaryKey, CreatedAt, Base):
     # The provider's own last-change time: older snapshots (out-of-order webhooks) are ignored.
     provider_updated_at: Mapped[datetime | None]
     updated_at: Mapped[datetime]
+    # Add-ons on the subscription (M10): `byo_llm` — the organization brings its LLM keys, the price is discounted.
+    addons: Mapped[list[str]] = mapped_column(ARRAY(String(32)), server_default=text("'{}'"))
 
 
 class CreditEntry(UUIDv7PrimaryKey, Base):

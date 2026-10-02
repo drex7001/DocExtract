@@ -27,7 +27,7 @@ from docextract.auth.deps import (
 from docextract.auth.emails import INVITATION_TTL
 from docextract.auth.models import User
 from docextract.auth.passwords import check_password_policy, hash_password
-from docextract.auth.permissions import Permission, Role, can_assign_role, permissions_for
+from docextract.auth.permissions import Permission, Role, can_grant
 from docextract.auth.schemas import Done, TokenIn, UserOut
 from docextract.auth.service import find_user_id_by_email, new_user, normalize_email, start_session, user_public_id
 from docextract.billing import ledger
@@ -39,6 +39,7 @@ from docextract.db.rls import scoped_session, tenant_session
 from docextract.errors import APIError
 from docextract.ids import InvalidPublicIdError, decode_public_id, encode_public_id, uuid7
 from docextract.orgs.models import Invitation, Membership, Organization
+from docextract.orgs.roles import CustomRoleRef, held_permissions, resolve_grant, role_names, role_ref
 from docextract.orgs.service import (
     create_organization,
     ensure_no_other_free_org,
@@ -55,6 +56,8 @@ router = APIRouter(tags=["organizations"])
 Db = Annotated[Database, Depends(app_db)]
 AppSettings = Annotated[Settings, Depends(app_settings)]
 OrgReader = Annotated[OrgContext, Depends(require_permission(Permission.ORG_READ))]
+# Reading the organization and leaving it work before enrolling in a required 2FA (the SPA explains what to do).
+OrgReaderNo2FA = Annotated[OrgContext, Depends(require_permission(Permission.ORG_READ, allow_without_two_factor=True))]
 OrgAdmin = Annotated[OrgContext, Depends(require_permission(Permission.ORG_UPDATE))]
 MemberManager = Annotated[OrgContext, Depends(require_permission(Permission.MEMBERS_MANAGE))]
 
@@ -82,7 +85,13 @@ class OrgOut(BaseModel):
 
 
 class CurrentOrgOut(OrgOut):
+    custom_role: CustomRoleRef | None = Field(default=None, description="The custom role, when `role` is `custom`.")
     permissions: list[str]
+    two_factor_required: bool = Field(
+        default=False,
+        description="The organization requires two-factor authentication and the caller hasn't turned it on: every "
+        "other organization route answers 403 `two_factor_required` until they do.",
+    )
     plan: EntitlementsOut | None = Field(
         default=None, description="The plan's features and limits when billing is on; null: nothing is limited."
     )
@@ -103,7 +112,9 @@ async def _current_org_out(org: OrgContext, settings: Settings, *, slug: str, na
         slug=slug,
         name=name,
         role=org.role,
-        permissions=permissions_for(org.role),
+        custom_role=role_ref(org.custom_role_id, org.custom_role_name),
+        permissions=sorted(p.value for p in org.granted),
+        two_factor_required=org.two_factor_missing,
         plan=plan,
         read_only=org.read_only,
     )
@@ -143,7 +154,7 @@ async def create_org(body: CreateOrgIn, request: Request, auth: CurrentUser, db:
 
 
 @router.get("/org", operation_id="getCurrentOrg")
-async def get_current_org(org: OrgReader, settings: AppSettings) -> CurrentOrgOut:
+async def get_current_org(org: OrgReaderNo2FA, settings: AppSettings) -> CurrentOrgOut:
     """The organization named by `X-DocExtract-Org`, with the caller's role and permissions (and its plan)."""
     return await _current_org_out(org, settings, slug=org.slug, name=org.name)
 
@@ -196,6 +207,7 @@ class MemberOut(BaseModel):
     id: str
     user: MemberUser
     role: Role
+    custom_role: CustomRoleRef | None = None
     joined_at: datetime
 
 
@@ -214,11 +226,15 @@ async def list_members(org: OrgReader) -> list[MemberOut]:
                 .order_by(Membership.created_at)
             )
         ).all()
+        names = await role_names(session, {m.custom_role_id for m, _ in rows if m.custom_role_id})
     return [
         MemberOut(
             id=encode_public_id("mem", membership.id),
             user=_member_user(user),
             role=Role(membership.role),
+            custom_role=role_ref(membership.custom_role_id, names.get(membership.custom_role_id))
+            if membership.custom_role_id
+            else None,
             joined_at=membership.created_at,
         )
         for membership, user in rows
@@ -227,6 +243,7 @@ async def list_members(org: OrgReader) -> list[MemberOut]:
 
 class UpdateMemberIn(BaseModel):
     role: Role
+    custom_role_id: str | None = Field(default=None, description="The custom role (`rol_…`) when `role` is `custom`.")
 
 
 async def _locked_membership(session: AsyncSession, org: OrgContext, member_id: str) -> Membership:
@@ -236,24 +253,40 @@ async def _locked_membership(session: AsyncSession, org: OrgContext, member_id: 
     return membership
 
 
+def _name(names: dict[uuid.UUID, str], role_id: uuid.UUID | None) -> str | None:
+    return names.get(role_id) if role_id is not None else None
+
+
+def _role_label(role: str, custom_role_id: uuid.UUID | None) -> str:
+    return f"custom:{encode_public_id('rol', custom_role_id)}" if custom_role_id else role
+
+
 @router.patch("/org/members/{member_id}", operation_id="updateMember")
 async def update_member(member_id: str, body: UpdateMemberIn, request: Request, org: MemberManager) -> Done:
     async with org.session() as session:
         membership = await _locked_membership(session, org, member_id)
-        if not (can_assign_role(org.role, membership.role) and can_assign_role(org.role, body.role)):
-            raise APIError(403, "forbidden", "Only owners can grant, change or remove the owner role.")
-        if membership.role == body.role:
+        current = await held_permissions(session, membership.role, membership.custom_role_id)
+        if not can_grant(org.role, org.granted, membership.role, current):
+            raise APIError(
+                403,
+                "forbidden",
+                "Only owners can change an owner, and nobody changes a member with permissions they don't hold.",
+            )
+        ent = await entitlements(session, request.app.state.settings, org.org_id)
+        custom_role_id, _ = await resolve_grant(session, org, ent, body.role, body.custom_role_id)
+        if membership.role == body.role and membership.custom_role_id == custom_role_id:
             return Done()
         if body.role != Role.OWNER:
             await ensure_not_last_owner(session, org.org_id, membership)
-        previous, membership.role = membership.role, body.role
+        previous = _role_label(membership.role, membership.custom_role_id)
+        membership.role, membership.custom_role_id = body.role, custom_role_id
         await record(
             session,
             "member.role_changed",
             organization_id=org.org_id,
             actor_user_id=org.user_id,
             subject=member_id,
-            meta={"from": previous, "to": body.role.value},
+            meta={"from": previous, "to": _role_label(body.role, custom_role_id)},
             ip=client_ip(request),
         )
     return Done()
@@ -263,8 +296,13 @@ async def update_member(member_id: str, body: UpdateMemberIn, request: Request, 
 async def remove_member(member_id: str, request: Request, org: MemberManager) -> Done:
     async with org.session() as session:
         membership = await _locked_membership(session, org, member_id)
-        if not can_assign_role(org.role, membership.role):
-            raise APIError(403, "forbidden", "Only owners can remove an owner.")
+        current = await held_permissions(session, membership.role, membership.custom_role_id)
+        if not can_grant(org.role, org.granted, membership.role, current):
+            raise APIError(
+                403,
+                "forbidden",
+                "Only owners can remove an owner, and nobody removes a member with permissions they don't hold.",
+            )
         await ensure_not_last_owner(session, org.org_id, membership)
         await session.delete(membership)
         await record(
@@ -279,7 +317,7 @@ async def remove_member(member_id: str, request: Request, org: MemberManager) ->
 
 
 @router.post("/org/leave", operation_id="leaveOrg")
-async def leave_org(request: Request, org: OrgReader) -> Done:
+async def leave_org(request: Request, org: OrgReaderNo2FA) -> Done:
     async with org.session() as session:
         membership = (
             await session.execute(
@@ -303,6 +341,7 @@ class InvitationOut(BaseModel):
     id: str
     email: str
     role: Role
+    custom_role: CustomRoleRef | None = None
     invited_by: MemberUser | None
     created_at: datetime
     expires_at: datetime
@@ -312,13 +351,15 @@ class InvitationOut(BaseModel):
 class CreateInvitationIn(BaseModel):
     email: str = Field(max_length=320)
     role: Role
+    custom_role_id: str | None = Field(default=None, description="The custom role (`rol_…`) when `role` is `custom`.")
 
 
-def _invitation_out(invitation: Invitation, inviter: User | None) -> InvitationOut:
+def _invitation_out(invitation: Invitation, inviter: User | None, role_name: str | None = None) -> InvitationOut:
     return InvitationOut(
         id=encode_public_id("inv", invitation.id),
         email=invitation.email,
         role=Role(invitation.role),
+        custom_role=role_ref(invitation.custom_role_id, role_name),
         invited_by=_member_user(inviter) if inviter else None,
         created_at=invitation.created_at,
         expires_at=invitation.expires_at,
@@ -337,16 +378,22 @@ async def list_invitations(org: MemberManager) -> list[InvitationOut]:
                 .order_by(Invitation.created_at.desc())
             )
         ).all()
-    return [_invitation_out(invitation, inviter) for invitation, inviter in rows]
+        names = await role_names(session, {i.custom_role_id for i, _ in rows if i.custom_role_id})
+    return [
+        _invitation_out(
+            invitation, inviter, names.get(invitation.custom_role_id) if invitation.custom_role_id else None
+        )
+        for invitation, inviter in rows
+    ]
 
 
 @router.post("/org/invitations", status_code=201, operation_id="createInvitation")
 async def create_invitation(body: CreateInvitationIn, request: Request, org: MemberManager) -> InvitationOut:
     email = normalize_email(body.email)
-    if not can_assign_role(org.role, body.role):
-        raise APIError(403, "forbidden", "Only owners can invite owners.")
     now = clock.utcnow()
     async with org.session() as session:
+        ent = await entitlements(session, request.app.state.settings, org.org_id)
+        custom_role_id, _ = await resolve_grant(session, org, ent, body.role, body.custom_role_id)
         already_member = (
             await session.execute(
                 select(Membership.id)
@@ -367,7 +414,6 @@ async def create_invitation(body: CreateInvitationIn, request: Request, org: Mem
         ).scalar_one_or_none()
         if pending is not None and pending.expires_at > now:
             raise APIError(409, "invitation_exists", "That person already has a pending invitation. Resend it instead.")
-        ent = await entitlements(session, request.app.state.settings, org.org_id)
         if ent.limit("members") is not None:
             ent.check_limit(
                 "members", await seats_used(session, org.org_id, now), what="members (pending invitations count)"
@@ -380,6 +426,7 @@ async def create_invitation(body: CreateInvitationIn, request: Request, org: Mem
             organization_id=org.org_id,
             email=email,
             role=body.role,
+            custom_role_id=custom_role_id,
             invited_by=org.user_id,
             expires_at=now + INVITATION_TTL,
             created_at=now,
@@ -395,11 +442,12 @@ async def create_invitation(body: CreateInvitationIn, request: Request, org: Mem
             organization_id=org.org_id,
             actor_user_id=org.user_id,
             subject=email,
-            meta={"role": body.role.value},
+            meta={"role": _role_label(body.role, custom_role_id)},
             ip=client_ip(request),
         )
         inviter = await session.get(User, org.user_id)
-        return _invitation_out(invitation, inviter)
+        names = await role_names(session, {custom_role_id} if custom_role_id else set())
+        return _invitation_out(invitation, inviter, names.get(custom_role_id) if custom_role_id else None)
 
 
 async def _pending_invitation(session: AsyncSession, org: OrgContext, invitation_id: str) -> Invitation:
@@ -414,7 +462,8 @@ async def resend_invitation(invitation_id: str, request: Request, org: MemberMan
     """Extend the invitation by 7 days and email a new link (the old link stops working)."""
     async with org.session() as session:
         invitation = await _pending_invitation(session, org, invitation_id)
-        if not can_assign_role(org.role, invitation.role):
+        held = await held_permissions(session, invitation.role, invitation.custom_role_id)
+        if not can_grant(org.role, org.granted, invitation.role, held):
             raise APIError(403, "forbidden", "Only owners can invite owners.")
         invitation.expires_at = clock.utcnow() + INVITATION_TTL
         await _queue(request).defer_in_tx(
@@ -429,7 +478,10 @@ async def resend_invitation(invitation_id: str, request: Request, org: MemberMan
             ip=client_ip(request),
         )
         inviter = await session.get(User, invitation.invited_by) if invitation.invited_by else None
-        return _invitation_out(invitation, inviter)
+        names = await role_names(session, {invitation.custom_role_id} if invitation.custom_role_id else set())
+        return _invitation_out(
+            invitation, inviter, names.get(invitation.custom_role_id) if invitation.custom_role_id else None
+        )
 
 
 @router.delete("/org/invitations/{invitation_id}", operation_id="revokeInvitation")
@@ -528,7 +580,14 @@ async def _join(
         )
     ).first()
     if not already:
-        session.add(Membership(organization_id=invitation.organization_id, user_id=user_id, role=invitation.role))
+        session.add(
+            Membership(
+                organization_id=invitation.organization_id,
+                user_id=user_id,
+                role=invitation.role,
+                custom_role_id=invitation.custom_role_id,
+            )
+        )
     fresh.accepted_at = clock.utcnow()
     await record(
         session,
