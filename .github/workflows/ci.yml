@@ -265,6 +265,44 @@ jobs:
           bash scripts/load-test.sh
           cat "$RUNNER_TEMP/load/load-test.md" >> "$GITHUB_STEP_SUMMARY"
 
+  backup-drill:
+    name: Backup / restore drill (dump as the admin role, restore, verify)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install Tesseract (orientation data)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-osd
+      - name: Create database roles
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+          DOCEXTRACT_DB_APP_PASSWORD: app
+        run: sh deploy/postgres/init/01-roles.sh
+      - run: uv sync --locked --all-packages
+      - name: Seed, back up, restore into a scratch database, serve and verify (scripts/backup-restore-drill.sh)
+        env:
+          DRILL_REPORT: ${{ runner.temp }}/drill.json
+        run: |
+          bash scripts/backup-restore-drill.sh
+          { echo '```json'; cat "$DRILL_REPORT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   supply-chain:
     name: Supply chain (lockfiles, audits, licences)
     runs-on: ubuntu-24.04
