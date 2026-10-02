@@ -15,7 +15,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 | **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks ✅ | ✅ |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core ✅ · M7 Templates UI ✅ | ✅ |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) ✅ · M9 Dashboards ✅ | ✅ |
-| **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE ✅ · M11 Hardening & Cloud | 🟡 |
+| **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE ✅ · M11 Hardening & Cloud 🟡 | 🟡 |
 
 ---
 
@@ -620,13 +620,57 @@ audit-log export and custom roles from `ee/`; the community build (ee/ deleted) 
   ee/ now in the per-package gate); frontend 91 Vitest + 5 Playwright; ruff, mypy, ESLint, tsc clean; public API
   unchanged; `make smoke`, the Caddy and Helm smoke tests green; dev stack end to end.
 
-### M11 Hardening & Cloud ⬜
+### M11 Hardening & Cloud 🟡 (branch `m11-hardening-cloud`)
 
-- ⬜ §17 security checklist walked item by item, findings reported
-- ⬜ Load test: 100 concurrent uploads; simulated primary-provider outage shows fallback
-- ⬜ Backup/restore drill script; runbooks in `docs-site/ops/`
-- ⬜ Terraform for AWS (§3.3); KMS decision (D-021); verify BYPASSRLS on RDS (D-020)
-- ⬜ Release pipeline: GHCR images, cosign signing, SBOM, Helm chart publish
+Decisions: D-043 (kickoff: AWS KMS wraps data keys in core, RLS admin-role policies instead of BYPASSRLS, Terraform
+validated offline, WAF on CloudFront).
+Exit: the §17 checklist is walked with every finding fixed or recorded; 100 concurrent uploads and a primary-provider
+outage pass without losing a document; a backup restores into a working instance by script; the Cloud runs on AWS from
+Terraform with KMS-wrapped secrets on a database role without BYPASSRLS; a tag publishes signed multi-arch images with
+SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
+
+- ⬜ **RLS without BYPASSRLS** (D-020) — migration 0011: a policy `TO <admin role> USING (true)` on every RLS table, the
+  helpers add it to new tables; the admin role is created without BYPASSRLS (Compose, CI, docs); doctor accepts
+  BYPASSRLS or the policies and refuses an app role that is a member of the admin role. *Proof: the whole suite runs
+  with a NOBYPASSRLS admin role; `test_rls.py` (cross-tenant admin reads, app role still isolated, every RLS table
+  has the policy); `test_doctor.py`.*
+- ⬜ **Managed PostgreSQL bootstrap** — `docextract bootstrap-db` creates both roles and the database as a
+  non-superuser master user (RDS-like `CREATEROLE CREATEDB`), idempotently; database TLS options reach both drivers
+  (asyncpg and psycopg). *Proof: `test_bootstrap_db.py` against an RDS-like master role, then migrate + RLS checks;
+  `test_config.py` (TLS query parameters).*
+- ⬜ **AWS KMS envelope keys** (D-021) — `DOCEXTRACT_KMS_KEY_ARN`: data keys generated and wrapped by KMS (botocore),
+  unwrapped keys cached briefly; `rotate-keys` moves local-key values onto KMS (and between KMS keys); doctor round
+  trip. *Proof: `test_kms.py` (fake KMS + botocore Stubber request shapes, mixed blobs, rotation, cache, errors).*
+- ⬜ **§17 security review** — every item walked with evidence in `docs-site/ops/security-review.md`; findings fixed
+  (each with a test) or recorded with a reason; subprocessor list; Trivy (dependencies, image, IaC, secrets) in CI.
+  *Proof: the review document; CI job `security-scan`.*
+- ⬜ **Disposable-email blocking** (deferred from M8) — vendored CC0 domain list refused at sign-up when billing is on.
+  *Proof: `test_auth.py` sign-up cases; licence list.*
+- ⬜ **Status endpoint** (§18 degraded modes) — public `GET /api/status` (extraction degraded when every `extract`
+  route entry is unavailable) and a `/status` page. *Proof: `test_status.py`; Vitest.*
+- ⬜ **Alerts** — Prometheus rules (`deploy/prometheus/alerts.yml`, Helm `PrometheusRule`), each linked to a runbook;
+  CloudWatch alarms in Terraform. *Proof: promtool check + test that every alert's metric exists; kubeconform.*
+- ⬜ **Load test + outage simulation** — `scripts/load-test.sh`: 100 concurrent uploads over several organizations
+  against api + workers + scheduler with two mock OpenAI-compatible providers; the primary fails mid-run.
+  *Proof: every document finishes, no 5xx, fallbacks counted, breaker opened and recovered; CI job `load`; results
+  in `docs-site/ops/load-testing.md`.*
+- ⬜ **Backup / restore drill** — `scripts/backup-restore-drill.sh`: dump, restore into a scratch database + storage
+  copy, `migrate --check`, doctor, row counts, RLS and grants, objects present, secrets decrypt, timings.
+  *Proof: CI job `backup-drill`; runbook `docs-site/ops/backup-restore.md` (incl. RDS point-in-time restore).*
+- ⬜ **Runbooks** (`docs-site/ops/`) — provider outage, queue backlog, database failover, storage outage, credential
+  rotation, backup/restore, alerts, releasing. *Proof: review; every alert links to one.*
+- ⬜ **Terraform for AWS** (§3.3) — VPC, ECS Fargate (api, worker, scheduler, migrate and bootstrap tasks), ALB,
+  CloudFront + WAF, RDS PostgreSQL (TLS, PITR, KMS), S3 (SSE-KMS), ElastiCache Valkey, Secrets Manager, KMS, SES,
+  worker autoscaling on queue depth (scheduler EMF metric), CloudWatch alarms. *Proof: `terraform fmt -check`,
+  `validate`, `terraform test` (mock providers), tflint, Trivy IaC — CI job `terraform`.*
+- ⬜ **Release pipeline** — tag `v*`: multi-arch (amd64 + arm64) images for the full and community editions on GHCR,
+  SBOMs and provenance, cosign keyless signatures and SBOM attestations, Trivy gate, Helm chart pushed to GHCR as an
+  OCI artifact and signed, GitHub release with notes. *Proof: PR dry run (build + SBOM + scan without pushing); a
+  local registry run of the sign/verify commands; `docs-site/ops/releasing.md`.*
+- ⬜ **Nightly eval** (deferred from M4, §16) — scheduled workflow on `eval/benchmark/` with the providers whose keys
+  are configured as secrets (skips without), fails below the accuracy floor. *Proof: workflow dry run with
+  `fake:seed`.*
+- ⬜ **Definition of done** — `make test`, community build, coverage gate, lint, types, `make smoke`, E2E, CI green.
 
 ---
 
@@ -753,3 +797,6 @@ audit-log export and custom roles from `ee/`; the community build (ee/ deleted) 
   copy), Caddy refuses an empty `email`. The production licence-signing key was generated on the maintainer's
   workstation (`~/.config/docextract/licence-signing/`); only its public half is in the repo. Next: M11 Hardening &
   Cloud.
+- 2026-10-02 — M10: PR #16 merged. M11 started on branch `m11-hardening-cloud`. Kickoff (D-043): AWS KMS wraps data keys
+  (core, botocore), RLS admin-role policies so no database role needs BYPASSRLS (the RDS master user can't grant it),
+  Terraform validated offline (no AWS account), CloudFront in front with the WAF on CloudFront.
