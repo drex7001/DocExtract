@@ -65,14 +65,15 @@ Everything is a `DOCEXTRACT_*` environment variable; `deploy/.env.example` lists
 | Area | Variables | Guide |
 |---|---|---|
 | Address | `DOCEXTRACT_PUBLIC_BASE_URL` (https), `DOCEXTRACT_FORWARDED_ALLOW_IPS` | above |
-| Secrets | `DOCEXTRACT_SECRET_KEY`, `DOCEXTRACT_ENCRYPTION_MASTER_KEY` (32+ characters; rotate with `docextract rotate-keys`) | [authentication.md](authentication.md) |
+| Secrets | `DOCEXTRACT_SECRET_KEY`, `DOCEXTRACT_ENCRYPTION_MASTER_KEY` (32+ characters; rotate with `docextract rotate-keys`) — or `DOCEXTRACT_KMS_KEY_ARN` on AWS | [credential-rotation.md](ops/credential-rotation.md) |
+| Database TLS | `?sslmode=verify-full&sslrootcert=/path/ca.pem` in both database URLs, or the CA inline in `DOCEXTRACT_DATABASE_CA_CERT_PEM` | [The database roles](#the-database-roles) |
 | LLM providers | `DOCEXTRACT_OPENAI_API_KEY`, `…_ANTHROPIC_…`, `…_GEMINI_…`, a local OpenAI-compatible server, your own `llm.yaml` | [llm.md](llm.md) |
 | Storage | `DOCEXTRACT_STORAGE_URL`, `DOCEXTRACT_STORAGE_OPTIONS_JSON` (default: the `appdata` volume) | [storage.md](storage.md) |
 | Email | `DOCEXTRACT_EMAIL_BACKEND=smtp`, `DOCEXTRACT_SMTP_*` (verification, password reset, invitations) | [authentication.md](authentication.md) |
 | Sign-in | `DOCEXTRACT_OIDC_*` (Google, Microsoft, any OIDC provider) | [authentication.md](authentication.md) |
 | Rate limits | `DOCEXTRACT_RATE_LIMIT_BACKEND=valkey` + `DOCEXTRACT_VALKEY_URL` when several API processes run | [api.md](api.md) |
 | Webhooks to your LAN | `DOCEXTRACT_WEBHOOK_ALLOW_PRIVATE_NETWORKS=true` | [webhooks.md](webhooks.md) |
-| Metrics, traces | `DOCEXTRACT_METRICS_PORT`, `OTEL_EXPORTER_OTLP_ENDPOINT` | [Monitoring](#monitoring) |
+| Metrics, traces, alerts | `DOCEXTRACT_METRICS_PORT`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `deploy/prometheus/alerts.yml` | [Monitoring](#monitoring) |
 | Enterprise | `DOCEXTRACT_LICENSE_KEY` | [licensing.md](licensing.md) |
 
 Without any LLM key the instance still runs: documents are processed by a built-in fake provider and come back empty
@@ -163,21 +164,38 @@ The chart creates no database. Use a managed PostgreSQL 16+ (with point-in-time 
 
 ## The database roles
 
-DocExtract uses two roles (D-003): `docextract_admin` owns the tables and bypasses row-level security (migrations,
-`doctor`, the scheduler's cross-tenant jobs, the operator console); `docextract_app` owns nothing and is subject to
-row-level security on every tenant table — every request and job runs as it. Compose creates both
-(`deploy/postgres/init/01-roles.sh`). On a managed PostgreSQL, as the master user:
+DocExtract uses two roles (D-003): `docextract_admin` owns the tables (migrations, `doctor`, the scheduler's
+cross-tenant jobs, the operator console) and reads past row-level security through an `admin_access` policy on every
+protected table — it needs **no BYPASSRLS**, which managed services such as RDS can't grant (D-043);
+`docextract_app` owns nothing and is subject to row-level security on every tenant table — every request and job runs
+as it. Compose creates both (`deploy/postgres/init/01-roles.sh`).
+
+On a managed PostgreSQL (RDS, Cloud SQL, Azure), let DocExtract create them as the master user — roles, passwords and
+the database come from the two URLs; run it again any time to reset the passwords from them:
+
+```sh
+DOCEXTRACT_BOOTSTRAP_USER=postgres DOCEXTRACT_BOOTSTRAP_PASSWORD=… docextract bootstrap-db
+docextract migrate
+```
+
+or by hand:
 
 ```sql
-CREATE ROLE docextract_admin LOGIN BYPASSRLS PASSWORD '…';
+CREATE ROLE docextract_admin LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '…';
 CREATE ROLE docextract_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '…';
+GRANT docextract_admin TO CURRENT_USER WITH INHERIT FALSE, SET TRUE;  -- PostgreSQL 16: to own the database
 CREATE DATABASE docextract OWNER docextract_admin;
 REVOKE ALL ON DATABASE docextract FROM PUBLIC;
 GRANT CONNECT, TEMPORARY ON DATABASE docextract TO docextract_app;
 ```
 
-Some managed services restrict `BYPASSRLS` (on RDS the master user can grant it; check yours). `docextract doctor`
-verifies that the app role can't bypass row-level security.
+`docextract doctor` verifies that the app role can't bypass row-level security (nor inherit the admin role) and that
+the admin role passes it on every table.
+
+**TLS to the database**: put libpq's parameters in both URLs — `?sslmode=verify-full&sslrootcert=/etc/ssl/rds.pem`
+(`require` encrypts without checking the server; `verify-full` also checks the certificate and host name). They work
+for both drivers (the API's asyncpg and the worker's psycopg). Where a file can't be mounted, put the CA certificate's
+PEM text in `DOCEXTRACT_DATABASE_CA_CERT_PEM` instead.
 
 ## Monitoring
 
@@ -187,20 +205,18 @@ verifies that the app role can't bypass row-level security.
   `deploy/grafana/docextract.json` ([README](../deploy/grafana/README.md)).
 - Traces over OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
 - JSON logs on stdout, one line per request (`request_id`) and per job.
+- **Alerts**: `deploy/prometheus/alerts.yml` (Prometheus `rule_files`, or `prometheusRule.enabled` in the Helm chart),
+  each linked to its runbook in [ops/](ops/README.md).
+- **Status**: `https://<host>/status` (public; `GET /api/internal/status` for status-page services) — extraction shows
+  *degraded* while no LLM provider is available; uploads keep being accepted.
 
 ## Backups
 
-Back up PostgreSQL (everything except files) and the storage (originals, page images). With Compose:
-
-```sh
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T postgres \
-  pg_dump -U postgres -Fc docextract > docextract-$(date +%F).dump
-docker run --rm -v docextract_appdata:/data -v "$PWD":/backup alpine tar czf /backup/files-$(date +%F).tgz -C /data .
-```
-
-Keep `DOCEXTRACT_ENCRYPTION_MASTER_KEY` with the backups (separately): webhook secrets, 2FA secrets, storage
-credentials and LLM keys in the database are encrypted with it. Restore: create the roles, `pg_restore` as the admin
-role, restore the files, start the same (or a newer) version — it migrates forward.
+Back up PostgreSQL (everything except files), the storage (originals, page images) and, separately, the key that
+encrypts stored secrets (`DOCEXTRACT_ENCRYPTION_MASTER_KEY`): webhook secrets, 2FA secrets, storage credentials and LLM
+keys in the database are unreadable without it. Dump as the admin role with `--enable-row-security` (row-level security
+is forced). Commands, restores and the monthly drill (`scripts/backup-restore-drill.sh`):
+[ops/backup-restore.md](ops/backup-restore.md).
 
 ## Upgrading
 

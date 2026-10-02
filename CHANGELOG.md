@@ -7,6 +7,15 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ### Added
 
+- Hardening and Cloud (M11): Terraform for DocExtract Cloud on AWS (ECS Fargate, RDS, S3, ElastiCache, KMS, SES,
+  CloudFront with WAF, alarms); a release pipeline publishing signed multi-arch images (full and community) with SBOMs
+  and the Helm chart on GHCR; Prometheus alerting rules (and a `PrometheusRule` in the chart) linked to runbooks in
+  `docs-site/ops/`; a public status page; the §17 security review; load-test and backup/restore drill scripts (CI).
+- AWS KMS envelope encryption (`DOCEXTRACT_KMS_KEY_ARN`), moved onto by `docextract rotate-keys`.
+- `docextract bootstrap-db`: the database roles and database on a managed PostgreSQL, as its master user.
+- Database TLS for both drivers (`sslmode=verify-full`, `DOCEXTRACT_DATABASE_CA_CERT_PEM`).
+- The scheduler can publish queue depth to CloudWatch (Embedded Metric Format) for ECS autoscaling.
+- Disposable email domains refused at sign-up when billing is on.
 - Self-host packaging: the `caddy` Compose profile (automatic HTTPS), a Helm chart (api, worker with KEDA autoscaling,
   scheduler, ingress, HPA, PDB, PodMonitor), a Grafana dashboard, self-hosting and upgrade guides.
 - Editions: Enterprise licence keys (Ed25519, verified offline; seats and expiry warn, 14-day grace) unlocking the
@@ -19,6 +28,15 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 - Organizations can require two-factor authentication.
 - `docextract migrate --check`; `docextract migrate` serializes concurrent runs with an advisory lock.
 - `SECURITY.md`, `CONTRIBUTING.md`; placeholder `CLA.md` and `TRADEMARK.md` (pending legal review).
+
+### Changed
+
+- The admin database role no longer needs `BYPASSRLS` (migration `0011`, D-043).
+
+### Security
+
+- Organizations' own LLM gateway URLs are SSRF-checked at every connection (DNS rebinding).
+- Outbound URLs (webhooks) and signed file links are kept out of logs; no `server` banner.
 
 ### Before
 

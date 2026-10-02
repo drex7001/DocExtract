@@ -31,7 +31,23 @@ rest as usual — its `doctor` says which revisions belong to the plugins it doe
 
 ## Version notes
 
-### 0.1 (self-host packaging & Enterprise)
+### 0.1 (the first release: self-host packaging, Enterprise, hardening)
+
+- Migration `0011`: an `admin_access` row-level-security policy for the admin role on every protected table, so it no
+  longer needs `BYPASSRLS` (D-043). Existing installations keep working with BYPASSRLS; once migrated you may drop it
+  (as the superuser: `ALTER ROLE docextract_admin NOBYPASSRLS`) — `doctor`'s `rls.admin_role` check confirms the
+  policies cover every table. Logical dumps as the admin role need `pg_dump --enable-row-security`.
+- Database TLS: libpq parameters (`sslmode`, `sslrootcert`, `sslcert`, `sslkey`) in the database URLs now reach both
+  drivers; `?ssl=require` keeps working. New: `DOCEXTRACT_DATABASE_CA_CERT_PEM`. An unknown `sslmode` is refused at
+  start.
+- New, optional: `DOCEXTRACT_KMS_KEY_ARN` / `DOCEXTRACT_KMS_PREVIOUS_KEY_ARNS` (AWS KMS; then
+  `DOCEXTRACT_ENCRYPTION_MASTER_KEY` is only needed to read older values until `rotate-keys` has moved them),
+  `DOCEXTRACT_CLOUDWATCH_METRICS_NAMESPACE` (scheduler), `DOCEXTRACT_BOOTSTRAP_USER` / `_PASSWORD`
+  (`docextract bootstrap-db`).
+- With billing on, sign-ups from disposable email domains are refused (`400 disposable_email`).
+- Logs: the HTTP clients' request lines (`httpx`, `httpx2`) are no longer logged at INFO; `/files/byo/<token>` paths
+  are logged without the token. Responses no longer carry `server: uvicorn`.
+- `GET /api/internal/status` and the `/status` page (public).
 
 - Migration `0010`: organizations' own storage buckets and LLM keys, custom roles, the BYO-LLM add-on. Migration
   `ee_0001` (full image): verified domains, SAML and SCIM state.
