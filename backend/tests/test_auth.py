@@ -3,6 +3,7 @@ reset, logout, sessions and their cookies (ARCHITECTURE.md §6.1, §17)."""
 
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 from http.cookies import SimpleCookie
 
@@ -10,7 +11,9 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
+from docextract.app import create_app
 from docextract.audit.models import AuditLogEntry
+from docextract.auth.disposable import is_disposable
 from docextract.auth.models import User, UserSession
 from docextract.db.engine import Database
 
@@ -26,6 +29,7 @@ from .authutil import (
     signed_in,
     unique_email,
 )
+from .conftest import make_settings
 
 
 def _cookie(response: httpx.Response, name: str) -> SimpleCookie:
@@ -337,3 +341,29 @@ async def test_resend_verification(
     token = await box.token_for(user.email, "/verify-email")
     assert (await client.post(f"{API}/auth/verify-email", json={"token": token})).status_code == 200
     assert (await login(client, user.email)).status_code == 200
+
+
+@pytest.mark.parametrize("email", ["someone@mailinator.com", "someone@inbox.Mailinator.com", "x@0-mail.com"])
+async def test_disposable_addresses_cant_sign_up_when_billing_is_on(make_client: ClientFactory, email: str) -> None:
+    """The free tier's abuse guard (§14.2, deferred from M8): a vendored CC0 list, subdomains included."""
+    client = await browser(make_client, create_app(make_settings(billing_provider="fake")))
+    response = await client.post(f"{API}/auth/register", json={"name": "N", "email": email, "password": PASSWORD})
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "disposable_email"
+    assert response.json()["error"]["field"] == "email"
+
+
+async def test_disposable_addresses_are_fine_without_billing_and_real_ones_with_it(make_client: ClientFactory) -> None:
+    assert is_disposable("a@mailinator.com")
+    assert not is_disposable("a@gmail.com")
+    assert not is_disposable("a@example.com")
+    self_hosted = await browser(make_client)
+    response = await self_hosted.post(
+        f"{API}/auth/register", json={"name": "N", "email": f"{uuid.uuid4().hex}@mailinator.com", "password": PASSWORD}
+    )
+    assert response.status_code == 202
+    cloud = await browser(make_client, create_app(make_settings(billing_provider="fake")))
+    response = await cloud.post(
+        f"{API}/auth/register", json={"name": "N", "email": unique_email(), "password": PASSWORD}
+    )
+    assert response.status_code == 202
