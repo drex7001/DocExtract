@@ -7,7 +7,8 @@
 #
 # Needs the test Postgres (`make test-db`; CI: its service container) and a built SPA (`npm run build`).
 #   DOCEXTRACT_TEST_PG_HOST / _PORT (default 127.0.0.1:55432), E2E_PORT (default 8766), E2E_DB (default
-#   docextract_e2e), E2E_BILLING_PROVIDER (e.g. `fake`: plans, credits and the Billing page, D-037)
+#   docextract_e2e), E2E_BILLING_PROVIDER (e.g. `fake`: plans, credits and the Billing page, D-037),
+#   E2E_ENTERPRISE=1 (an Enterprise instance on a throwaway licence: scripts/e2e-enterprise.py, D-041)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -55,4 +56,9 @@ uv run docextract migrate >/dev/null
 uv run docextract create-admin --demo >/dev/null
 # A platform operator for the operator console (ops@example.com / operator-password).
 echo "operator-password" | uv run docextract create-admin --email ops@example.com --name "Ops" --password-stdin >/dev/null
+if [ -n "${E2E_ENTERPRISE:-}" ]; then
+  read -r E2E_LICENCE_PUBLIC_KEY DOCEXTRACT_LICENSE_KEY < <(uv run python scripts/e2e-enterprise.py licence)
+  export E2E_LICENCE_PUBLIC_KEY DOCEXTRACT_LICENSE_KEY
+  exec uv run python scripts/e2e-enterprise.py all --host 127.0.0.1 --port "$port"
+fi
 exec uv run docextract all --host 127.0.0.1 --port "$port"
