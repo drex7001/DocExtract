@@ -620,7 +620,7 @@ audit-log export and custom roles from `ee/`; the community build (ee/ deleted) 
   ee/ now in the per-package gate); frontend 91 Vitest + 5 Playwright; ruff, mypy, ESLint, tsc clean; public API
   unchanged; `make smoke`, the Caddy and Helm smoke tests green; dev stack end to end.
 
-### M11 Hardening & Cloud ✅ (branch `m11-hardening-cloud`)
+### M11 Hardening & Cloud ✅ (branch `m11-hardening-cloud`, PR #17)
 
 Decisions: D-043 (kickoff: AWS KMS wraps data keys in core, RLS admin-role policies instead of BYPASSRLS, Terraform
 validated offline, WAF on CloudFront), D-044 (build notes).
@@ -825,4 +825,4 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
   (DKIM tokens read through the data source); Trivy can't parse a multi-member uv lock; cosign 3 key-based signing
   without Rekor needs `--use-signing-config=false`. Not done: applying the Terraform to a real AWS account (no
   account, D-043), the first release tag (the maintainer's), legal review of the placeholders (F11). Phase 5
-  (distribution & launch) complete.
+  (distribution & launch) complete. PR #17, CI green (15 checks).
