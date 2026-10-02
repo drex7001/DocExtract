@@ -33,6 +33,7 @@ ignore = [
 "backend/tests/**" = ["S", "PT011", "ASYNC240"]  # blocking pathlib calls are fine in tests
 # App-level tests of ee/ features (skipped when ee/ is deleted: `pytest.importorskip("docextract_ee")` first).
 "backend/tests/test_ee_*.py" = ["S", "PT011", "ASYNC240", "TID251", "E402"]
+"scripts/e2e-enterprise.py" = ["TID251"]  # E2E harness for the Enterprise edition
 "ee/tests/**" = ["S"]
 "ee/**" = ["TID251"]
 "backend/migrations/**" = ["S608"]

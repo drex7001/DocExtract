@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-from tests.samlutil import SamlIdP  # noqa: E402
+from tests.samlutil import SamlIdP
 
 PORT = int(os.environ.get("E2E_IDP_PORT", "8769"))
 BASE = f"http://127.0.0.1:{PORT}"
@@ -48,7 +48,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def do_GET(self) -> None:  # noqa: N802 - http.server's naming
+    def do_GET(self) -> None:
         url = urlsplit(self.path)
         if url.path == "/healthz":
             self._send(200, "ok", "text/plain")
@@ -67,7 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, "not found", "text/plain")
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         length = int(self.headers.get("Content-Length", "0"))
         form = parse_qs(self.rfile.read(length).decode())
         request = _request(form["SAMLRequest"][0])
