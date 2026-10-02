@@ -54,6 +54,17 @@ the HTTP stack of the `openai` and `anthropic` SDKs), `jiter` (MIT), `distro` (A
 (BSD-3-Clause), `googleapis-common-protos` and the other `opentelemetry-*` packages (Apache-2.0), `truststore`
 (MIT), `sniffio` (MIT OR Apache-2.0).
 
+## Python — Enterprise plugins (`ee/pyproject.toml`)
+
+| Package | Licence | Why |
+|---|---|---|
+| `httpx` | BSD-3-Clause | Paddle Billing API client (listed above for core too) |
+| `signxml` | Apache-2.0 | XML signature verification of SAML responses (pure Python on lxml + cryptography; D-041) |
+| `dnspython` | ISC | DNS TXT lookups for verified email domains (SAML / SCIM, D-041) |
+
+Transitive: `lxml` (BSD-3-Clause; its wheels bundle libxml2 / libxslt, MIT), `certifi` (MPL-2.0, file-level copyleft,
+used unmodified — already pulled in by `httpx`).
+
 ## Python — development (root `pyproject.toml`, group `dev`)
 
 | Package | Licence | Why |

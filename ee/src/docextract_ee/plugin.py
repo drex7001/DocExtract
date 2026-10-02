@@ -25,9 +25,18 @@ def register(registry: PluginRegistry) -> None:
     registry.add_models("docextract_ee.models")
     registry.add_doctor_check(check_licence)
 
+    from docextract_ee.domains.routes import admin_router as domains_admin_router
+    from docextract_ee.domains.routes import router as domains_router
     from docextract_ee.roles.routes import router as roles_router
+    from docextract_ee.sso_saml import routes as saml
 
     registry.add_internal_router(roles_router)
+    registry.add_internal_router(domains_router)
+    registry.add_internal_router(domains_admin_router)
+    registry.add_internal_router(saml.settings_router)
+    registry.add_internal_router(saml.discovery_router)
+    registry.add_router(saml.public_router)
+    registry.add_login_guard(saml.enforce_sso_guard)
 
     if settings.deployment_mode == "cloud":
         from docextract_ee.billing_paddle.checkout import router as checkout_router

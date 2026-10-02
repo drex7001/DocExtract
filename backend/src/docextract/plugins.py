@@ -24,6 +24,7 @@ from docextract.edition import Edition, EditionInfo, Licence
 if TYPE_CHECKING:
     from fastapi import APIRouter
 
+    from docextract.auth.guards import LoginGuard
     from docextract.billing.provider import BillingProvider
     from docextract.doctor import CheckResult, DoctorContext
 
@@ -50,6 +51,7 @@ class PluginRegistry:
     internal_routers: list[APIRouter] = field(default_factory=list)
     migration_locations: list[Path] = field(default_factory=list)
     model_modules: list[str] = field(default_factory=list)
+    login_guards: list[LoginGuard] = field(default_factory=list)
     ee_installed: bool = False
     licence: Licence | None = None
     licence_error: str | None = None
@@ -65,6 +67,10 @@ class PluginRegistry:
 
     def add_internal_router(self, router: APIRouter) -> None:
         self.internal_routers.append(router)
+
+    def add_login_guard(self, guard: LoginGuard) -> None:
+        """Called after a password or OIDC sign-in's credentials checked out; may refuse it (enforced SSO)."""
+        self.login_guards.append(guard)
 
     def add_migrations(self, location: Path) -> None:
         """An Alembic versions directory with the plugin's own branch (its first revision `depends_on` core)."""

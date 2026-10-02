@@ -1,7 +1,7 @@
 """Enterprise tables (`ee` branch; M10, D-018, D-041): verified domains, SSO settings, used SAML assertions, SCIM
-tokens, users, groups and group members — all tenant data with forced RLS; pre-authentication lookups (SAML ACS, SCIM
-bearer tokens, SSO discovery by email domain) as narrow SECURITY DEFINER functions returning ids; and the licence's
-seat count (users with a membership), which no tenant transaction could see.
+tokens, users, groups and group members — all tenant data with forced RLS; pre-authentication lookups (SCIM bearer
+tokens, SSO discovery and enforcement by email domain) as narrow SECURITY DEFINER functions returning ids; and the
+licence's seat count (users with a membership), which no tenant transaction could see.
 
 Revision ID: ee_0001
 Revises:
@@ -200,9 +200,6 @@ def upgrade() -> None:
         "ee_domain_owner(p_domain text)",
         "uuid",
         "SELECT organization_id FROM org_domains WHERE domain = lower(p_domain) AND verified_at IS NOT NULL",
-    )
-    create_lookup_function(
-        "ee_sso_settings_org(p_id uuid)", "uuid", "SELECT organization_id FROM sso_settings WHERE id = p_id"
     )
     create_lookup_function(
         "ee_scim_token_lookup(p_prefix text)",
