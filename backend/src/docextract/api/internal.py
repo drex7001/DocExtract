@@ -28,6 +28,7 @@ from docextract.orgs import routes as org_routes
 from docextract.orgs import security_routes as org_security_routes
 from docextract.orgs import settings_routes as org_settings_routes
 from docextract.plugins import Edition, PluginRegistry
+from docextract.storage import settings_routes as storage_settings_routes
 from docextract.templates import authoring_routes as template_authoring_routes
 from docextract.templates import internal_routes as template_routes
 from docextract.webhooks import routes as webhook_routes
@@ -105,6 +106,7 @@ router.include_router(webhook_routes.router)
 router.include_router(org_settings_routes.router)
 router.include_router(org_security_routes.router)
 router.include_router(org_roles.router)
+router.include_router(storage_settings_routes.router)
 router.include_router(analytics_routes.router)
 router.include_router(analytics_insights.router)
 router.include_router(billing_routes.router)

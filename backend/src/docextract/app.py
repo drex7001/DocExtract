@@ -34,6 +34,7 @@ from docextract.security.envelope import Keyring
 from docextract.spa import SPAFallback
 from docextract.storage import open_blob_store, storage_image_origins
 from docextract.storage import routes as storage_routes
+from docextract.storage.byo import StoreResolver
 
 log = get_logger("docextract.app")
 
@@ -109,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.job_queue = ProcrastinateJobQueue()
     app.state.oidc = OIDCClient()
     app.state.blob_store = open_blob_store(settings)
+    app.state.stores = StoreResolver(app.state.blob_store, app.state.keyring, settings)
     app.state.credits = credits_for(settings)
     app.state.billing = open_billing(settings, app.state.plugins)
     app.state.entitlements_cache = EntitlementsCache()

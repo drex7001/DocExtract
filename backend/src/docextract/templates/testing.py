@@ -192,10 +192,11 @@ async def _process(res: WorkerResources, test: TemplateTest, run: _Run) -> engin
         org_settings = (
             await session.execute(select(Organization.settings).where(Organization.id == run.org_id))
         ).scalar_one_or_none()
-    if sample is None or sample.deleted_at is not None or sample.storage_key is None:
-        raise RunFailure("extraction_failed", "The sample document is no longer stored.")
+        if sample is None or sample.deleted_at is not None or sample.storage_key is None:
+            raise RunFailure("extraction_failed", "The sample document is no longer stored.")
+        store = await res.stores.get(session, sample.storage_config_id)
     try:
-        document = await res.blob_store.get_bytes(sample.storage_key)
+        document = await store.get_bytes(sample.storage_key)
     except BlobNotFoundError:
         raise RunFailure("extraction_failed", "The sample document is missing from storage.") from None
     kind = sniff(document[:SNIFF_BYTES])

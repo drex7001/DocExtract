@@ -144,7 +144,7 @@ async def purge_retention(timestamp: int) -> int:
     """Files and result data past each organization's retention period are purged (§8.3, D-033)."""
     res = resources()
     return await retention.purge_expired(
-        res.db, res.blob_store, now=clock.utcnow(), apply_plans=res.settings.billing_enabled
+        res.db, res.stores, now=clock.utcnow(), apply_plans=res.settings.billing_enabled
     )
 
 

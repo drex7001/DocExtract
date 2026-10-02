@@ -24,6 +24,7 @@ from docextract.plugins import load_plugins
 from docextract.queue.jobqueue import JobQueue, ProcrastinateJobQueue
 from docextract.security.envelope import Keyring
 from docextract.storage import BlobStore, open_blob_store
+from docextract.storage.byo import StoreResolver
 
 
 @dataclass
@@ -37,6 +38,8 @@ class WorkerResources:
     billing: BillingService
     job_queue: JobQueue
     llm: LLMRuntime
+    # Resolves a document's store: `blob_store` or the organization's own bucket (M10).
+    stores: StoreResolver
 
 
 _current: WorkerResources | None = None
@@ -63,16 +66,19 @@ async def worker_resources(
     owns_db = db is None
     database = db or app_database(settings)
     owns_llm = llm is None
+    keyring = Keyring.from_settings(settings)
+    platform_store = blob_store or open_blob_store(settings)
     opened = WorkerResources(
         settings=settings,
         db=database,
         email=email or backend_for(settings),
-        keyring=Keyring.from_settings(settings),
-        blob_store=blob_store or open_blob_store(settings),
+        keyring=keyring,
+        blob_store=platform_store,
         credits=credits_for(settings),
         billing=billing or open_billing(settings, load_plugins(settings)),
         job_queue=job_queue or ProcrastinateJobQueue(),
         llm=llm or open_runtime(settings, store=PostgresBreakerStore(database)),
+        stores=StoreResolver(platform_store, keyring, settings),
     )
     previous, _current = _current, opened
     try:

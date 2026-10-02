@@ -88,6 +88,8 @@ class NewExtraction:
     idempotency_key: str | None
     webhook_url: str | None
     metadata: dict[str, Any] = field(default_factory=dict)
+    # The organization's own bucket the file was written to (M10); None: the platform store.
+    storage_config_id: uuid.UUID | None = None
 
     @property
     def reserved_pages(self) -> int:
@@ -124,6 +126,7 @@ async def insert_extraction(
         file_size=new.file_size,
         file_sha256=new.file_sha256,
         storage_key=new.storage_key,
+        storage_config_id=new.storage_config_id,
         page_count=new.page_count,
         idempotency_key=new.idempotency_key,
         search_text=search_text(new.file_name, None, None),

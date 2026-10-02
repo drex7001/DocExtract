@@ -640,7 +640,7 @@ async def test_retention_purges_files_and_data(
     await process(world, app_db, recent)
 
     store = world.app.state.blob_store
-    purged = await retention.purge_expired(app_db, store, now=clock.now)
+    purged = await retention.purge_expired(app_db, world.app.state.stores, now=clock.now)
     assert purged >= 1
     row = await pipelineutil.extraction_row(admin_db, decode_public_id("ext", old))
     assert row.purged_at == clock.now
@@ -669,7 +669,7 @@ async def test_retention_purges_files_and_data(
     public = (await api.get(f"/v1/extractions/{old}", headers=apiutil.bearer(key))).json()
     assert public["purged_at"] is not None
     assert public["data"] is None
-    assert await retention.purge_expired(app_db, store, now=clock.now) == 0  # nothing left to do
+    assert await retention.purge_expired(app_db, world.app.state.stores, now=clock.now) == 0  # nothing left to do
 
 
 # ---- wire format (D-017) -------------------------------------------------------------------------------

@@ -33,7 +33,8 @@ from docextract.extractions.upload import MAX_METADATA_BYTES, Uploader, create_f
 from docextract.ids import InvalidPublicIdError, decode_public_id
 from docextract.logs import get_logger
 from docextract.responses import DecimalJSONResponse
-from docextract.storage.base import BlobStore, StorageUnavailableError
+from docextract.storage.base import StorageUnavailableError
+from docextract.storage.byo import StoreResolver
 from docextract.storage.keys import page_image_key
 
 router = APIRouter(prefix="/extractions", tags=["Extractions"])
@@ -288,7 +289,7 @@ async def delete_extraction(extraction_id: ExtractionId, request: Request, api_k
     """Delete the stored files and results now. The extraction then no longer exists for the API."""
     extraction = await actions.delete(
         lambda: tenant_session(_db(request), api_key.org_id),
-        request.app.state.blob_store,
+        request.app.state.stores,
         request.app.state.credits,
         org_id=api_key.org_id,
         extraction_id=_uuid(extraction_id),
@@ -317,13 +318,21 @@ async def get_page(
     """Redirects to a short-lived URL of the rendered page image (JPEG, long edge at most 2,000 px).
     Pages exist once the processing pipeline has rendered them; before that, and for pages beyond the
     document, this is 404."""
-    async with tenant_session(_db(request), api_key.org_id) as session:
-        extraction = await _load(session, extraction_id)
-    if page > extraction.rendered_pages:
-        raise APIError(404, "not_found", "No page image is available for this page (yet).")
-    store: BlobStore = request.app.state.blob_store
+    stores: StoreResolver = request.app.state.stores
     try:
-        url = await store.signed_get_url(page_image_key(api_key.org_id, extraction.id, page), PAGE_URL_TTL_S)
+        async with tenant_session(_db(request), api_key.org_id) as session:
+            extraction = await _load(session, extraction_id)
+            if page > extraction.rendered_pages:
+                raise APIError(404, "not_found", "No page image is available for this page (yet).")
+            store = await stores.get(session, extraction.storage_config_id)
+        url = await stores.signed_url(
+            store,
+            extraction.storage_config_id,
+            api_key.org_id,
+            page_image_key(api_key.org_id, extraction.id, page),
+            content_type="image/jpeg",
+            ttl_s=PAGE_URL_TTL_S,
+        )
     except StorageUnavailableError as exc:
         log.error("page_url_storage_unavailable", error=str(exc))
         raise APIError(503, "storage_unavailable", "Storage is temporarily unavailable. Retry later.") from None

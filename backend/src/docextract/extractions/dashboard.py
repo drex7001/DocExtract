@@ -46,7 +46,8 @@ from docextract.ids import InvalidPublicIdError, decode_public_id, encode_public
 from docextract.llm.models import LlmCall
 from docextract.logs import get_logger
 from docextract.orgs.service import member_names
-from docextract.storage.base import BlobStore, StorageUnavailableError
+from docextract.storage.base import StorageUnavailableError
+from docextract.storage.byo import StoreResolver
 from docextract.storage.keys import page_image_key
 from docextract.templates.definition import TemplateDefinition
 from docextract.templates.service import AUTO, ResolvedTemplate, resolve_template
@@ -575,18 +576,40 @@ class DocumentFiles(BaseModel):
 
 @router.get("/extractions/{extraction_id}/files", operation_id="getDocumentFiles")
 async def get_document_files(extraction_id: str, request: Request, org: Worker) -> DocumentFiles:
-    async with org.session() as session:
-        extraction = await actions.load(session, _decode(extraction_id))
-    store: BlobStore = request.app.state.blob_store
+    stores: StoreResolver = request.app.state.stores
     now = clock.utcnow()
     try:
+        async with org.session() as session:
+            extraction = await actions.load(session, _decode(extraction_id))
+            store = await stores.get(session, extraction.storage_config_id)
+        config_id = extraction.storage_config_id
         original = (
-            FileLink(url=await store.signed_get_url(extraction.storage_key, URL_TTL_S))
+            FileLink(
+                url=await stores.signed_url(
+                    store,
+                    config_id,
+                    org.org_id,
+                    extraction.storage_key,
+                    content_type=extraction.file_mime,
+                    disposition="attachment",
+                    ttl_s=URL_TTL_S,
+                )
+            )
             if extraction.storage_key
             else None
         )
         pages = [
-            PageLink(number=n, url=await store.signed_get_url(page_image_key(org.org_id, extraction.id, n), URL_TTL_S))
+            PageLink(
+                number=n,
+                url=await stores.signed_url(
+                    store,
+                    config_id,
+                    org.org_id,
+                    page_image_key(org.org_id, extraction.id, n),
+                    content_type="image/jpeg",
+                    ttl_s=URL_TTL_S,
+                ),
+            )
             for n in range(1, extraction.rendered_pages + 1)
         ]
     except StorageUnavailableError as exc:
@@ -752,7 +775,7 @@ async def rerun_document(extraction_id: str, body: RerunIn, request: Request, or
 async def delete_document(extraction_id: str, request: Request, org: Deleter) -> Done:
     await actions.delete(
         org.session,
-        request.app.state.blob_store,
+        request.app.state.stores,
         request.app.state.credits,
         org_id=org.org_id,
         extraction_id=_decode(extraction_id),

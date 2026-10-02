@@ -103,6 +103,8 @@ class Run:
     calls: list[CallRecord] = field(default_factory=list)
     classification: dict[str, Any] | None = None
     template: ResolvedTemplate | None = None
+    # Where the document's files live: the platform store or the organization's own bucket (M10).
+    store: BlobStore | None = None
 
 
 def _job(org_id: uuid.UUID, extraction_id: uuid.UUID, scheduled_at: datetime | None = None) -> JobSpec:
@@ -252,8 +254,10 @@ async def process_extraction(
 async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> None:
     if extraction.storage_key is None:
         raise PipelineFailure("extraction_failed", "The uploaded file is no longer stored.")
+    async with tenant_session(res.db, run.org_id) as session:
+        run.store = await res.stores.get(session, extraction.storage_config_id)
     try:
-        document = await res.blob_store.get_bytes(extraction.storage_key)
+        document = await run.store.get_bytes(extraction.storage_key)
     except BlobNotFoundError:
         raise PipelineFailure("extraction_failed", "The uploaded file is missing from storage.") from None
     kind = sniff(document[:SNIFF_BYTES])
@@ -265,7 +269,7 @@ async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> No
         except PreprocessError as exc:
             raise PipelineFailure(exc.code, exc.message) from None
     metrics.PAGES.labels(run.prepared.route).inc(run.prepared.page_count)
-    await _store_pages(res.blob_store, run.org_id, run.extraction_id, run.prepared)
+    await _store_pages(run.store, run.org_id, run.extraction_id, run.prepared)
     run.rendered_pages = run.prepared.page_count
 
     async with tenant_session(res.db, run.org_id) as session:
@@ -399,7 +403,7 @@ async def _lock_live(session: AsyncSession, run: Run) -> Extraction | None:
 async def _purge_if_deleted(res: WorkerResources, run: Run) -> None:
     """Deleted while processing: the DELETE purged the folder before this run wrote pages."""
     log.info("extraction_deleted_during_processing", extraction_id=str(run.extraction_id))
-    await res.blob_store.delete_prefix(extraction_prefix(run.org_id, run.extraction_id))
+    await (run.store or res.blob_store).delete_prefix(extraction_prefix(run.org_id, run.extraction_id))
 
 
 async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome) -> None:

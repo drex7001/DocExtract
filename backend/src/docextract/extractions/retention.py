@@ -22,7 +22,8 @@ from docextract.db.rls import tenant_session
 from docextract.extractions import actions
 from docextract.extractions.models import RUNNING_STATUSES, Extraction
 from docextract.logs import get_logger
-from docextract.storage.base import BlobStore, StorageUnavailableError
+from docextract.storage.base import StorageUnavailableError
+from docextract.storage.byo import StoreResolver
 from docextract.storage.keys import extraction_prefix
 
 log = get_logger("docextract.retention")
@@ -68,7 +69,13 @@ async def _due(db: Database, now: datetime, limit: int, apply_plans: bool) -> li
     return [(row.organization_id, row.extraction_id) for row in rows]
 
 
-async def purge_one(db: Database, store: BlobStore, org_id: uuid.UUID, extraction_id: uuid.UUID, now: datetime) -> bool:
+class ByoStorageUnavailableError(StorageUnavailableError):
+    """An organization's own bucket failed: skip its documents this run, keep purging the others."""
+
+
+async def purge_one(
+    db: Database, stores: StoreResolver, org_id: uuid.UUID, extraction_id: uuid.UUID, now: datetime
+) -> bool:
     async with tenant_session(db, org_id) as session:
         extraction = (
             await session.execute(select(Extraction).where(Extraction.id == extraction_id).with_for_update())
@@ -81,7 +88,17 @@ async def purge_one(db: Database, store: BlobStore, org_id: uuid.UUID, extractio
         ):
             return False
         extraction.storage_key = None
-    await store.delete_prefix(extraction_prefix(org_id, extraction_id))
+        config_id = extraction.storage_config_id
+        try:
+            store = await stores.get(session, config_id)
+        except StorageUnavailableError as exc:
+            raise ByoStorageUnavailableError(str(exc)) from exc
+    try:
+        await store.delete_prefix(extraction_prefix(org_id, extraction_id))
+    except StorageUnavailableError as exc:
+        if config_id is not None:
+            raise ByoStorageUnavailableError(str(exc)) from exc
+        raise
     async with tenant_session(db, org_id) as session:
         extraction = (
             await session.execute(select(Extraction).where(Extraction.id == extraction_id).with_for_update())
@@ -92,20 +109,27 @@ async def purge_one(db: Database, store: BlobStore, org_id: uuid.UUID, extractio
     return True
 
 
-async def purge_expired(db: Database, store: BlobStore, *, now: datetime, apply_plans: bool = False) -> int:
-    """Purge what is due, up to `MAX_PER_RUN` extractions; stops early when storage is unavailable. With billing
-    (`apply_plans`) the plans' retention limits apply too."""
+async def purge_expired(db: Database, stores: StoreResolver, *, now: datetime, apply_plans: bool = False) -> int:
+    """Purge what is due, up to `MAX_PER_RUN` extractions; stops early when the platform storage is unavailable (an
+    organization's own bucket failing only skips that organization this run). With billing (`apply_plans`) the
+    plans' retention limits apply too."""
     purged = 0
+    skipped: set[uuid.UUID] = set()
     while purged < MAX_PER_RUN:
-        due = await _due(db, now, BATCH, apply_plans)
+        due = [(org, ext) for org, ext in await _due(db, now, BATCH, apply_plans) if org not in skipped]
         if not due:
             break
         progressed = 0
         for org_id, extraction_id in due:
+            if org_id in skipped:
+                continue
             try:
-                if await purge_one(db, store, org_id, extraction_id, now):
+                if await purge_one(db, stores, org_id, extraction_id, now):
                     purged += 1
                     progressed += 1
+            except ByoStorageUnavailableError as exc:
+                log.error("retention_byo_storage_unavailable", org_id=str(org_id), error=str(exc))
+                skipped.add(org_id)
             except StorageUnavailableError as exc:
                 log.error("retention_storage_unavailable", error=str(exc), purged=purged)
                 return purged
