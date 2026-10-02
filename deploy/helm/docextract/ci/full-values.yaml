@@ -23,6 +23,10 @@ worker:
     maxReplicaCount: 20
 podMonitor:
   enabled: true
+prometheusRule:
+  enabled: true
+  labels:
+    release: kube-prometheus-stack
 llmRouting: |
   providers:
     local:

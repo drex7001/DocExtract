@@ -1,0 +1,154 @@
+# DocExtract alerting rules (Prometheus 2.x / 3.x). Every alert links to the runbook that handles it
+# (docs-site/ops/). Load this file with `rule_files:`, or enable `prometheusRule` in the Helm chart (its copy,
+# deploy/helm/docextract/files/prometheus-alerts.yml, must stay identical — a test checks it).
+#
+# Severities: `page` wakes someone up (customers are affected now); `ticket` is handled in working hours.
+# Validate: promtool check rules deploy/prometheus/alerts.yml && promtool test rules deploy/prometheus/alerts.test.yml
+
+groups:
+  - name: docextract.availability
+    rules:
+      - alert: DocExtractTargetDown
+        expr: up{job=~".*docextract.*"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "A DocExtract process stopped answering metrics scrapes ({{ $labels.instance }})"
+          description: "The api / worker / scheduler process is down or its metrics listener is unreachable."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextracttargetdown
+
+      - alert: DocExtractNotReady
+        expr: sum(rate(docextract_http_requests_total{route="/readyz", status="503"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "/readyz fails: the database or object storage is unreachable"
+          description: "Readiness has failed for 5 minutes; uploads fail fast with 503 storage_unavailable or time out."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractnotready
+
+      - alert: DocExtractAPIErrors
+        expr: |
+          sum(rate(docextract_http_requests_total{status=~"5..", route!="/readyz"}[5m]))
+            / clamp_min(sum(rate(docextract_http_requests_total{route!="/readyz"}[5m])), 1e-9) > 0.02
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "More than 2 % of API requests fail with 5xx ({{ $value | humanizePercentage }})"
+          description: "The 99.9 % availability target (ARCHITECTURE.md §18) burns fast at this rate."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractapierrors
+
+      - alert: DocExtractAPILatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(docextract_http_request_duration_seconds_bucket{route!~"/v1/extractions|/api/internal/extractions(/export)?|/files/.*"}[10m]))
+          ) > 2.5
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "API p95 latency above 2.5 s (uploads, exports and file downloads excluded)"
+          description: "Reads are slow: check database load and connection-pool saturation."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractapilatency
+
+  - name: docextract.extraction
+    rules:
+      - alert: DocExtractProviderBreakerOpen
+        expr: max by (provider, model) (docextract_llm_breaker_state) == 2
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "LLM circuit breaker open for {{ $labels.provider }} / {{ $labels.model }}"
+          description: "Calls fall back to the next route entry; extraction continues if a fallback is available."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/provider-outage.md
+
+      - alert: DocExtractExtractionStalled
+        expr: |
+          sum(increase(docextract_extractions_deferred_total{reason="unavailable"}[10m])) > 0
+            and sum(increase(docextract_llm_calls_total{purpose="extract", status="ok"}[10m])) == 0
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "No LLM provider can extract: documents are queued, none are processed"
+          description: "Every entry of the extract route is unavailable. Uploads still succeed (status stays queued)."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/provider-outage.md
+
+      - alert: DocExtractQueueBacklog
+        expr: sum(docextract_queue_jobs{queue="extract", status="todo"}) > 200
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $value }} extraction jobs waiting for 15 minutes"
+          description: "Workers can't keep up, or are deferring (provider outage, per-organization concurrency)."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/queue-backlog.md
+
+      - alert: DocExtractSchedulerSilent
+        expr: absent(docextract_queue_jobs)
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "No scheduler heartbeat: periodic tasks (stalled-job retry, retention, credit sweep) are not running"
+          description: "The queue-depth gauge is published by the scheduler every minute; none has been seen."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/queue-backlog.md#the-scheduler-is-down
+
+      - alert: DocExtractExtractionFailures
+        expr: |
+          sum(rate(docextract_extractions_finished_total{status="failed", failure_code=~"extraction_failed|provider_unavailable"}[30m]))
+            / clamp_min(sum(rate(docextract_extractions_finished_total[30m])), 1e-9) > 0.1
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "More than 10 % of extractions fail for model or provider reasons"
+          description: "Not document problems (encrypted PDFs and the like): look at provider errors and recent model or prompt changes."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractextractionfailures
+
+      - alert: DocExtractWebhookFailures
+        expr: |
+          sum(rate(docextract_webhook_deliveries_total{outcome="failed"}[1h]))
+            / clamp_min(sum(rate(docextract_webhook_deliveries_total{outcome=~"succeeded|failed"}[1h])), 1e-9) > 0.25
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: "A quarter of webhook deliveries exhaust their retries"
+          description: "Usually customers' receivers; a platform-wide rise points at DNS, the SSRF guard or egress."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractwebhookfailures
+
+  - name: docextract.money
+    rules:
+      - alert: DocExtractLLMSpendSpike
+        expr: |
+          sum(increase(docextract_llm_cost_usd_total[1h])) > 1
+            and sum(increase(docextract_llm_cost_usd_total[1h])) > 2 * sum(increase(docextract_llm_cost_usd_total[7d])) / 168
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "LLM spend in the last hour is more than twice the 7-day hourly average (${{ $value }})"
+          description: "A customer's burst, a retry storm or escalation looping (D-040's spend spike, now alerting)."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractllmspendspike
+
+      - alert: DocExtractLedgerViolation
+        expr: max(docextract_credit_ledger_violations) > 0
+        labels:
+          severity: page
+        annotations:
+          summary: "The nightly credit-ledger check found {{ $value }} organization(s) breaking an invariant"
+          description: "Billing integrity: pages charged or granted wrongly. The scheduler log names the organizations."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractledgerviolation
+
+      - alert: DocExtractBillingEventsUnmatched
+        expr: sum(increase(docextract_billing_events_total{outcome="unmatched"}[1h])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: "A payment-provider event matched no organization"
+          description: "A subscription or purchase is paid but not applied; reconciliation runs nightly at 03:45 UTC."
+          runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractbillingeventsunmatched

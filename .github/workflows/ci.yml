@@ -324,6 +324,12 @@ jobs:
           for values in deploy/helm/docextract/ci/default-values.yaml deploy/helm/docextract/ci/full-values.yaml; do
             helm lint deploy/helm/docextract -f "$values" --strict
           done
+      - name: Alerting rules (promtool check + unit tests)
+        run: |
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/prometheus:/rules:ro" \
+            prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e \
+            test rules /rules/alerts.test.yml
+          cmp deploy/prometheus/alerts.yml deploy/helm/docextract/files/prometheus-alerts.yml
       - name: Rendered manifests against the Kubernetes and CRD schemas (kubeconform)
         run: |
           mkdir -p "$RUNNER_TEMP/manifests"
