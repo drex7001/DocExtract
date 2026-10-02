@@ -3,6 +3,7 @@ queue depth and retry stalled jobs."""
 
 from __future__ import annotations
 
+import json
 import socket
 import uuid
 from collections.abc import Awaitable, Callable
@@ -16,6 +17,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from pydantic import ValidationError
 
 from docextract.db.engine import Database
 from docextract.llm.providers.fake import FakeReply
@@ -139,6 +141,38 @@ async def test_the_heartbeat_publishes_queue_depth(app_db: Database) -> None:
         assert res is not None
     assert _sample("docextract_queue_jobs", queue=QUEUE_EXTRACT, status="todo") >= 1
     assert _sample("docextract_queue_jobs", queue=QUEUE_MAINTENANCE, status="todo") == 0  # not a worker queue
+
+
+async def test_the_heartbeat_prints_queue_depth_for_cloudwatch(
+    app_db: Database, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """ECS workers scale on `WorkerJobs` (§3.3): Embedded Metric Format lines, one CloudWatch Logs event each."""
+    llm = pipelineutil.fake_llm()
+    async with pipelineutil.pipeline_resources(make_settings(), app_db, llm):
+        capsys.readouterr()
+        await tasks.heartbeat.func(timestamp=0)  # type: ignore[call-arg]
+        assert '"_aws"' not in capsys.readouterr().out  # off unless configured
+    settings = make_settings(cloudwatch_metrics_namespace="DocExtract/test")
+    async with pipelineutil.pipeline_resources(settings, app_db, llm):
+        async with app_db.engine.begin() as connection:
+            await connection.exec_driver_sql(
+                "SELECT procrastinate_defer_jobs_v1(ARRAY[ROW('webhooks', 'webhooks.deliver', 0, NULL, NULL,"
+                " '{}'::jsonb, now() + interval '1 day')::procrastinate_job_to_defer_v1])"
+            )
+        capsys.readouterr()
+        await tasks.heartbeat.func(timestamp=0)  # type: ignore[call-arg]
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith('{"_aws"')]
+    total = next(doc for doc in lines if "WorkerJobs" in doc)
+    assert total["_aws"]["CloudWatchMetrics"] == [
+        {"Namespace": "DocExtract/test", "Dimensions": [[]], "Metrics": [{"Name": "WorkerJobs", "Unit": "Count"}]}
+    ]
+    assert total["WorkerJobs"] >= 1
+    per_queue = {doc["Queue"]: doc for doc in lines if "Queue" in doc}
+    assert set(per_queue) == {"extract", "webhooks", "email"}
+    assert per_queue["webhooks"]["Waiting"] >= 1
+    assert per_queue["webhooks"]["_aws"]["CloudWatchMetrics"][0]["Dimensions"] == [["Queue"]]
+    with pytest.raises(ValidationError):
+        make_settings(cloudwatch_metrics_namespace="bad namespace with spaces")
 
 
 @dataclass

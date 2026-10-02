@@ -166,6 +166,9 @@ class Settings(BaseSettings):
     # Prometheus /metrics on its own listener in every role (D-028); unset = not served.
     metrics_port: int | None = Field(default=None, ge=1, le=65535)
     metrics_host: str = "0.0.0.0"  # noqa: S104 - a container listener; publish the port privately
+    # The scheduler prints queue depth as CloudWatch Embedded Metric Format lines in this namespace every minute
+    # (ECS worker autoscaling, §3.3); unset = not printed.
+    cloudwatch_metrics_namespace: str | None = Field(default=None, pattern=r"^[A-Za-z0-9./#:_-]{1,255}$")
     # OpenTelemetry traces over OTLP/HTTP when the standard OTEL_EXPORTER_OTLP_ENDPOINT is set (D-028; the
     # exporter reads the other OTEL_* variables itself, like the platform AWS_* ones, D-027).
     otel_exporter_otlp_endpoint: str | None = Field(default=None, validation_alias="OTEL_EXPORTER_OTLP_ENDPOINT")

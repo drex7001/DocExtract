@@ -16,6 +16,7 @@ from docextract.billing import maintenance as billing_maintenance
 from docextract.extractions import retention
 from docextract.logs import get_logger
 from docextract.observability import metrics
+from docextract.observability.cloudwatch import publish_queue_depth
 from docextract.pipeline import sweep
 from docextract.pipeline import worker as pipeline_worker
 from docextract.queue.app import (
@@ -66,6 +67,9 @@ async def heartbeat(timestamp: int) -> None:
     for queue in WORKER_QUEUES:
         for status in ("todo", "doing"):
             metrics.QUEUE_JOBS.labels(queue, status).set(depth.get((queue, status), 0))
+    namespace = resources().settings.cloudwatch_metrics_namespace
+    if namespace:  # ECS workers scale on it (§3.3)
+        publish_queue_depth(namespace, depth, WORKER_QUEUES)
     log.info("scheduler_heartbeat", scheduled_for=timestamp, queue_depth={f"{q}.{s}": n for (q, s), n in depth.items()})
 
 
