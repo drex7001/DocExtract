@@ -6,6 +6,11 @@ touched: it opens a transaction and sets the org before yielding.
 
 User-owned rows (sessions, tokens, identities, a user's own memberships) use a second setting,
 `app.user_id` / `app_current_user_id()` (D-004); `scoped_session` sets either or both.
+
+The admin role (migrations, rotate-keys, platform-admin reads, the scheduler's cross-tenant tasks and the SECURITY
+DEFINER lookups it owns) passes through a permissive `admin_access` policy on every RLS table rather than BYPASSRLS,
+which managed services such as RDS can't grant (D-043). The policy names the role that creates it — migrations run as
+the admin role — so the app role, which is neither that role nor a member of it, gains nothing.
 """
 
 from __future__ import annotations
@@ -70,6 +75,35 @@ async def tenant_session(db: Database, org_id: uuid.UUID) -> AsyncIterator[Async
         yield session
 
 
+ADMIN_POLICY = "admin_access"
+
+
+def admin_policy_statement(table: str) -> str:
+    """The admin role's way past RLS on `table` (D-043); run as the admin role (`TO CURRENT_USER`)."""
+    if not _IDENTIFIER.match(table):
+        raise ValueError("table must be a plain lower-case identifier")
+    return f"CREATE POLICY {ADMIN_POLICY} ON {table} FOR ALL TO CURRENT_USER USING (true) WITH CHECK (true)"
+
+
+# Adds the admin policy to every RLS table of the public schema that lacks it (tables protected before D-043, and the
+# hand-written policies of `users` / `audit_log`). Idempotent; run as the admin role.
+ENSURE_ADMIN_POLICIES_SQL = """
+DO $$
+DECLARE target record;
+BEGIN
+  FOR target IN
+    SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity
+      AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'admin_access')
+  LOOP
+    EXECUTE format(
+      'CREATE POLICY admin_access ON public.%I FOR ALL TO CURRENT_USER USING (true) WITH CHECK (true)', target.relname
+    );
+  END LOOP;
+END $$
+"""
+
+
 def tenant_rls_statements(
     table: str, *, org_column: str = "organization_id", shared_null_rows: bool = False
 ) -> list[str]:
@@ -92,7 +126,7 @@ def tenant_rls_statements(
         ]
     else:
         statements.append(f"CREATE POLICY tenant_isolation ON {table} FOR ALL USING ({own}) WITH CHECK ({own})")
-    return statements
+    return [*statements, admin_policy_statement(table)]
 
 
 def user_rls_statements(table: str, *, user_column: str = "user_id") -> list[str]:
@@ -104,4 +138,5 @@ def user_rls_statements(table: str, *, user_column: str = "user_id") -> list[str
         f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
         f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY",
         f"CREATE POLICY user_isolation ON {table} FOR ALL USING ({own}) WITH CHECK ({own})",
+        admin_policy_statement(table),
     ]

@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError
 
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_rls_statements, tenant_session
-from docextract.doctor import TENANT_TABLES_WITHOUT_RLS_SQL
+from docextract.doctor import ADMIN_BLOCKED_TABLES_SQL, TENANT_TABLES_WITHOUT_RLS_SQL
 from docextract.ids import uuid7
 from docextract.orgs.models import Organization
 
@@ -62,6 +62,41 @@ async def test_every_tenant_table_has_rls_enabled_and_forced(admin_db: Database)
     async with admin_db.engine.connect() as connection:
         missing = list((await connection.execute(text(TENANT_TABLES_WITHOUT_RLS_SQL))).scalars())
     assert missing == []
+
+
+async def test_admin_role_reads_and_writes_across_tenants_without_bypassrls(
+    admin_db: Database, two_orgs: tuple[uuid.UUID, uuid.UUID]
+) -> None:
+    """Managed PostgreSQL can't grant BYPASSRLS (D-043): the admin role passes RLS through its policies only."""
+    async with admin_db.engine.begin() as connection:
+        bypass = (
+            await connection.execute(text("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname = current_user"))
+        ).scalar_one()
+        assert bypass is False, "the test admin role has BYPASSRLS: recreate the test database (make test-db-down)"
+        ids = {"ids": list(two_orgs)}
+        seen = set((await connection.execute(text("SELECT id FROM organizations WHERE id = ANY(:ids)"), ids)).scalars())
+        renamed = await connection.execute(text("UPDATE organizations SET name = name || '' WHERE id = ANY(:ids)"), ids)
+    assert seen == set(two_orgs)
+    assert renamed.rowcount == 2  # type: ignore[attr-defined]
+
+
+async def test_every_rls_table_lets_only_the_admin_role_through(admin_db: Database, app_db: Database) -> None:
+    async with admin_db.engine.connect() as connection:
+        assert list((await connection.execute(text(ADMIN_BLOCKED_TABLES_SQL))).scalars()) == []
+        grantees = set(
+            (
+                await connection.execute(
+                    text(
+                        "SELECT DISTINCT CASE WHEN r = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(r) END "
+                        "FROM pg_policy p, unnest(p.polroles) AS r WHERE p.polname = 'admin_access'"
+                    )
+                )
+            ).scalars()
+        )
+    async with app_db.engine.connect() as connection:
+        app_role = (await connection.execute(text("SELECT current_user"))).scalar_one()
+    assert grantees == {"docextract_admin"}
+    assert app_role not in grantees
 
 
 async def test_deliberately_unscoped_query_only_sees_own_org(

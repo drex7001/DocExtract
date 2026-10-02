@@ -147,9 +147,12 @@ async def check_app_role(ctx: DoctorContext) -> CheckResult:
     async with ctx.app_engine.connect() as connection:
         row = (
             await connection.execute(
+                # Owning a table, or being a member of a role that owns one (the admin role), would exempt the app role
+                # from RLS or hand it the admin's `admin_access` policies (D-043).
                 text(
                     "SELECT r.rolsuper, r.rolbypassrls,"
-                    " (SELECT count(*) FROM pg_tables t WHERE t.schemaname = 'public' AND t.tableowner = current_user)"
+                    " (SELECT count(*) FROM pg_tables t WHERE t.schemaname = 'public'"
+                    "  AND pg_has_role(current_user, t.tableowner, 'MEMBER'))"
                     " FROM pg_roles r WHERE r.rolname = current_user"
                 )
             )
@@ -160,7 +163,7 @@ async def check_app_role(ctx: DoctorContext) -> CheckResult:
     if row[1]:
         problems.append("has BYPASSRLS")
     if row[2]:
-        problems.append(f"owns {row[2]} table(s)")
+        problems.append(f"owns {row[2]} table(s) or is a member of their owner")
     if problems:
         return CheckResult(
             name,
@@ -185,6 +188,42 @@ WHERE n.nspname = 'public' AND c.relkind = 'r'
   AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
 ORDER BY c.relname
 """
+
+
+# RLS tables the admin role can't see past: it has no BYPASSRLS and no `admin_access` policy names it (D-043).
+ADMIN_BLOCKED_TABLES_SQL = """
+SELECT c.relname
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity
+  AND NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = current_user AND (r.rolsuper OR r.rolbypassrls))
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_policy p
+    WHERE p.polrelid = c.oid AND p.polname = 'admin_access'
+      AND (SELECT oid FROM pg_roles WHERE rolname = current_user) = ANY (p.polroles))
+ORDER BY c.relname
+"""
+
+
+async def check_admin_role(ctx: DoctorContext) -> CheckResult:
+    name = "rls.admin_role"
+    if not ctx.passed("migrations") or ctx.admin_engine is None:
+        return _skip(name, "migrations are not current")
+    async with ctx.admin_engine.connect() as connection:
+        bypass = (
+            await connection.execute(text("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname = current_user"))
+        ).scalar_one()
+        blocked: list[str] = list((await connection.execute(text(ADMIN_BLOCKED_TABLES_SQL))).scalars())
+    if blocked:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"the admin role can't read past Row-Level Security on: {', '.join(blocked)}",
+            "Run `docextract migrate` as the admin role (DOCEXTRACT_ADMIN_DATABASE_URL); it adds the "
+            "admin_access policies.",
+        )
+    how = "BYPASSRLS" if bypass else "its admin_access policies"
+    return CheckResult(name, Status.OK, f"the admin role reads across organizations through {how}")
 
 
 async def check_tenant_tables(ctx: DoctorContext) -> CheckResult:
@@ -422,6 +461,7 @@ BUILTIN_CHECKS: list[Check] = [
     check_migrations,
     check_app_role,
     check_tenant_tables,
+    check_admin_role,
     check_queue_schema,
     check_storage,
     check_encryption,

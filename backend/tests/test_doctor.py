@@ -3,6 +3,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+import asyncpg
 import pytest
 from pydantic import SecretStr
 
@@ -12,7 +13,7 @@ from docextract.llm.base import ProviderAuthError
 from docextract.llm.providers.openai_compat import OpenAICompatProvider
 from docextract.plugins import PluginRegistry, load_plugins
 
-from .conftest import ADMIN_URL, TEST_DB, make_settings, recreate_database
+from .conftest import ADMIN_URL, APP_URL, SUPERUSER_DSN, TEST_DB, make_settings, recreate_database
 
 
 def _ctx(**overrides: object) -> doctor.DoctorContext:
@@ -27,9 +28,18 @@ def _by_name(results: list[doctor.CheckResult]) -> dict[str, doctor.CheckResult]
 async def test_healthy_database_passes_database_checks(migrated_database: str) -> None:
     settings = make_settings()
     results = _by_name(await run_doctor(settings, load_plugins(settings)))
-    for name in ("database.app", "database.admin", "migrations", "rls.app_role", "rls.tenant_tables", "queue"):
+    for name in (
+        "database.app",
+        "database.admin",
+        "migrations",
+        "rls.app_role",
+        "rls.tenant_tables",
+        "rls.admin_role",
+        "queue",
+    ):
         assert results[name].status is Status.OK, results[name]
     assert "docextract_app" in results["database.app"].message
+    assert "admin_access policies" in results["rls.admin_role"].message
 
 
 async def test_unreachable_database_fails_with_hint_and_skips_dependents() -> None:
@@ -50,7 +60,42 @@ async def test_admin_role_as_app_role_is_rejected(migrated_database: str) -> Non
     settings = make_settings(database_url=ADMIN_URL)  # misconfiguration: RLS would not apply
     results = _by_name(await run_doctor(settings, PluginRegistry(settings=settings)))
     assert results["rls.app_role"].status is Status.FAIL
-    assert "BYPASSRLS" in results["rls.app_role"].message
+    assert "owns" in results["rls.app_role"].message
+    assert "BYPASSRLS" in (results["rls.app_role"].hint or "")
+
+
+async def test_an_app_role_inside_the_admin_role_is_rejected(migrated_database: str) -> None:
+    """Membership in the admin role would hand the app role the admin's `admin_access` policies (D-043)."""
+    role = "docextract_app_member_probe"
+    superuser = await asyncpg.connect(SUPERUSER_DSN)
+    try:
+        await superuser.execute(f"DROP ROLE IF EXISTS {role}")
+        await superuser.execute(f"CREATE ROLE {role} LOGIN PASSWORD 'probe' IN ROLE docextract_admin")
+        settings = make_settings(database_url=APP_URL.replace("docextract_app:app", f"{role}:probe"))
+        results = _by_name(await run_doctor(settings, PluginRegistry(settings=settings)))
+        assert results["rls.app_role"].status is Status.FAIL
+        assert "member of their owner" in results["rls.app_role"].message
+    finally:
+        await superuser.execute(f"DROP ROLE IF EXISTS {role}")
+        await superuser.close()
+
+
+async def test_rls_tables_the_admin_role_cannot_pass_are_reported(migrated_database: str) -> None:
+    settings = make_settings()
+    admin = await asyncpg.connect(ADMIN_URL.replace("postgresql+asyncpg", "postgresql"))
+    try:
+        await admin.execute(
+            "CREATE TABLE rls_doctor_probe (id int, organization_id uuid);"
+            "ALTER TABLE rls_doctor_probe ENABLE ROW LEVEL SECURITY;"
+            "ALTER TABLE rls_doctor_probe FORCE ROW LEVEL SECURITY"
+        )
+        results = _by_name(await run_doctor(settings, PluginRegistry(settings=settings)))
+        assert results["rls.admin_role"].status is Status.FAIL
+        assert "rls_doctor_probe" in results["rls.admin_role"].message
+        assert "docextract migrate" in (results["rls.admin_role"].hint or "")
+    finally:
+        await admin.execute("DROP TABLE IF EXISTS rls_doctor_probe")
+        await admin.close()
 
 
 async def test_unmigrated_database_fails_migration_check(migrated_database: str) -> None:
