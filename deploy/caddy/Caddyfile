@@ -1,0 +1,23 @@
+# TLS in front of DocExtract (the `caddy` Compose profile, D-001). Caddy obtains and renews a certificate for
+# DOCEXTRACT_DOMAIN automatically (Let's Encrypt / ZeroSSL; `localhost` gets one from Caddy's local CA).
+# DOCEXTRACT_PUBLIC_BASE_URL must be https://DOCEXTRACT_DOMAIN (with the port, if it isn't 443).
+# To be told about certificate problems, add a global block with your address at the top: { email you@example.com }
+
+{$DOCEXTRACT_DOMAIN} {
+	encode zstd gzip
+	# Uploads are up to 20 MB (multipart overhead included).
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy app:8000 {
+		# Exports stream for a while: generous timeouts.
+		transport http {
+			read_timeout 300s
+			write_timeout 300s
+		}
+	}
+	log {
+		output stdout
+		format json
+	}
+}
