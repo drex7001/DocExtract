@@ -52,6 +52,11 @@ def test_ssl_is_an_alias_of_sslmode_and_unknown_modes_are_refused() -> None:
 def test_asyncpg_gets_libpq_semantics() -> None:
     url = "postgresql+asyncpg://u:p@h:5432/db?application_name=api&sslmode="
     assert asyncpg_url_and_ssl("postgresql+asyncpg://u@h/db") == ("postgresql+asyncpg://u@h/db", None)
+    # A root certificate without a mode: libpq's default (prefer) — and asyncpg mustn't receive an unknown argument.
+    assert asyncpg_url_and_ssl(f"postgresql+asyncpg://u@h/db?sslrootcert={CA}&application_name=a") == (
+        "postgresql+asyncpg://u@h/db?application_name=a",
+        None,
+    )
     stripped, tls = asyncpg_url_and_ssl(url + "disable")
     assert (stripped, tls) == ("postgresql+asyncpg://u:p@h:5432/db?application_name=api", False)
     assert asyncpg_url_and_ssl(url + "prefer")[1] == "prefer"

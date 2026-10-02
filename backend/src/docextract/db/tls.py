@@ -53,8 +53,8 @@ def asyncpg_url_and_ssl(url: str, ca_pem: str | None = None) -> tuple[str, ssl.S
     mode = params.get("sslmode")
     root = params.get("sslrootcert")
     has_root = root is not None or ca_pem is not None
-    if mode is None:
-        return url, None
+    if mode is None:  # libpq's default, `prefer`: certificates named without a mode aren't used
+        return (_without_tls(url) if params else url), None
     if mode == "disable":
         return _without_tls(url), False
     if mode in ("allow", "prefer"):
