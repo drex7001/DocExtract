@@ -422,6 +422,33 @@ jobs:
       - name: Install on kind (migrate, roll out, readyz, doctor, upgrade)
         run: bash scripts/smoke-helm.sh
 
+  terraform:
+    name: Terraform for AWS (fmt, validate, test with mocked providers, tflint)
+    runs-on: ubuntu-24.04
+    env:
+      TERRAFORM: hashicorp/terraform:1.16.4@sha256:985cdc6c1d9b0a65b83377f666efd2f740b47f02ac55be1ced3d18f7d3b0e829
+      TFLINT: ghcr.io/terraform-linters/tflint:v0.64.0@sha256:1c595f42d794c32c45a6ea8b58655fd66433d4ca3b1bc631c574a48d120bd19f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: terraform fmt -check
+        run: docker run --rm -v "$PWD:/repo" -w /repo/deploy/terraform/aws "$TERRAFORM" fmt -check -recursive -diff
+      - name: terraform test (mocked providers; no AWS account)
+        run: |
+          tf() { docker run --rm -v "$PWD:/repo" -w "/repo/deploy/terraform/aws$1" "$TERRAFORM" "${@:2}"; }
+          tf "" init -backend=false -input=false -lockfile=readonly
+          tf "" test
+          tf /examples/production init -backend=false -input=false -lockfile=readonly
+          tf /examples/production validate
+      - name: tflint (AWS ruleset)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm -v "$PWD:/data" -w /data/deploy/terraform/aws -e GITHUB_TOKEN -e TFLINT_PLUGIN_DIR=/data/.tflint.d "$TFLINT" --init
+          docker run --rm -v "$PWD:/data" -w /data/deploy/terraform/aws -e TFLINT_PLUGIN_DIR=/data/.tflint.d "$TFLINT" \
+            --recursive --config /data/deploy/terraform/aws/.tflint.hcl
+
   caddy:
     name: Self-host stack behind Caddy (automatic HTTPS)
     runs-on: ubuntu-24.04

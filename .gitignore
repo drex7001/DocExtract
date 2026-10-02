@@ -41,3 +41,10 @@ eval/results/
 .api-diff/
 # Generated per machine by scripts/make_test_tls.py (test-only TLS fixtures)
 deploy/postgres/test-tls/*.crt
+# Terraform working directories and state (state lives in a remote backend)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.tflint.d/
