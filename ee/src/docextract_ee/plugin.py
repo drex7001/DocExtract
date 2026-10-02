@@ -28,6 +28,7 @@ def register(registry: PluginRegistry) -> None:
     from docextract_ee.audit_export.routes import router as audit_export_router
     from docextract_ee.domains.routes import admin_router as domains_admin_router
     from docextract_ee.domains.routes import router as domains_router
+    from docextract_ee.licensing.routes import router as licence_router
     from docextract_ee.roles.routes import router as roles_router
     from docextract_ee.scim.manage_routes import router as scim_manage_router
     from docextract_ee.scim.routes import router as scim_router
@@ -40,6 +41,7 @@ def register(registry: PluginRegistry) -> None:
     registry.add_internal_router(saml.discovery_router)
     registry.add_internal_router(scim_manage_router)
     registry.add_internal_router(audit_export_router)
+    registry.add_internal_router(licence_router)
     registry.add_router(saml.public_router)
     registry.add_router(scim_router)
     registry.add_login_guard(saml.enforce_sso_guard)
