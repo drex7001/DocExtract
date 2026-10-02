@@ -45,6 +45,7 @@ async def record_usage(
     pages: int,
     llm_cost_usd: Decimal,
     fallback_calls: int,
+    byo_llm_cost_usd: Decimal = Decimal(0),
     document: bool = True,
     origin: Origin | None = None,
     duration_s: float | None = None,
@@ -76,6 +77,7 @@ async def record_usage(
         "needs_review": counted * int(status == "needs_review"),
         "failed": counted * int(status == "failed"),
         "llm_cost_usd": llm_cost_usd,
+        "byo_llm_cost_usd": byo_llm_cost_usd,
         "fallback_calls": fallback_calls,
     }
     statement = insert(UsageDaily).values(organization_id=org_id, date=day, **values)

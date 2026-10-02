@@ -67,6 +67,7 @@ def _fields(row: Subscription) -> tuple[object, ...]:
         row.cancel_at_period_end,
         row.canceled_at,
         row.provider_customer_id,
+        tuple(sorted(row.addons or ())),
     )
 
 
@@ -132,6 +133,7 @@ async def apply_subscription(
     row.cancel_at_period_end = snapshot.cancel_at_period_end
     row.canceled_at = snapshot.canceled_at
     row.provider_customer_id = snapshot.provider_customer_id or row.provider_customer_id
+    row.addons = sorted(snapshot.addons)
     row.provider_updated_at = snapshot.updated_at
     row.updated_at = now
     changed = _fields(row) != before
@@ -164,6 +166,7 @@ async def apply_subscription(
                 "status": row.status,
                 "interval": row.billing_interval,
                 "cancel_at_period_end": row.cancel_at_period_end,
+                "addons": list(row.addons or ()),
             },
         )
     return MirrorResult(row, changed=changed)

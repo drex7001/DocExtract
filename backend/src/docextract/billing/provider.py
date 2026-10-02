@@ -43,6 +43,7 @@ class SubscriptionSnapshot:
     cancel_at_period_end: bool
     canceled_at: datetime | None
     updated_at: datetime  # the provider's last change: older snapshots are ignored
+    addons: frozenset[str] = frozenset()  # add-ons on the subscription (`byo_llm`, M10)
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,17 @@ class BillingProvider(Protocol):
         """URL of a checkout that starts a subscription."""
         ...
 
-    async def create_topup_checkout(self, customer: BillingCustomer, price_id: str) -> str: ...
+    async def create_topup_checkout(self, customer: BillingCustomer, price_id: str, *, addons: frozenset[str]) -> str:
+        """A top-up purchase; the subscription's add-ons (a discount) apply to it too."""
+        ...
+
+    def sells_addon(self, addon: str) -> bool:
+        """Whether this provider is configured to sell the add-on (a discount exists for it)."""
+        ...
+
+    async def set_addon(self, subscription: SubscriptionSnapshot, addon: str, *, enabled: bool) -> SubscriptionSnapshot:
+        """Turn an add-on on or off: the feature applies at once, the price from the next renewal."""
+        ...
 
     async def portal_url(self, customer: BillingCustomer) -> str:
         """URL of the provider's customer portal (payment method, invoices)."""

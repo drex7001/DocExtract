@@ -81,3 +81,11 @@ plans:
     limits: { members: null, custom_templates: null, retention_days: 3650, concurrency: 50 }
     features:
       [custom_templates, webhooks, auto_classify, byo_storage, byo_llm, priority_queue, sso, scim, audit_export, custom_roles]
+
+# Add-ons a self-serve subscription can turn on (M10). `byo_llm`: the organization routes extractions only through
+# its own LLM keys (Settings → LLM keys) and the plan and its top-ups cost `discount_percent` less — a provider
+# discount on the subscription (Paddle: DOCEXTRACT_PADDLE_DISCOUNT_BYO_LLM, read where the API runs).
+addons:
+  byo_llm:
+    name: Bring your own LLM keys
+    discount_percent: "40"

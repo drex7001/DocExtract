@@ -93,12 +93,21 @@ class EntitlementsOut(BaseModel):
     limits: PlanLimitsOut
 
 
+class AddonOut(BaseModel):
+    key: str
+    name: str
+    discount_percent: Decimal
+    active: bool
+    available: bool = Field(description="Can be turned on now (an active self-serve subscription).")
+
+
 class BillingOut(BaseModel):
     provider: str
     plan: EntitlementsOut
     subscription: SubscriptionOut | None
     credits: CreditsOut
     plans: list[PlanOut] = Field(description="Plans that can be bought here, cheapest first.")
+    addons: list[AddonOut] = Field(default_factory=list, description="Subscription add-ons (M10).")
 
 
 def _limits(values: dict[str, int | None]) -> PlanLimitsOut:
@@ -174,6 +183,19 @@ async def _state(session: AsyncSession, billing: BillingService, org: OrgContext
             lots=lots,
         ),
         plans=[plan_out(plan) for plan in catalog.self_serve()],
+        addons=[
+            AddonOut(
+                key=key,
+                name=addon.name,
+                discount_percent=addon.discount_percent,
+                active=sub is not None and key in (sub.addons or ()),
+                available=sub is not None
+                and sub.status in ledger.GRANTING_STATUSES
+                and catalog.by_id[sub.plan_id].self_serve
+                and provider.sells_addon(key),
+            )
+            for key, addon in billing.addons.items()
+        ],
     )
 
 
@@ -293,6 +315,21 @@ async def change_plan(body: PlanChoice, request: Request, org: Manager, settings
     billing = _billing(request)
     async with org.session() as session:
         await billing.change_plan(session, _ref(org), body.plan, body.interval)
+        request.app.state.entitlements_cache.forget(org.org_id)
+        return await _state(session, billing, org, settings)
+
+
+class AddonChoice(BaseModel):
+    enabled: bool
+
+
+@router.post("/addons/{addon}", operation_id="setBillingAddon")
+async def set_addon(addon: str, body: AddonChoice, request: Request, org: Manager, settings: AppSettings) -> BillingOut:
+    """Turn an add-on on or off. `byo_llm`: documents are then processed only with the organization's own LLM keys,
+    and the plan and top-ups cost less from the next renewal."""
+    billing = _billing(request)
+    async with org.session() as session:
+        await billing.set_addon(session, _ref(org), addon, enabled=body.enabled)
         request.app.state.entitlements_cache.forget(org.org_id)
         return await _state(session, billing, org, settings)
 

@@ -8,10 +8,11 @@ every billing route answers 404.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,7 +21,7 @@ from docextract.audit.service import record
 from docextract.billing import ledger
 from docextract.billing.mirror import UnknownPriceError, apply_subscription, apply_topup
 from docextract.billing.models import BillingEvent, Plan, Subscription
-from docextract.billing.plans import Interval, PlanCatalog, load_catalog
+from docextract.billing.plans import ADDONS, AddonConfig, Interval, PlanCatalog, load_catalog, load_plans
 from docextract.billing.provider import (
     BillingCustomer,
     BillingProvider,
@@ -33,6 +34,7 @@ from docextract.db.engine import Database
 from docextract.db.rls import set_tenant, tenant_session
 from docextract.errors import APIError
 from docextract.ids import encode_public_id
+from docextract.llm.models import LlmCredential
 from docextract.logs import get_logger
 from docextract.observability import metrics
 from docextract.orgs.models import Organization
@@ -46,17 +48,18 @@ def open_billing(settings: Settings, registry: PluginRegistry) -> BillingService
     registered under `DOCEXTRACT_BILLING_PROVIDER` (Paddle: ee/, cloud mode)."""
     if not settings.billing_enabled:
         return BillingService(None)
+    addons: dict[str, AddonConfig] = {str(key): value for key, value in load_plans(settings.plans_file).addons.items()}
     if settings.billing_provider == "fake":
         from docextract.billing.fake import FakeBilling
 
-        return BillingService(FakeBilling(settings))
+        return BillingService(FakeBilling(settings), addons)
     factory = registry.billing_providers.get(settings.billing_provider)
     if factory is None:
         raise RuntimeError(
             f"DOCEXTRACT_BILLING_PROVIDER={settings.billing_provider} needs the plugin that provides it "
             f"(installed: {', '.join(registry.loaded) or 'none'}); Paddle billing comes with ee/ in cloud mode"
         )
-    return BillingService(factory(settings))
+    return BillingService(factory(settings), addons)
 
 
 def _provider_error(exc: BillingProviderError) -> APIError:
@@ -82,8 +85,10 @@ class ReconcileReport:
 
 
 class BillingService:
-    def __init__(self, provider: BillingProvider | None) -> None:
+    def __init__(self, provider: BillingProvider | None, addons: Mapping[str, AddonConfig] | None = None) -> None:
         self.provider = provider
+        # Add-ons from the plans file (§14.2): their names and discounts; the provider sells them.
+        self.addons: dict[str, AddonConfig] = dict(addons or {})
 
     @property
     def enabled(self) -> bool:
@@ -116,6 +121,7 @@ class BillingService:
             cancel_at_period_end=row.cancel_at_period_end,
             canceled_at=row.canceled_at,
             updated_at=row.provider_updated_at or row.updated_at,
+            addons=frozenset(row.addons or ()),
         )
 
     async def _customer(self, session: AsyncSession, org: OrgRef) -> BillingCustomer:
@@ -183,7 +189,9 @@ class BillingService:
         if price is None:
             raise APIError(409, "invalid_request", f"The {plan.name} plan has no top-up pack.")
         try:
-            url = await provider.create_topup_checkout(await self._customer(session, org), price)
+            url = await provider.create_topup_checkout(
+                await self._customer(session, org), price, addons=frozenset(row.addons or ())
+            )
         except BillingProviderError as exc:
             raise _provider_error(exc) from None
         await record(
@@ -245,6 +253,54 @@ class BillingService:
             catalog=catalog,
             now=clock.utcnow(),
             actor_user_id=org.user_id,
+        )
+        return result.subscription
+
+    async def set_addon(self, session: AsyncSession, org: OrgRef, addon: str, *, enabled: bool) -> Subscription:
+        """Turn a subscription add-on on or off (M10). `byo_llm` needs at least one of the organization's own LLM
+        keys: with it, extractions use only those keys."""
+        provider = self.require()
+        if addon not in ADDONS or addon not in self.addons or not provider.sells_addon(addon):
+            raise APIError(404, "addon_not_found", f"The add-on `{addon}` can't be bought here.", addon=addon)
+        catalog = await load_catalog(session)
+        row = await self._active(session, org.org_id)
+        plan = catalog.by_id[row.plan_id]
+        if enabled and not plan.self_serve:
+            raise APIError(409, "invalid_request", f"The {plan.name} plan's terms are set by contract.")
+        if (addon in (row.addons or ())) == enabled:
+            return row
+        if enabled and addon == "byo_llm":
+            keys = (
+                await session.execute(
+                    select(func.count()).select_from(LlmCredential).where(LlmCredential.organization_id == org.org_id)
+                )
+            ).scalar_one()
+            if not keys:
+                raise APIError(
+                    409,
+                    "llm_keys_required",
+                    "Add at least one LLM key in Settings → LLM keys first: with the add-on, documents are processed "
+                    "only with your own keys.",
+                )
+        try:
+            snapshot = await provider.set_addon(self.snapshot_of(row, catalog), addon, enabled=enabled)
+        except BillingProviderError as exc:
+            raise _provider_error(exc) from None
+        result = await apply_subscription(
+            session,
+            org_id=org.org_id,
+            snapshot=snapshot,
+            provider=provider,
+            catalog=catalog,
+            now=clock.utcnow(),
+            actor_user_id=org.user_id,
+        )
+        await record(
+            session,
+            "billing.addon_enabled" if enabled else "billing.addon_disabled",
+            organization_id=org.org_id,
+            actor_user_id=org.user_id,
+            subject=addon,
         )
         return result.subscription
 

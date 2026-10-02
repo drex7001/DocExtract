@@ -277,6 +277,8 @@ async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> No
             await session.execute(select(Organization.settings).where(Organization.id == run.org_id))
         ).scalar_one_or_none()
         options = engine.ProcessingOptions.from_settings(org_settings)
+        # The organization's own LLM keys, when it brings some (M10).
+        router = await res.byo_llm.router(session, run.org_id, await entitlements(session, res.settings, run.org_id))
         if extraction.template_version_id is not None:
             run.template = await version_by_id(session, extraction.template_version_id)
             candidates: list[Candidate] = []
@@ -288,7 +290,6 @@ async def _process(res: WorkerResources, extraction: Extraction, run: Run) -> No
                 if options.classifies(template.key)
             ]
             default_key = await default_template_key(session, run.org_id)
-    router = res.llm.router
     # The cost cap applies per run (retries of a run share it; a user re-run starts afresh).
     budget = Budget(res.llm.config.policy.per_document_cost_cap_usd, spent=extraction.run_llm_cost_usd)
     sha = extraction.file_sha256
@@ -376,6 +377,7 @@ def call_rows(
             cost_usd=call.cost_usd,
             prompt_version=PROMPT_VERSION,
             created_at=call.created_at,
+            byo=call.byo,
         )
         for call in calls
     ]
@@ -388,6 +390,11 @@ def _duration_s(extraction: Extraction, now: datetime) -> float | None:
 
 def _cost(run: Run) -> Decimal:
     return sum((call.cost_usd for call in run.calls), Decimal(0))
+
+
+def _byo_cost(run: Run) -> Decimal:
+    """The part paid with the organization's own keys (M10)."""
+    return sum((call.cost_usd for call in run.calls if call.byo), Decimal(0))
 
 
 async def _lock_live(session: AsyncSession, run: Run) -> Extraction | None:
@@ -476,6 +483,7 @@ async def _finish(res: WorkerResources, run: Run, result: engine.ExtractOutcome)
                 status=result.status,
                 pages=pages,
                 llm_cost_usd=cost,
+                byo_llm_cost_usd=_byo_cost(run),
                 fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
                 origin=rollups.Origin(extraction.source, extraction.api_key_id, run.template.key),
                 duration_s=_duration_s(extraction, now),
@@ -542,6 +550,7 @@ async def _finish_failed(res: WorkerResources, run: Run, code: str, message: str
                 status="failed",
                 pages=extraction.page_count or 0,
                 llm_cost_usd=cost,
+                byo_llm_cost_usd=_byo_cost(run),
                 fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
                 origin=rollups.Origin(
                     extraction.source,

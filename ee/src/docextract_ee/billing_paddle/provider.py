@@ -8,6 +8,8 @@
   fails), downgrades `full_next_billing_period` (billed from the next renewal, nothing refunded).
 - Cancellation `POST /subscriptions/{id}/cancel` at the next billing period; resuming removes the scheduled change.
 - The portal is a customer portal session (`POST /customers/{id}/portal-sessions`).
+- The BYO-LLM add-on (M10) is a Paddle discount (`DOCEXTRACT_PADDLE_DISCOUNT_BYO_LLM`) on the subscription from the
+  next billing period (`PATCH /subscriptions/{id}` `discount`), and on top-up transactions while it is active.
 """
 
 from __future__ import annotations
@@ -47,6 +49,10 @@ class PaddleBilling:
         )
         self.webhook_secret = settings.paddle_webhook_secret.get_secret_value()
         self.origin = settings.public_origin
+        # Paddle discount id → the add-on it is.
+        self.addon_discounts: dict[str, str] = (
+            {settings.paddle_discount_byo_llm: "byo_llm"} if settings.paddle_discount_byo_llm else {}
+        )
 
     @classmethod
     def from_settings(cls, settings: Settings) -> PaddleBilling:
@@ -59,13 +65,18 @@ class PaddleBilling:
             return plan.paddle_topup_price_id
         return plan.paddle_price_id
 
-    async def _transaction(self, customer: BillingCustomer, price_id: str) -> str:
+    def _discount_for(self, addon: str) -> str | None:
+        return next((discount for discount, key in self.addon_discounts.items() if key == addon), None)
+
+    async def _transaction(self, customer: BillingCustomer, price_id: str, discount_id: str | None = None) -> str:
         body: dict[str, Any] = {
             "items": [{"price_id": price_id, "quantity": 1}],
             "custom_data": {"organization_id": encode_public_id("org", customer.org_id)},
         }
         if customer.customer_id:
             body["customer_id"] = customer.customer_id
+        if discount_id:
+            body["discount_id"] = discount_id
         transaction = await self.client.data("POST", "/transactions", json=body)
         if not isinstance(transaction.get("id"), str):
             raise BillingProviderError("Paddle returned a transaction without an id")
@@ -75,8 +86,23 @@ class PaddleBilling:
     async def create_checkout(self, customer: BillingCustomer, price_id: str) -> str:
         return await self._transaction(customer, price_id)
 
-    async def create_topup_checkout(self, customer: BillingCustomer, price_id: str) -> str:
-        return await self._transaction(customer, price_id)
+    async def create_topup_checkout(self, customer: BillingCustomer, price_id: str, *, addons: frozenset[str]) -> str:
+        discount = next((self._discount_for(addon) for addon in sorted(addons) if self._discount_for(addon)), None)
+        return await self._transaction(customer, price_id, discount)
+
+    def sells_addon(self, addon: str) -> bool:
+        return self._discount_for(addon) is not None
+
+    async def set_addon(self, subscription: SubscriptionSnapshot, addon: str, *, enabled: bool) -> SubscriptionSnapshot:
+        discount = self._discount_for(addon)
+        if discount is None:
+            raise BillingProviderError(f"no Paddle discount is configured for the add-on {addon!r}")
+        entity = await self.client.data(
+            "PATCH",
+            f"/subscriptions/{subscription.provider_subscription_id}",
+            json={"discount": {"id": discount, "effective_from": "next_billing_period"} if enabled else None},
+        )
+        return self._snapshot(entity)
 
     async def portal_url(self, customer: BillingCustomer) -> str:
         body = {"subscription_ids": [customer.subscription_id]} if customer.subscription_id else {}
@@ -88,7 +114,7 @@ class PaddleBilling:
 
     def _snapshot(self, entity: Mapping[str, Any]) -> SubscriptionSnapshot:
         try:
-            return webhooks.subscription_snapshot(entity)
+            return webhooks.subscription_snapshot(entity, self.addon_discounts)
         except InvalidWebhookError as exc:
             raise BillingProviderError(f"unexpected subscription from Paddle: {exc}") from exc
 
@@ -121,7 +147,7 @@ class PaddleBilling:
         return self._snapshot(entity)
 
     def parse_webhook(self, headers: Mapping[str, str], body: bytes) -> WebhookEvent:
-        return webhooks.parse(self.webhook_secret, headers, body)
+        return webhooks.parse(self.webhook_secret, headers, body, self.addon_discounts)
 
     async def get_subscription(self, subscription_id: str) -> SubscriptionSnapshot | None:
         try:
@@ -135,7 +161,7 @@ class PaddleBilling:
     async def list_subscriptions(self) -> AsyncIterator[SubscriptionSnapshot]:
         async for entity in self.client.paginate("/subscriptions", {"status": OPEN_STATUSES, "per_page": 200}):
             try:
-                yield webhooks.subscription_snapshot(entity)
+                yield webhooks.subscription_snapshot(entity, self.addon_discounts)
             except InvalidWebhookError:
                 continue
 

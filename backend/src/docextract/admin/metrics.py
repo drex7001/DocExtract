@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import defaultdict
+from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
@@ -36,6 +37,9 @@ WINDOW = dt.timedelta(days=30)
 COST_SHARE_FLAG = Decimal("0.5")
 SPIKE_FACTOR = Decimal(2)
 
+# What the platform pays its providers: calls on organizations' own keys (M10) are theirs, not a cost of ours.
+PLATFORM_LLM_COST = UsageDaily.llm_cost_usd - UsageDaily.byo_llm_cost_usd
+
 
 def _decimal(value: Any) -> Decimal | None:
     try:
@@ -44,15 +48,19 @@ def _decimal(value: Any) -> Decimal | None:
         return None
 
 
-def monthly_value(plan: Plan, interval: str | None, overrides: dict[str, Any] | None) -> Decimal:
+def monthly_value(
+    plan: Plan, interval: str | None, overrides: dict[str, Any] | None, discount_percent: Decimal = Decimal(0)
+) -> Decimal:
     """What a plan brings in per month: an operator's `monthly_price_usd`, else the annual price ÷ 12 or the
-    monthly price."""
+    monthly price, less a subscription add-on's discount (the BYO-LLM add-on, M10)."""
     override = _decimal((overrides or {}).get("monthly_price_usd"))
     if override is not None:
         return override
     if interval == "year" and plan.annual_price_usd is not None:
-        return plan.annual_price_usd / 12
-    return plan.monthly_price_usd
+        price = plan.annual_price_usd / 12
+    else:
+        price = plan.monthly_price_usd
+    return price * (100 - discount_percent) / 100
 
 
 # ---- business ---------------------------------------------------------------------------------------
@@ -96,7 +104,10 @@ class Business(BaseModel):
     margins: list[Margin] = Field(description="Highest cost share first.")
 
 
-async def business(session: AsyncSession, now: dt.datetime) -> Business:
+async def business(
+    session: AsyncSession, now: dt.datetime, addon_discounts: Mapping[str, Decimal] | None = None
+) -> Business:
+    """`addon_discounts`: add-on → its discount in percent (plans.yaml `addons`)."""
     since = now - WINDOW
     plans = {plan.id: plan for plan in (await session.execute(select(Plan))).scalars()}
     free = next(plan for plan in plans.values() if plan.key == "free")
@@ -117,7 +128,9 @@ async def business(session: AsyncSession, now: dt.datetime) -> Business:
     for org in orgs.values():
         plan = plan_of(org)
         sub = current.get(org.id)
-        value[org.id] = monthly_value(plan, sub.billing_interval if sub else None, org.plan_overrides)
+        addons = (sub.addons or ()) if sub is not None else ()
+        discount = sum(((addon_discounts or {}).get(addon, Decimal(0)) for addon in addons), Decimal(0))
+        value[org.id] = monthly_value(plan, sub.billing_interval if sub else None, org.plan_overrides, discount)
     by_plan: dict[str, PlanCount] = {}
     for org in orgs.values():
         plan = plan_of(org)
@@ -151,7 +164,7 @@ async def business(session: AsyncSession, now: dt.datetime) -> Business:
                 UsageDaily.organization_id,
                 func.sum(UsageDaily.documents),
                 func.sum(UsageDaily.pages),
-                func.sum(UsageDaily.llm_cost_usd),
+                func.sum(PLATFORM_LLM_COST),
             )
             .where(UsageDaily.date >= since.date())
             .group_by(UsageDaily.organization_id)
@@ -364,7 +377,7 @@ async def operations(session: AsyncSession, now: dt.datetime) -> Operations:
     spend_rows: dict[dt.date, Decimal] = defaultdict(Decimal)
     for day, cost in (
         await session.execute(
-            select(UsageDaily.date, func.sum(UsageDaily.llm_cost_usd))
+            select(UsageDaily.date, func.sum(PLATFORM_LLM_COST))
             .where(UsageDaily.date >= today - dt.timedelta(days=7))
             .group_by(UsageDaily.date)
         )

@@ -22,6 +22,7 @@ from docextract.billing import internal_routes as billing_routes
 from docextract.billing.service import BillingService
 from docextract.edition import EE_FEATURES
 from docextract.extractions import dashboard as document_routes
+from docextract.llm import credential_routes as llm_key_routes
 from docextract.llm.config import LLMStatus
 from docextract.orgs import roles as org_roles
 from docextract.orgs import routes as org_routes
@@ -107,6 +108,7 @@ router.include_router(org_settings_routes.router)
 router.include_router(org_security_routes.router)
 router.include_router(org_roles.router)
 router.include_router(storage_settings_routes.router)
+router.include_router(llm_key_routes.router)
 router.include_router(analytics_routes.router)
 router.include_router(analytics_insights.router)
 router.include_router(billing_routes.router)

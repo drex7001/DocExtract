@@ -244,6 +244,14 @@ async def extract(
         assert outcome.failure is not None
         if outcome.failure.reason == "unavailable":
             return ExtractOutcome("unavailable", failure_message=outcome.failure.detail, calls=calls)
+        if outcome.failure.reason == "empty":  # only an organization's own keys can leave a route empty (keys only)
+            return ExtractOutcome(
+                "failed",
+                failure_code="provider_unavailable",
+                failure_message=f"No LLM provider can process this document: {outcome.failure.detail}. Add a key in "
+                "Settings → LLM keys.",
+                calls=calls,
+            )
         message = (
             "The LLM cost cap for this document was reached before a valid result."
             if outcome.failure.reason == "budget"

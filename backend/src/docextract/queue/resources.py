@@ -19,6 +19,7 @@ from docextract.config import Settings
 from docextract.db.engine import Database, app_database
 from docextract.email.backends import EmailBackend, backend_for
 from docextract.llm.breakers import PostgresBreakerStore
+from docextract.llm.byo import OrgKeyring
 from docextract.llm.runtime import LLMRuntime, open_runtime
 from docextract.plugins import load_plugins
 from docextract.queue.jobqueue import JobQueue, ProcrastinateJobQueue
@@ -40,6 +41,8 @@ class WorkerResources:
     llm: LLMRuntime
     # Resolves a document's store: `blob_store` or the organization's own bucket (M10).
     stores: StoreResolver
+    # Organizations' own LLM keys: the router each organization gets (M10).
+    byo_llm: OrgKeyring
 
 
 _current: WorkerResources | None = None
@@ -68,6 +71,7 @@ async def worker_resources(
     owns_llm = llm is None
     keyring = Keyring.from_settings(settings)
     platform_store = blob_store or open_blob_store(settings)
+    runtime = llm or open_runtime(settings, store=PostgresBreakerStore(database))
     opened = WorkerResources(
         settings=settings,
         db=database,
@@ -77,14 +81,16 @@ async def worker_resources(
         credits=credits_for(settings),
         billing=billing or open_billing(settings, load_plugins(settings)),
         job_queue=job_queue or ProcrastinateJobQueue(),
-        llm=llm or open_runtime(settings, store=PostgresBreakerStore(database)),
+        llm=runtime,
         stores=StoreResolver(platform_store, keyring, settings),
+        byo_llm=OrgKeyring(runtime, keyring),
     )
     previous, _current = _current, opened
     try:
         yield opened
     finally:
         _current = previous
+        await opened.byo_llm.aclose()
         if owns_llm:
             await opened.llm.aclose()
         if billing is None:

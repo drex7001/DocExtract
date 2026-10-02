@@ -59,8 +59,15 @@ class FakeBilling:
     async def create_checkout(self, customer: BillingCustomer, price_id: str) -> str:
         return self._url(CHECKOUT_PATH, {"org": str(customer.org_id), "slug": customer.org_slug, "price": price_id})
 
-    async def create_topup_checkout(self, customer: BillingCustomer, price_id: str) -> str:
+    async def create_topup_checkout(self, customer: BillingCustomer, price_id: str, *, addons: frozenset[str]) -> str:
         return await self.create_checkout(customer, price_id)
+
+    def sells_addon(self, addon: str) -> bool:
+        return True
+
+    async def set_addon(self, subscription: SubscriptionSnapshot, addon: str, *, enabled: bool) -> SubscriptionSnapshot:
+        addons = subscription.addons | {addon} if enabled else subscription.addons - {addon}
+        return replace(subscription, addons=frozenset(addons), updated_at=clock.utcnow())
 
     async def portal_url(self, customer: BillingCustomer) -> str:
         return self._url(PORTAL_PATH, {"org": str(customer.org_id), "slug": customer.org_slug})

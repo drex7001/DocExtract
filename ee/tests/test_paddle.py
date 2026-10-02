@@ -23,6 +23,7 @@ from docextract_ee.billing_paddle.provider import PaddleBilling
 from docextract_ee.plugin import register
 
 SECRET = "pdl_ntfset_01h_test_secret"
+DISCOUNT = "dsc_01byollm"
 ORG = uuid.UUID("01920000-0000-7000-8000-000000000001")
 
 
@@ -37,6 +38,7 @@ def _settings(**overrides: Any) -> Settings:
         "paddle_webhook_secret": SecretStr(SECRET),
         "paddle_client_token": "test_client_token",
         "public_base_url": "https://app.example.com",
+        "paddle_discount_byo_llm": DISCOUNT,
     }
     values.update(overrides)
     return Settings(**values)
@@ -198,9 +200,40 @@ async def test_checkout_creates_a_transaction() -> None:
         "custom_data": {"organization_id": encode_public_id("org", ORG)},
     }
     known = BillingCustomer(org_id=ORG, org_slug="acme", org_name="Acme", email="o@example.com", customer_id="ctm_9")
-    await provider.create_topup_checkout(known, "pri_starter_topup")
+    await provider.create_topup_checkout(known, "pri_starter_topup", addons=frozenset())
     assert calls.body()["customer_id"] == "ctm_9"
+    assert "discount_id" not in calls.body()
+    # With the BYO-LLM add-on active, top-ups carry its discount too.
+    await provider.create_topup_checkout(known, "pri_starter_topup", addons=frozenset({"byo_llm"}))
+    assert calls.body()["discount_id"] == DISCOUNT
     await provider.aclose()
+
+
+async def test_the_byo_llm_addon_is_a_subscription_discount() -> None:
+    provider, calls = _provider(
+        lambda request: httpx.Response(
+            200, json={"data": subscription_entity(discount={"id": DISCOUNT, "starts_at": "2026-11-01T10:00:00Z"})}
+        )
+    )
+    assert provider.sells_addon("byo_llm")
+    current = webhooks.subscription_snapshot(subscription_entity())
+    assert current.addons == frozenset()
+    turned_on = await provider.set_addon(current, "byo_llm", enabled=True)
+    assert calls.body() == {"discount": {"id": DISCOUNT, "effective_from": "next_billing_period"}}
+    assert turned_on.addons == {"byo_llm"}
+    await provider.set_addon(turned_on, "byo_llm", enabled=False)
+    assert calls.body() == {"discount": None}
+    # Webhooks report it too; another discount is no add-on.
+    assert webhooks.subscription_snapshot(subscription_entity(discount={"id": DISCOUNT}), {DISCOUNT: "byo_llm"}).addons
+    assert not webhooks.subscription_snapshot(
+        subscription_entity(discount={"id": "dsc_other"}), {DISCOUNT: "byo_llm"}
+    ).addons
+    unconfigured = PaddleBilling(_settings(paddle_discount_byo_llm=None))
+    assert not unconfigured.sells_addon("byo_llm")
+    with pytest.raises(BillingProviderError):
+        await unconfigured.set_addon(current, "byo_llm", enabled=True)
+    await provider.aclose()
+    await unconfigured.aclose()
 
 
 async def test_plan_changes_cancellation_and_portal() -> None:

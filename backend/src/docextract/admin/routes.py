@@ -20,6 +20,7 @@ from docextract.analytics.models import UsageDaily
 from docextract.auth.schemas import Done
 from docextract.billing import ledger
 from docextract.billing.models import Plan, Subscription
+from docextract.billing.service import BillingService
 from docextract.config import Settings
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
@@ -49,9 +50,11 @@ def _db(request: Request) -> Database:
 
 
 @router.get("/business", operation_id="getAdminBusiness")
-async def get_business(admin: PlatformAdmin, db: AdminDb) -> metrics.Business:
+async def get_business(request: Request, admin: PlatformAdmin, db: AdminDb) -> metrics.Business:
+    billing: BillingService = request.app.state.billing
+    discounts = {key: addon.discount_percent for key, addon in billing.addons.items()}
     async with db.sessionmaker() as session:
-        return await metrics.business(session, clock.utcnow())
+        return await metrics.business(session, clock.utcnow(), discounts)
 
 
 @router.get("/operations", operation_id="getAdminOperations")
@@ -182,7 +185,7 @@ async def get_org(org_id: str, request: Request, admin: PlatformAdmin, db: Admin
                 select(
                     func.coalesce(func.sum(UsageDaily.documents), 0),
                     func.coalesce(func.sum(UsageDaily.pages), 0),
-                    func.coalesce(func.sum(UsageDaily.llm_cost_usd), 0),
+                    func.coalesce(func.sum(metrics.PLATFORM_LLM_COST), 0),
                 ).where(UsageDaily.organization_id == org.id, UsageDaily.date >= since)
             )
         ).one()
