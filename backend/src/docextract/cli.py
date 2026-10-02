@@ -292,10 +292,12 @@ def create_admin(
 @main.command("rotate-keys")
 @click.option("--dry-run", is_flag=True, help="Only report how many stored secrets use which key.")
 def rotate_keys(dry_run: bool) -> None:
-    """Re-wrap stored secrets under the current DOCEXTRACT_ENCRYPTION_MASTER_KEY.
+    """Re-wrap stored secrets under the current key: DOCEXTRACT_KMS_KEY_ARN, else DOCEXTRACT_ENCRYPTION_MASTER_KEY.
 
-    Rotation: put the old key in DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS, set a new master key, restart,
-    run this command, then remove the old key.
+    Master key rotation: put the old key in DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS, set a new master key, restart, run
+    this command, then remove the old key. Moving to AWS KMS: set DOCEXTRACT_KMS_KEY_ARN (keep the master key so old
+    values can be read), restart, run this command, then drop the master key. Another KMS key: the old ARN goes in
+    DOCEXTRACT_KMS_PREVIOUS_KEY_ARNS.
     """
     from docextract.db.engine import admin_database
     from docextract.security.envelope import Keyring
@@ -311,7 +313,8 @@ def rotate_keys(dry_run: bool) -> None:
     async def run() -> int:
         db = admin_database(settings, use_pool=False)
         try:
-            status = await rewrap_all(db.engine, Keyring.from_settings(settings), dry_run=dry_run)
+            keyring = Keyring.from_settings(settings)
+            status = await rewrap_all(db.engine, keyring, dry_run=dry_run)
         finally:
             await db.dispose()
         for column, counts in status.by_column.items():
@@ -320,11 +323,12 @@ def rotate_keys(dry_run: bool) -> None:
         if status.unknown:
             click.echo(
                 f"{status.unknown} value(s) use a key this instance doesn't have; add it to "
-                "DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS and run again.",
+                "DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS (a KMS key: DOCEXTRACT_KMS_PREVIOUS_KEY_ARNS) and run again.",
                 err=True,
             )
             return 1
-        click.echo("Dry run: nothing changed." if dry_run else "All stored secrets use the current master key.")
+        target = "the KMS key" if keyring.uses_kms else "the current master key"
+        click.echo("Dry run: nothing changed." if dry_run else f"All stored secrets use {target}.")
         return 0
 
     sys.exit(asyncio.run(run()))

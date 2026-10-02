@@ -83,8 +83,13 @@ class Settings(BaseSettings):
     secret_key: SecretStr
     # Envelope encryption of stored secrets (§17). Rotation: move the old value into
     # ENCRYPTION_PREVIOUS_KEYS (comma-separated), set a new one, run `docextract rotate-keys` (D-024).
-    encryption_master_key: SecretStr
+    encryption_master_key: SecretStr | None = None
     encryption_previous_keys: SecretStr | None = None
+    # AWS KMS key-encryption key (D-043): a key ARN; new secrets' data keys are generated and wrapped by KMS (the
+    # master key, if still set, only reads values written before — `docextract rotate-keys` moves them onto KMS).
+    kms_key_arn: str | None = None
+    # KMS keys whose wrapped values may still be stored (comma-separated ARNs), while rotate-keys moves them.
+    kms_previous_key_arns: str | None = None
 
     public_base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:8000")
     forwarded_allow_ips: str = "127.0.0.1"
@@ -234,9 +239,31 @@ class Settings(BaseSettings):
             raise ValueError("must be an http(s):// URL, e.g. http://localhost:8333")
         return value.rstrip("/")
 
+    @field_validator("kms_key_arn")
+    @classmethod
+    def _kms_key_arn(cls, value: str | None) -> str | None:
+        if value is not None:
+            from docextract.security.kms import key_region
+
+            key_region(value)
+        return value
+
+    @field_validator("kms_previous_key_arns")
+    @classmethod
+    def _kms_previous_key_arns(cls, value: str | None) -> str | None:
+        if value is not None:
+            from docextract.security.kms import key_region
+
+            for arn in value.split(","):
+                if arn.strip():
+                    key_region(arn.strip())
+        return value
+
     @field_validator("secret_key", "encryption_master_key")
     @classmethod
-    def _secret_key_length(cls, value: SecretStr) -> SecretStr:
+    def _secret_key_length(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
         if len(value.get_secret_value()) < 32:
             raise ValueError("must be at least 32 characters (generate one with `openssl rand -hex 32`)")
         return value
@@ -262,6 +289,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _cross_field_rules(self) -> Settings:
+        if self.encryption_master_key is None and self.kms_key_arn is None:
+            raise ValueError(
+                f"{ENV_PREFIX}ENCRYPTION_MASTER_KEY is required (or {ENV_PREFIX}KMS_KEY_ARN for AWS KMS); generate a "
+                "master key with `openssl rand -hex 32`"
+            )
         if self.deployment_mode == "cloud":
             for name in ("secret_key", "encryption_master_key"):
                 secret = getattr(self, name)

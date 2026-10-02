@@ -24,7 +24,8 @@ from docextract.db.engine import Database
 from docextract.db.migrate import alembic_config, current_revisions, unknown_revisions
 from docextract.email.backends import SMTPBackend
 from docextract.plugins import PluginRegistry
-from docextract.security.envelope import Keyring
+from docextract.security.envelope import DecryptionError, Keyring
+from docextract.security.kms import KmsError
 from docextract.security.rotation import key_status
 
 MIN_POSTGRES_VERSION = 160000
@@ -283,22 +284,36 @@ async def check_encryption(ctx: DoctorContext) -> CheckResult:
     name = "encryption"
     if not ctx.passed("migrations") or ctx.admin_engine is None:
         return _skip(name, "database not migrated")
-    status = await key_status(ctx.admin_engine, Keyring.from_settings(ctx.settings))
+    keyring = Keyring.from_settings(ctx.settings)
+    current = "the KMS key" if keyring.uses_kms else "the current master key"
+    if keyring.uses_kms:
+        try:
+            await asyncio.to_thread(keyring.probe_kms)
+        except (KmsError, DecryptionError) as exc:
+            return CheckResult(
+                name,
+                Status.FAIL,
+                f"KMS key {ctx.settings.kms_key_arn} can't be used: {exc}",
+                "Allow kms:GenerateDataKey, kms:Decrypt, kms:Encrypt and kms:ReEncrypt* on the key to this role "
+                "and check the key is enabled.",
+            )
+    status = await key_status(ctx.admin_engine, keyring)
     if status.unknown:
         return CheckResult(
             name,
             Status.FAIL,
-            f"{status.unknown} stored secret(s) were encrypted with a master key this instance doesn't have",
-            "Add the old key to DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS.",
+            f"{status.unknown} stored secret(s) were encrypted with a key this instance doesn't have",
+            "Add the old master key to DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS (or the old KMS key's ARN to "
+            "DOCEXTRACT_KMS_PREVIOUS_KEY_ARNS).",
         )
     if status.previous:
         return CheckResult(
             name,
             Status.WARN,
-            f"{status.previous} stored secret(s) still use a previous master key",
-            "Run `docextract rotate-keys`, then remove the old key from DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS.",
+            f"{status.previous} stored secret(s) are not yet under {current}",
+            "Run `docextract rotate-keys`, then remove the previous key from the configuration.",
         )
-    return CheckResult(name, Status.OK, f"{status.current} stored secret(s), all under the current master key")
+    return CheckResult(name, Status.OK, f"{status.current} stored secret(s), all under {current}")
 
 
 async def check_email(ctx: DoctorContext) -> CheckResult:
