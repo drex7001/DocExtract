@@ -90,7 +90,10 @@ committed; `scripts/fetch_eval_receipts.sh` (needs `curl` and `jq`) downloads th
 their licence for republishing could not be verified.
 
 Vendored assets: the Scalar API reference bundle `@scalar/api-reference` (MIT) is served from
-`backend/src/docextract/static/scalar/` for `/docs` (D-014; `scripts/vendor-scalar.sh` updates it).
+`backend/src/docextract/static/scalar/` for `/docs` (D-014; `scripts/vendor-scalar.sh` updates it). The
+disposable-email domain list `backend/src/docextract/auth/disposable_domains.txt` comes from
+[disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) (CC0-1.0) at a pinned
+commit (`scripts/update_disposable_domains.py` refreshes it).
 
 Services used only in development and tests (never in the default self-host Compose file): SeaweedFS
 (Apache-2.0, optional `deploy/docker-compose.s3.yml` profile and the S3 test suite), Valkey (BSD-3-Clause,
