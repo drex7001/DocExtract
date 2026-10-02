@@ -22,6 +22,7 @@ from docextract.billing.entitlements import Entitlements
 from docextract.config import Settings
 from docextract.llm.base import ExtractionProvider, ProviderSpec, Purpose
 from docextract.llm.config import LLMConfig
+from docextract.llm.egress import guarded_client
 from docextract.llm.models import BYO_PROVIDERS, LlmCredential
 from docextract.llm.providers import build_provider
 from docextract.llm.router import OrgKeys, Router
@@ -56,13 +57,19 @@ def addon_forces_keys_only(ent: Entitlements) -> bool:
     return "byo_llm" in ent.addons
 
 
+def base_url_allows_private(settings: Settings) -> bool:
+    """Self-hosted organizations may use a gateway on their own network; cloud ones may not. Metadata and link-local
+    addresses are refused either way."""
+    return settings.deployment_mode != "cloud"
+
+
 def check_base_url(provider: str, base_url: str | None, settings: Settings) -> str | None:
     if base_url is None or not base_url.strip():
         return None
     if provider not in BASE_URL_PROVIDERS:
         raise CredentialError(f"A base URL is only supported for {', '.join(sorted(BASE_URL_PROVIDERS))}.", "base_url")
     try:
-        parse_target(base_url.strip(), allow_private=settings.deployment_mode != "cloud")
+        parse_target(base_url.strip(), allow_private=base_url_allows_private(settings))
     except BlockedTargetError as exc:
         raise CredentialError(f"The base URL {exc}.", "base_url") from None
     return base_url.strip().rstrip("/")
@@ -84,11 +91,17 @@ def probe_model(config: LLMConfig, provider_type: str) -> str | None:
     return None
 
 
-def build_byo_provider(spec: ProviderSpec, api_key: str, base_url: str | None) -> ExtractionProvider:
+def build_byo_provider(
+    spec: ProviderSpec, api_key: str, base_url: str | None, *, allow_private: bool = False
+) -> ExtractionProvider:
+    """A provider with the organization's key. Its own `base_url` is reached only through the SSRF-guarded transport,
+    re-checked at every connection (`llm.egress`); the provider's official endpoint needs no guard."""
+    own_url = base_url is not None and base_url != spec.base_url
     return build_provider(
         ProviderSpec(
             name=spec.name, type=spec.type, api_key=api_key, base_url=base_url or spec.base_url, options=spec.options
-        )
+        ),
+        http_client=guarded_client(allow_private=allow_private) if own_url else None,
     )
 
 
@@ -101,9 +114,10 @@ class _Cached:
 class OrgKeyring:
     """Providers built with organizations' keys, cached per credential (and rebuilt when a key changes)."""
 
-    def __init__(self, runtime: LLMRuntime, keyring: Keyring) -> None:
+    def __init__(self, runtime: LLMRuntime, keyring: Keyring, *, allow_private: bool = False) -> None:
         self._runtime = runtime
         self._keyring = keyring
+        self._allow_private = allow_private
         self._cache: dict[uuid.UUID, _Cached] = {}
         self._retired: list[ExtractionProvider] = []
 
@@ -115,7 +129,7 @@ class OrgKeyring:
             self._retired.extend(cached.providers.values())  # closed with the runtime (a run may still use them)
         api_key = self._keyring.decrypt(credential.api_key_enc, context=credential_context(credential.id)).decode()
         providers = {
-            spec.name: build_byo_provider(spec, api_key, credential.base_url)
+            spec.name: build_byo_provider(spec, api_key, credential.base_url, allow_private=self._allow_private)
             for spec in spec_for(self._runtime.config, credential.provider)
         }
         self._cache[credential.id] = _Cached((credential.id, credential.verified_at), providers)

@@ -97,13 +97,13 @@ class RequestContextMiddleware:
         span = tracer.start_span(
             f"HTTP {scope['method']}",
             kind=trace.SpanKind.SERVER,
-            attributes={"http.request.method": scope["method"], "url.path": scope["path"]},
+            attributes={"http.request.method": scope["method"], "url.path": loggable_path(scope["path"])},
         )
         try:
             with trace.use_span(span, end_on_exit=False):
                 await self.app(scope, receive, send_with_request_id)
         except Exception:
-            log.exception("unhandled_exception", method=scope["method"], path=scope["path"])
+            log.exception("unhandled_exception", method=scope["method"], path=loggable_path(scope["path"]))
             if response_status is not None:
                 raise  # headers already sent; nothing sensible left to write
             response = DecimalJSONResponse(error_body("internal_error", "Internal server error."), status_code=500)
@@ -123,12 +123,24 @@ class RequestContextMiddleware:
             log_method(
                 "http_request",
                 method=scope["method"],
-                path=scope["path"],
+                path=loggable_path(scope["path"]),
                 status=response_status,
                 duration_ms=duration_ms,
             )
             structlog.contextvars.unbind_contextvars("request_id")
             request_id_var.reset(token)
+
+
+# Paths that carry a bearer token (a signed five-minute link to a file in an organization's own bucket, D-042): logs and
+# traces keep the prefix only, so reading them hands out no working link.
+_TOKEN_PATH_PREFIXES = ("/files/byo/",)
+
+
+def loggable_path(path: str) -> str:
+    for prefix in _TOKEN_PATH_PREFIXES:
+        if path.startswith(prefix):
+            return prefix + "…"
+    return path
 
 
 class SecurityHeadersMiddleware:

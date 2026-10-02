@@ -31,6 +31,7 @@ from docextract.llm.base import ProviderError
 from docextract.llm.byo import (
     CredentialError,
     addon_forces_keys_only,
+    base_url_allows_private,
     build_byo_provider,
     check_base_url,
     credential_context,
@@ -129,13 +130,15 @@ async def _out(org: OrgContext, request: Request) -> LlmKeysOut:
     )
 
 
-async def probe_key(config: LLMConfig, provider: str, api_key: str, base_url: str | None) -> None:
+async def probe_key(
+    config: LLMConfig, provider: str, api_key: str, base_url: str | None, *, allow_private: bool = False
+) -> None:
     """One tiny call with the key; raises CredentialError when it doesn't work."""
     model = probe_model(config, provider)
     specs = spec_for(config, provider)
     if model is None or not specs:
         raise CredentialError(f"This instance's routes don't use {provider}.", "provider")
-    client = build_byo_provider(specs[0], api_key, base_url)
+    client = build_byo_provider(specs[0], api_key, base_url, allow_private=allow_private)
     try:
         async with asyncio.timeout(PROBE_TIMEOUT_S):
             await client.ping(model)
@@ -159,7 +162,7 @@ async def set_llm_key(provider: ProviderType, body: LlmKeyIn, request: Request, 
     api_key = body.api_key.strip()
     try:
         base_url = check_base_url(provider, body.base_url, settings)
-        await probe_key(_config(request), provider, api_key, base_url)
+        await probe_key(_config(request), provider, api_key, base_url, allow_private=base_url_allows_private(settings))
     except CredentialError as exc:
         raise APIError(400, "llm_key_check_failed", str(exc), field=exc.field) from None
     now = clock.utcnow()

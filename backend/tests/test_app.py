@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi import APIRouter, FastAPI
 from pydantic import BaseModel
 
 from docextract.app import create_app
 from docextract.errors import APIError
+from docextract.logs import configure_logging
 from docextract.openapi_export import internal_spec, public_spec
 
 from .conftest import make_settings
@@ -141,3 +144,30 @@ def test_internal_routes_are_excluded_from_the_public_spec() -> None:
     assert all(path.startswith("/v1") for path in public_paths)
     assert "/api/internal/meta" in internal_paths
     assert not any(path in public_paths for path in ("/healthz", "/readyz", "/api/internal/meta"))
+
+
+async def test_signed_file_links_stay_out_of_the_access_log(
+    make_client: Callable[..., Any], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A `/files/byo/<token>` path is a working link for five minutes: the log keeps the prefix only (§17). The HTTP
+    clients' own request lines (this test's client among them) stay out at INFO."""
+    configure_logging("INFO")
+    client = await make_client(make_settings(log_level="INFO"))
+    capsys.readouterr()
+    await client.get("/files/byo/secret-token-value")
+    output = capsys.readouterr().out
+    lines = [json.loads(line) for line in output.splitlines() if '"http_request"' in line]
+    assert [line["path"] for line in lines] == ["/files/byo/…"]
+    assert "secret-token-value" not in output
+
+
+def test_the_server_banner_is_off(monkeypatch: Any) -> None:
+    import uvicorn
+
+    from docextract import cli
+
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: calls.append(kwargs))
+    monkeypatch.setattr(cli, "_load_settings", make_settings)
+    cli._serve("127.0.0.1", 8000, False, embedded_worker=False)
+    assert calls[0]["server_header"] is False

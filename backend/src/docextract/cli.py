@@ -48,6 +48,7 @@ def _serve(host: str, port: int, reload: bool, *, embedded_worker: bool) -> None
         access_log=False,  # RequestContextMiddleware writes access lines
         proxy_headers=True,
         forwarded_allow_ips=settings.forwarded_allow_ips,
+        server_header=False,  # no "server: uvicorn" banner (§17)
         timeout_graceful_shutdown=int(settings.shutdown_graceful_timeout_s),
     )
 

@@ -106,7 +106,7 @@ def probe(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
     """No real provider is called: record what would have been tested; `bad-…` keys are refused."""
     probed: list[tuple[str, str]] = []
 
-    async def fake_probe(config: Any, provider: str, api_key: str, base_url: str | None) -> None:
+    async def fake_probe(config: Any, provider: str, api_key: str, base_url: str | None, **_: object) -> None:
         probed.append((provider, api_key))
         if api_key.startswith("bad-"):
             raise CredentialError(f"{provider} refused the key (auth): invalid key")
@@ -201,7 +201,7 @@ async def test_the_pipeline_runs_on_the_organizations_key(
 ) -> None:
     built: list[tuple[str, str]] = []
 
-    def build(spec: ProviderSpec, api_key: str, base_url: str | None) -> FakeProvider:
+    def build(spec: ProviderSpec, api_key: str, base_url: str | None, **_: object) -> FakeProvider:
         built.append((spec.name, api_key))
         provider = FakeProvider(spec.name, canned_dir=pipelineutil.SEED_FIXTURES_DIR)
         reply = FakeReply(pipelineutil.seed_expected("born-digital"), usage=Usage(input_tokens=2000, output_tokens=300))
