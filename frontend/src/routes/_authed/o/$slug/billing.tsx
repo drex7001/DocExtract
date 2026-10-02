@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { api, type Billing, unwrap } from "@/api/client";
 import { FormError, Notice } from "@/components/auth-page";
+import { AddonsCard } from "@/components/billing/addons-card";
 import { CreditsCard, LedgerCard } from "@/components/billing/credits-card";
 import { ErrorNotice } from "@/components/billing/error-notice";
 import { PlanPicker } from "@/components/billing/plan-picker";
@@ -236,6 +237,7 @@ function BillingPage() {
             <CreditsCard billing={billing.data} />
           </div>
           <PlanPicker billing={billing.data} />
+          <AddonsCard billing={billing.data} />
           <LedgerCard />
         </>
       )}

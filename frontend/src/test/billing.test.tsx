@@ -104,6 +104,7 @@ const freeBilling = {
     ],
   },
   plans,
+  addons: [],
 };
 
 const starterBilling = {

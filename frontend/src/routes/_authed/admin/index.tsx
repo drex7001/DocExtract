@@ -1,6 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { BusinessTab } from "@/components/admin/business-tab";
+import { LicenceCard } from "@/components/admin/licence-card";
 import { OperationsTab } from "@/components/admin/operations-tab";
 import { OperatorLogTab, OrgsTab } from "@/components/admin/orgs-tab";
 import { AppShell } from "@/components/app-shell";
@@ -34,6 +35,7 @@ function AdminPage() {
             Across every organization. Actions on an organization are recorded in its own audit log.
           </p>
         </div>
+        <LicenceCard />
         <Tabs
           value={tab}
           onValueChange={(value) => {

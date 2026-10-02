@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type SubmitEvent, useState } from "react";
 
-import { api, type Member, orgHeader, type Role, unwrap } from "@/api/client";
+import { api, type CustomRole, type Member, orgHeader, type Role, unwrap } from "@/api/client";
 import { ErrorNotice } from "@/components/billing/error-notice";
 import { FormError, Notice } from "@/components/auth-page";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -19,31 +19,59 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useMeta } from "@/hooks/use-meta";
 import { useOrg } from "@/hooks/use-org";
+import { rolesQuery } from "@/hooks/use-roles";
 import { useSession } from "@/hooks/use-session";
+import { enterpriseAllows } from "@/lib/edition";
 import { errorMessage } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
 import { formText } from "@/lib/forms";
+import { BUILTIN_ROLES, parseRoleValue, type RoleChoice, roleLabel, roleValue } from "@/lib/roles";
 
-const ROLES: { value: Role; label: string }[] = [
-  { value: "owner", label: "Owner" },
-  { value: "admin", label: "Admin" },
-  { value: "developer", label: "Developer" },
-  { value: "reviewer", label: "Reviewer" },
-];
-
-function roleOptions(actor: Role) {
-  // Only owners grant the owner role (D-024); the server enforces it too.
-  return actor === "owner" ? ROLES : ROLES.filter((role) => role.value !== "owner");
+/** Built-in roles the actor may grant (only owners grant the owner role, D-024), then custom roles (M10). */
+function RoleOptions({
+  actor,
+  custom,
+  customEnabled,
+}: {
+  actor: Role;
+  custom: CustomRole[];
+  customEnabled: boolean;
+}) {
+  const builtin =
+    actor === "owner" ? BUILTIN_ROLES : BUILTIN_ROLES.filter((role) => role.value !== "owner");
+  return (
+    <>
+      {builtin.map((role) => (
+        <option key={role.value} value={role.value}>
+          {role.label}
+        </option>
+      ))}
+      {custom.length > 0 && (
+        <optgroup label="Custom roles">
+          {custom.map((role) => (
+            <option key={role.id} value={roleValue("custom", role.id)} disabled={!customEnabled}>
+              {role.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
 }
 
 /** Members and invitations (`members:manage` to change them; everyone can see who is in). */
 export function MembersCard() {
   const { org, slug, can } = useOrg();
+  const meta = useMeta();
   const session = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const manage = can("members:manage");
+  const roles = useQuery(rolesQuery(slug));
+  const customRoles = roles.data?.custom ?? [];
+  const customEnabled = enterpriseAllows(meta.data, org, "custom_roles");
   const members = useQuery({
     queryKey: ["members", slug],
     queryFn: async () =>
@@ -63,11 +91,11 @@ export function MembersCard() {
   const [leaving, setLeaving] = useState(false);
 
   const changeRole = useMutation({
-    mutationFn: async ({ id, role }: { id: string; role: Role }) =>
+    mutationFn: async ({ id, choice }: { id: string; choice: RoleChoice }) =>
       unwrap(
         await api.PATCH("/api/internal/org/members/{member_id}", {
           params: { ...orgHeader(slug), path: { member_id: id } },
-          body: { role },
+          body: choice,
         }),
       ),
     onSuccess: refresh,
@@ -93,7 +121,7 @@ export function MembersCard() {
     },
   });
   const invite = useMutation({
-    mutationFn: async (body: { email: string; role: Role }) =>
+    mutationFn: async (body: { email: string } & RoleChoice) =>
       unwrap(await api.POST("/api/internal/org/invitations", { params: orgHeader(slug), body })),
     onSuccess: refresh,
   });
@@ -120,9 +148,12 @@ export function MembersCard() {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    const role = ROLES.find((candidate) => candidate.value === formText(form, "invite-role"));
+    const choice = parseRoleValue(formText(form, "invite-role")) ?? {
+      role: "reviewer",
+      custom_role_id: null,
+    };
     invite.mutate(
-      { email: formText(form, "invite-email"), role: role?.value ?? "reviewer" },
+      { email: formText(form, "invite-email"), ...choice },
       {
         onSuccess: () => {
           formElement.reset();
@@ -169,24 +200,24 @@ export function MembersCard() {
                     </TableCell>
                     <TableCell>
                       {locked ? (
-                        <span className="capitalize">{member.role}</span>
+                        <span>{roleLabel(member.role, member.custom_role?.name)}</span>
                       ) : (
                         <NativeSelect
                           aria-label={`Role of ${member.user.email}`}
-                          value={member.role}
-                          className="w-36"
+                          value={roleValue(member.role, member.custom_role?.id)}
+                          className="w-40"
                           onChange={(event) => {
-                            const role = ROLES.find((item) => item.value === event.target.value);
-                            if (role) {
-                              changeRole.mutate({ id: member.id, role: role.value });
+                            const choice = parseRoleValue(event.target.value);
+                            if (choice) {
+                              changeRole.mutate({ id: member.id, choice });
                             }
                           }}
                         >
-                          {roleOptions(org.role).map((role) => (
-                            <option key={role.value} value={role.value}>
-                              {role.label}
-                            </option>
-                          ))}
+                          <RoleOptions
+                            actor={org.role}
+                            custom={customRoles}
+                            customEnabled={customEnabled || member.role === "custom"}
+                          />
                         </NativeSelect>
                       )}
                     </TableCell>
@@ -238,11 +269,11 @@ export function MembersCard() {
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="invite-role">Role</Label>
                 <NativeSelect id="invite-role" name="invite-role" defaultValue="reviewer">
-                  {roleOptions(org.role).map((role) => (
-                    <option key={role.value} value={role.value}>
-                      {role.label}
-                    </option>
-                  ))}
+                  <RoleOptions
+                    actor={org.role}
+                    custom={customRoles}
+                    customEnabled={customEnabled}
+                  />
                 </NativeSelect>
               </div>
               <Button type="submit" disabled={invite.isPending}>
@@ -262,7 +293,7 @@ export function MembersCard() {
                       {invitation.email}
                       <span className="text-muted-foreground">
                         {" "}
-                        · {invitation.role} ·{" "}
+                        · {roleLabel(invitation.role, invitation.custom_role?.name)} ·{" "}
                         {invitation.expired
                           ? "expired"
                           : `expires ${formatDate(invitation.expires_at)}`}

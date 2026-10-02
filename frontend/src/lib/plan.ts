@@ -29,8 +29,10 @@ export const FEATURE_LABELS: Record<string, string> = {
   webhooks: "Webhooks",
   auto_classify: "Automatic classification",
   byo_storage: "Your own storage bucket",
+  byo_llm: "Your own LLM keys",
   priority_queue: "Priority processing",
   sso: "SAML single sign-on",
   scim: "SCIM provisioning",
   audit_export: "Audit log export",
+  custom_roles: "Custom roles",
 };
