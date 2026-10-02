@@ -314,13 +314,15 @@ def test_paddle_registers_only_in_cloud_mode() -> None:
     cloud = PluginRegistry(settings=_settings())
     register(cloud)
     assert "paddle" in cloud.billing_providers
-    assert len(cloud.routers) == 1
+    checkout = {route.path for router in cloud.routers for route in router.routes}  # type: ignore[attr-defined]
+    assert "/billing/checkout" in checkout
     selfhost = PluginRegistry(
         settings=_settings(deployment_mode="selfhost", billing_provider="none", paddle_api_key=None)
     )
     register(selfhost)
     assert selfhost.billing_providers == {}
-    assert selfhost.routers == []
+    paths = {route.path for router in selfhost.routers for route in router.routes}  # type: ignore[attr-defined]
+    assert "/billing/checkout" not in paths  # SAML and SCIM are always registered; each checks its feature
 
 
 def test_paddle_needs_cloud_mode_and_its_keys() -> None:

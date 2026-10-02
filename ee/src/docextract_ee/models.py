@@ -106,6 +106,9 @@ class ScimUser(CreatedAt, Base):
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # The SCIM view of the person (a deactivated user is no member, so the organization can't read `users`).
+    user_name: Mapped[str] = mapped_column(String(320))
+    display_name: Mapped[str] = mapped_column(String(200), server_default="")
     external_id: Mapped[str | None] = mapped_column(String(255))
     active: Mapped[bool] = mapped_column(server_default=text("true"))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())

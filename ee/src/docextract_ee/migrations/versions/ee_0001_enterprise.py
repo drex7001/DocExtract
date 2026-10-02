@@ -139,6 +139,8 @@ def upgrade() -> None:
         "scim_users",
         sa.Column("organization_id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
+        sa.Column("user_name", sa.String(length=320), nullable=False),
+        sa.Column("display_name", sa.String(length=200), server_default=sa.text("''"), nullable=False),
         sa.Column("external_id", sa.String(length=255), nullable=True),
         sa.Column("active", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         _created_at(),
