@@ -329,6 +329,8 @@ jobs:
         run: npm audit --omit=dev
       - name: Every direct dependency is in docs-site/licences.md
         run: python3 scripts/check_licences.py
+      - name: Workflows (actionlint + shellcheck)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
       - name: Secrets and IaC misconfigurations (Trivy; Helm, Dockerfile, Terraform)
         run: |
           docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" fs --scanners secret,misconfig \
@@ -368,6 +370,13 @@ jobs:
           SMOKE_APP_URL: postgresql+asyncpg://docextract_app:app@127.0.0.1:5432/docextract_smoke
           SMOKE_ADMIN_URL: postgresql+asyncpg://docextract_admin:admin@127.0.0.1:5432/docextract_smoke
         run: bash scripts/smoke-image.sh docextract:ci
+      - name: SPDX SBOM, as the release attests it (syft)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP:/out" \
+            anchore/syft:v1.52.0@sha256:500e2d872ac019436926e8322b4fc1f39441d94d21f6f4046c6ff29b30e8cb02 \
+            scan docker:docextract:ci -o spdx-json=/out/docextract.spdx.json
+          python3 -c "import json,sys; n=len(json.load(open(sys.argv[1]))['packages']); print(n,'packages'); assert n > 100" \
+            "$RUNNER_TEMP/docextract.spdx.json"
       - name: Image vulnerabilities (Trivy; fixable HIGH / CRITICAL fail the build)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --scanners vuln,secret \

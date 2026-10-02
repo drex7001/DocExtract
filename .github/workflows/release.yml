@@ -1,0 +1,210 @@
+name: Release
+
+# A version tag (v1.2.3, v1.2.3-rc.1) publishes (docs-site/ops/releasing.md, ARCHITECTURE.md §17, §19):
+# - images for the full and community editions, linux/amd64 + linux/arm64, on GHCR — pushed by digest, scanned (Trivy:
+#   fixable HIGH/CRITICAL stop the release), signed with cosign (keyless, this workflow's identity), an SPDX SBOM
+#   attested and attached, SLSA provenance from BuildKit — and only then tagged 1.2.3, 1.2, latest;
+# - the Helm chart as an OCI artifact (oci://ghcr.io/<owner>/charts/docextract), signed;
+# - a GitHub release with the changelog section, the SBOMs and the chart package.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing tag to publish again (e.g. v1.2.3)
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  OWNER: ${{ github.repository_owner }}
+  TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
+  SYFT_IMAGE: anchore/syft:v1.52.0@sha256:500e2d872ac019436926e8322b4fc1f39441d94d21f6f4046c6ff29b30e8cb02
+
+jobs:
+  prepare:
+    name: Versions match the tag; draft release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      minor: ${{ steps.version.outputs.minor }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - id: version
+        name: Every version field says the tag's version; the changelog has its section
+        run: |
+          python3 scripts/release_version.py check "$TAG"
+          version="${TAG#v}"
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+          {
+            echo "version=$version"
+            echo "minor=$(echo "$version" | cut -d. -f1,2)"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+      - name: Draft the release (published at the end, once every asset is attached)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          python3 scripts/release_version.py notes "$TAG" > "$RUNNER_TEMP/notes.md"
+          cat >> "$RUNNER_TEMP/notes.md" <<EOF
+
+          ### Verify
+
+          \`\`\`sh
+          cosign verify ghcr.io/$OWNER/docextract:${TAG#v} \\
+            --certificate-identity-regexp '^https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/v' \\
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          \`\`\`
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --draft --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            flags=(--draft --verify-tag --title "DocExtract ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md")
+            [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+            gh release create "$TAG" "${flags[@]}"
+          fi
+
+  image:
+    name: Image (${{ matrix.edition }})
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # SBOM asset on the draft release
+      packages: write
+      id-token: write # cosign keyless signing
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - edition: full
+            repository: docextract
+          - edition: community
+            repository: docextract-community
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.repository }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build linux/amd64 + linux/arm64 and push by digest (no tag yet)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: EDITION=${{ matrix.edition }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
+          labels: |
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=${{ matrix.edition == 'community' && 'AGPL-3.0-only' || 'AGPL-3.0-only AND LicenseRef-DocExtract-EE' }}
+      - name: Vulnerabilities (Trivy; fixable HIGH / CRITICAL stop the release)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+        run: |
+          for platform in linux/amd64 linux/arm64; do
+            docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD "$TRIVY_IMAGE" image --platform "$platform" \
+              --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 "$IMAGE@$DIGEST"
+          done
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Sign (cosign keyless) and attest the SPDX SBOM
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          SYFT_REGISTRY_AUTH_AUTHORITY: ghcr.io
+          SYFT_REGISTRY_AUTH_USERNAME: ${{ github.actor }}
+          SYFT_REGISTRY_AUTH_PASSWORD: ${{ github.token }}
+        run: |
+          cosign sign --yes "$IMAGE@$DIGEST"
+          sbom="${{ matrix.repository }}-$VERSION.spdx.json"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD \
+            -v "$PWD:/out" "$SYFT_IMAGE" scan "registry:$IMAGE@$DIGEST" --platform linux/amd64 -o "spdx-json=/out/$sbom"
+          cosign attest --yes --type spdxjson --predicate "$sbom" "$IMAGE@$DIGEST"
+          echo "SBOM=$sbom" >> "$GITHUB_ENV"
+      - name: Tag (the signature and attestation belong to the digest)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          MINOR: ${{ needs.prepare.outputs.minor }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+        run: |
+          tags=(-t "$IMAGE:$VERSION")
+          if [ "$PRERELEASE" = "false" ]; then tags+=(-t "$IMAGE:$MINOR" -t "$IMAGE:latest"); fi
+          docker buildx imagetools create "${tags[@]}" "$IMAGE@$DIGEST"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+      - name: Attach the SBOM to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$SBOM" --clobber
+
+  chart:
+    name: Helm chart (OCI on GHCR, signed)
+    needs: [prepare, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+        with:
+          version: v3.19.0
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Package, push, sign
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          helm lint deploy/helm/docextract --strict
+          helm package deploy/helm/docextract --version "$VERSION" --app-version "$VERSION" -d "$RUNNER_TEMP/chart"
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "$ACTOR" --password-stdin
+          helm push "$RUNNER_TEMP/chart/docextract-$VERSION.tgz" "oci://ghcr.io/$OWNER/charts" 2>&1 | tee "$RUNNER_TEMP/push.log"
+          digest="$(sed -n 's/^Digest: //p' "$RUNNER_TEMP/push.log")"
+          echo "$GH_TOKEN" | cosign login ghcr.io -u "$ACTOR" --password-stdin
+          cosign sign --yes "ghcr.io/$OWNER/charts/docextract@$digest"
+          gh release upload "$TAG" "$RUNNER_TEMP/chart/docextract-$VERSION.tgz" --clobber
+
+  publish:
+    name: Publish the release
+    needs: [prepare, image, chart]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh release edit "$TAG" --repo "$REPO" --draft=false
