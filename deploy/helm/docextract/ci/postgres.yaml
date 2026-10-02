@@ -1,0 +1,52 @@
+# A throwaway PostgreSQL for the chart's smoke test (scripts/smoke-helm.sh): the production role split comes from
+# deploy/postgres/init/01-roles.sh, mounted as an init script. Not for production — use a managed or HA PostgreSQL.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: smoke-postgres
+stringData:
+  POSTGRES_PASSWORD: smoke-superuser
+  DOCEXTRACT_DB_ADMIN_PASSWORD: smoke-admin
+  DOCEXTRACT_DB_APP_PASSWORD: smoke-app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+          env:
+            - {name: POSTGRES_DB, value: docextract}
+            - {name: POSTGRES_USER, value: postgres}
+          envFrom:
+            - secretRef: {name: smoke-postgres}
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "docextract"]
+            periodSeconds: 2
+          volumeMounts:
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+      volumes:
+        - name: init
+          configMap:
+            name: smoke-postgres-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: {app: postgres}
+  ports:
+    - port: 5432

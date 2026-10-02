@@ -101,6 +101,8 @@ class Settings(BaseSettings):
     paddle_webhook_secret: SecretStr | None = None
     # Paddle.js client-side token (public; the checkout page sends it to browsers).
     paddle_client_token: str | None = None
+    # The Paddle discount (dsc_…) that is the BYO-LLM add-on (40 % off the plan and top-ups, §14.2; M10).
+    paddle_discount_byo_llm: str | None = None
     # `ses` is Amazon SES through its SMTP endpoint (D-018); `console` logs messages (development).
     email_backend: Literal["smtp", "ses", "console"] = "console"
     email_from: str | None = None  # default: DocExtract <no-reply@PUBLIC_BASE_URL host>

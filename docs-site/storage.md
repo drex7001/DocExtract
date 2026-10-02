@@ -89,6 +89,29 @@ The same for every backend and for bring-your-own buckets:
 
 `DELETE /v1/extractions/{id}` removes the extraction's whole folder immediately.
 
+## Your organization's own bucket
+
+Settings → Storage (owners and admins; the Scale and Enterprise plans in the cloud, every organization self-hosted):
+an organization keeps its new documents in its own S3, S3-compatible, GCS or Azure bucket. Enter the URL and its
+credentials; DocExtract writes, reads back and deletes a test object, stores the options encrypted
+(`storage_configs`, rotated by `docextract rotate-keys`) and sends new documents there. **Test connection** runs the
+check without saving.
+
+- Every document is read, linked, deleted and purged where it was written (`extractions.storage_config_id`):
+  switching buckets, or back to the platform store, leaves existing documents where they are and readable.
+  Saving the same URL again replaces its credentials (rotation; secrets left as `••••` keep their value).
+- Page images and downloads from an organization's bucket go through the app (`/files/byo/<token>`, five
+  minutes), so the bucket stays private and needs no CORS or public endpoint.
+- Accepted options are an allow-list: credentials, region, endpoint, server-side encryption, path/virtual-host
+  style; nothing that reads files on the server or redirects credential lookups. Custom endpoints never resolve to
+  cloud-metadata or link-local addresses. In the cloud the bucket's own credentials are required (the platform's are
+  never used for it), endpoints must be `https://` on public addresses, and `allow_http` is refused; self-hosted
+  instances may use LAN endpoints, plain HTTP and ambient credentials. (The endpoint's addresses are checked when the
+  store is opened; DNS that changes afterwards is the bucket owner's responsibility.)
+- If an organization's bucket fails, only its documents are affected: uploads answer `503 storage_unavailable`,
+  and the retention purge skips it and retries next hour. The orphan sweep doesn't list organizations' buckets: add a
+  lifecycle rule there if you want a second safety net.
+
 ## Checking the configuration
 
 `docextract doctor` writes, reads back and deletes a probe object (under `.docextract-healthcheck/`)

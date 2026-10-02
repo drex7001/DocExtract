@@ -4,13 +4,23 @@ import importlib.metadata
 import importlib.util
 from pathlib import Path
 
+import pytest
 from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
 from docextract.db.engine import Database
-from docextract.db.migrate import alembic_config, check_models_match_schema, head_revision, upgrade_to_head
+from docextract.db.migrate import (
+    _run,
+    alembic_config,
+    check_models_match_schema,
+    current_revisions,
+    head_revision,
+    head_revisions,
+    upgrade_to_head,
+)
+from docextract.plugins import PluginRegistry
 
-from .conftest import make_settings
+from .conftest import ADMIN_URL, make_settings, recreate_database
 
 VERSIONS = Path(__file__).resolve().parents[1] / "migrations" / "versions"
 
@@ -24,17 +34,48 @@ def _baseline_module() -> object:
     return module
 
 
-def test_single_linear_head() -> None:
+EE_INSTALLED = importlib.util.find_spec("docextract_ee") is not None
+
+
+def test_one_linear_head_per_branch() -> None:
+    """Core is linear; each installed plugin (ee/) adds exactly one labelled branch of its own (D-018)."""
     script = ScriptDirectory.from_config(alembic_config(make_settings()))
-    assert len(script.get_heads()) == 1
+    heads = script.get_heads()
+    core = [head for head in heads if not script.get_revision(head).branch_labels]  # type: ignore[union-attr]
+    assert len(core) == 1
+    plugin_labels = sorted(label for head in heads for label in script.get_revision(head).branch_labels)  # type: ignore[union-attr]
+    assert plugin_labels == (["ee"] if EE_INSTALLED else [])
+    for head in heads:  # plugin branches never depend on core revisions: migrate orders them (core first)
+        assert not script.get_revision(head).dependencies  # type: ignore[union-attr]
 
 
 async def test_database_is_at_head_and_upgrade_is_idempotent(admin_db: Database) -> None:
     settings = make_settings()
     await upgrade_to_head(settings)  # second run: no-op, no error
     async with admin_db.engine.connect() as connection:
-        current = (await connection.execute(text("SELECT version_num FROM alembic_version"))).scalar_one()
-    assert current == head_revision(settings)
+        current = set((await connection.execute(text("SELECT version_num FROM alembic_version"))).scalars())
+    assert current == set(head_revisions(settings))
+    assert head_revision(settings) in current
+
+
+async def test_a_removed_plugins_revisions_are_kept_aside() -> None:
+    """A database migrated with ee/ (its tables, its `ee_0001` row) upgraded by a build without ee/ (an
+    `EDITION=community` image): core migrates, the plugin's row survives, nothing fails."""
+    if not EE_INSTALLED:
+        pytest.skip("needs ee/ to create the plugin branch first")
+    name = "docextract_test_plugins"
+    await recreate_database(name)
+    settings = make_settings(admin_database_url=ADMIN_URL.rsplit("/", 1)[0] + f"/{name}")
+    await upgrade_to_head(settings)
+    community = alembic_config(settings, PluginRegistry(settings=settings))
+    db = Database(settings.require_admin_database_url(), use_pool=False)
+    try:
+        async with db.engine.begin() as connection:
+            await connection.run_sync(_run, community, "upgrade")
+        async with db.engine.connect() as connection:
+            assert await connection.run_sync(current_revisions) == head_revisions(settings)
+    finally:
+        await db.dispose()
 
 
 async def test_models_match_migrations(migrated_database: str) -> None:

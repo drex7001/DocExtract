@@ -1,0 +1,28 @@
+# The kind smoke test (scripts/smoke-helm.sh): the image built locally, the in-cluster PostgreSQL, one pod per role.
+image:
+  repository: docextract
+  tag: helm-smoke
+  pullPolicy: Never
+config:
+  publicBaseUrl: http://localhost:8000
+secrets:
+  create: true
+  values:
+    DOCEXTRACT_DATABASE_URL: postgresql+asyncpg://docextract_app:smoke-app@postgres:5432/docextract
+    DOCEXTRACT_ADMIN_DATABASE_URL: postgresql+asyncpg://docextract_admin:smoke-admin@postgres:5432/docextract
+    DOCEXTRACT_SECRET_KEY: smoke-secret-key-0123456789abcdef0123456789
+    DOCEXTRACT_ENCRYPTION_MASTER_KEY: smoke-master-key-0123456789abcdef0123456789
+api:
+  autoscaling:
+    enabled: false
+  replicas: 2
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+worker:
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+scheduler:
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+persistence:
+  enabled: false  # emptyDir per pod: enough to start; real deployments use object storage

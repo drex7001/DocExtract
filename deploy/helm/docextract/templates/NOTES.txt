@@ -1,0 +1,22 @@
+DocExtract {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}".
+
+The API pods migrate the database before starting; workers and the scheduler wait for it.
+
+1. Open it:
+{{- if .Values.ingress.enabled }}
+   {{ .Values.config.publicBaseUrl }}
+{{- else }}
+   kubectl port-forward svc/{{ include "docextract.fullname" . }} 8000:{{ .Values.service.port }}
+   (DOCEXTRACT_PUBLIC_BASE_URL is {{ .Values.config.publicBaseUrl }}: sign-in cookies need that address over HTTPS.)
+{{- end }}
+
+2. Create the first platform admin:
+   kubectl exec -it deploy/{{ include "docextract.fullname" . }}-api -- docextract create-admin --email you@example.com --org-name "Your company"
+
+3. Check the configuration:
+   kubectl exec deploy/{{ include "docextract.fullname" . }}-api -- docextract doctor
+{{- if include "docextract.localStorage" . }}
+
+Storage is file:///data on a volume: run one replica per role, or use a ReadWriteMany volume — or set
+config.storageUrl to an S3 / GCS / Azure bucket.
+{{- end }}

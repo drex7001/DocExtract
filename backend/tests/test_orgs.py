@@ -11,7 +11,7 @@ from sqlalchemy import select
 from docextract.app import create_app
 from docextract.audit.models import AuditLogEntry
 from docextract.auth.deps import require_permission
-from docextract.auth.permissions import ROLE_PERMISSIONS, Permission, Role, can_assign_role
+from docextract.auth.permissions import BUILTIN_ROLES, ROLE_PERMISSIONS, Permission, Role, can_assign_role
 from docextract.db.engine import Database
 from docextract.ids import decode_public_id
 from docextract.orgs.models import Membership
@@ -35,6 +35,7 @@ APPROVED_MATRIX = {  # D-024, docs-site/roles.md
         P.ANALYTICS_READ,
     },
     Role.REVIEWER: {P.ORG_READ, P.TEMPLATES_READ, P.DOCUMENTS_WORK, P.ANALYTICS_READ},
+    Role.CUSTOM: set(),  # the custom role's own permissions (test_custom_roles.py)
 }
 
 
@@ -71,7 +72,7 @@ async def test_every_role_against_every_permission(make_client: ClientFactory, a
             dependencies=[Depends(require_permission(permission))],
         )
 
-    for role in Role:
+    for role in BUILTIN_ROLES:
         user = await create_user(admin_db)
         org = await create_org(admin_db, (user, role))
         client = await browser(make_client, app=app)

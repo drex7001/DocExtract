@@ -1,0 +1,3 @@
+ci/
+*.md.bak
+.DS_Store

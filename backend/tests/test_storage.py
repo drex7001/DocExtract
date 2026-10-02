@@ -452,6 +452,8 @@ async def test_the_retention_purge_deletes_files_and_nulls_results(
     from docextract.extractions.models import Extraction, ExtractionResult
     from docextract.extractions.retention import purge_expired
     from docextract.orgs.models import Organization
+    from docextract.security.envelope import Keyring
+    from docextract.storage.byo import StoreResolver
 
     now = datetime.now(UTC)
     org_id = uuid7()
@@ -496,7 +498,9 @@ async def test_the_retention_purge_deletes_files_and_nulls_results(
         await subject.store.put_stream(original_key(org_id, extraction_id, "pdf"), _chunks(b"%PDF"), "application/pdf")
         await subject.store.put_stream(page_image_key(org_id, extraction_id, 1), _chunks(b"jpg"), "image/jpeg")
 
-    assert await purge_expired(app_db, subject.store, now=now) >= 1
+    settings = make_settings()
+    stores = StoreResolver(subject.store, Keyring.from_settings(settings), settings)
+    assert await purge_expired(app_db, stores, now=now) >= 1
     with pytest.raises(BlobNotFoundError):
         await subject.store.get_bytes(original_key(org_id, due, "pdf"))
     with pytest.raises(BlobNotFoundError):

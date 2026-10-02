@@ -23,6 +23,7 @@ from docextract.auth.deps import (
     optional_user,
     rate_limited,
 )
+from docextract.auth.guards import check_login
 from docextract.auth.models import User, UserSession, UserToken
 from docextract.auth.passwords import check_password_policy, hash_password, verify_password
 from docextract.auth.schemas import Accepted, Done, EmailIn, LoginResult, TokenIn, UserOut
@@ -242,6 +243,9 @@ async def login(body: LoginIn, request: Request, response: Response, db: Db, set
     await limiter.reset(failures_key)
     if user.email_verified_at is None:
         raise APIError(403, "email_not_verified", "Confirm your email address first. Check your inbox for the link.")
+    refusal = await check_login(request, user.id, user.email, "password")
+    if refusal is not None:
+        raise APIError(403, "sso_required", refusal.message, sso_url=refusal.sso_url)
 
     if user.totp_enabled_at is not None:
         ticket = mfa_signer(settings).sign({"uid": str(user.id), "rehash": needs_rehash}, MFA_TTL)

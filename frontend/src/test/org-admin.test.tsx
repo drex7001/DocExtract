@@ -364,6 +364,7 @@ describe("settings", () => {
     });
     expect(await api.find("PATCH", "/api/internal/org/members/mem_2")[0]?.json()).toEqual({
       role: "admin",
+      custom_role_id: null,
     });
     await userEvent.type(screen.getByLabelText("Email"), "new@example.com");
     await userEvent.selectOptions(screen.getByLabelText("Role"), "developer");
@@ -372,6 +373,7 @@ describe("settings", () => {
     expect(await api.find("POST", "/api/internal/org/invitations")[0]?.json()).toEqual({
       email: "new@example.com",
       role: "developer",
+      custom_role_id: null,
     });
   });
 });

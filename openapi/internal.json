@@ -1074,7 +1074,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TokenIn"
+                "$ref": "#/components/schemas/docextract__auth__schemas__TokenIn"
               }
             }
           },
@@ -2434,7 +2434,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TokenIn"
+                "$ref": "#/components/schemas/docextract__auth__schemas__TokenIn"
               }
             }
           },
@@ -2477,7 +2477,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TokenIn"
+                "$ref": "#/components/schemas/docextract__auth__schemas__TokenIn"
               }
             }
           },
@@ -3556,6 +3556,625 @@
         }
       }
     },
+    "/api/internal/org/security": {
+      "get": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Get Org Security",
+        "operationId": "getOrgSecurity",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecuritySettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Update Org Security",
+        "operationId": "updateOrgSecurity",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecuritySettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecuritySettingsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/roles": {
+      "get": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "List Roles",
+        "description": "Built-in and custom roles with their permissions (role pickers, the roles page).",
+        "operationId": "listRoles",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Create Role",
+        "operationId": "createRole",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/storage": {
+      "get": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Get Org Storage",
+        "operationId": "getOrgStorage",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Set Org Storage",
+        "operationId": "setOrgStorage",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Remove Org Storage",
+        "description": "New documents go to the platform store again; documents in the bucket stay readable there.",
+        "operationId": "removeOrgStorage",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/storage/check": {
+      "post": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Check Org Storage",
+        "description": "Run the probe without saving anything (the form's \"Test connection\").",
+        "operationId": "checkOrgStorage",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageCheck"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/llm-keys": {
+      "get": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Get Llm Keys",
+        "operationId": "getLlmKeys",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmKeysOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Update Llm Key Settings",
+        "operationId": "updateLlmKeySettings",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmKeysSettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmKeysOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/llm-keys/{provider}": {
+      "put": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Set Llm Key",
+        "operationId": "setLlmKey",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmKeyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmKeysOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Remove Llm Key",
+        "operationId": "removeLlmKey",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/internal/org/overview": {
       "get": {
         "tags": [
@@ -4072,6 +4691,71 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PlanChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/billing/addons/{addon}": {
+      "post": {
+        "tags": [
+          "internal",
+          "billing"
+        ],
+        "summary": "Set Addon",
+        "description": "Turn an add-on on or off. `byo_llm`: documents are then processed only with the organization's own LLM keys,\nand the plan and top-ups cost less from the next renewal.",
+        "operationId": "setBillingAddon",
+        "parameters": [
+          {
+            "name": "addon",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Addon"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddonChoice"
               }
             }
           }
@@ -6453,6 +7137,892 @@
           }
         }
       }
+    },
+    "/api/internal/org/roles/{role_id}": {
+      "patch": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Update Role",
+        "operationId": "updateRole",
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "internal",
+          "organizations"
+        ],
+        "summary": "Delete Role",
+        "operationId": "deleteRole",
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Role Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/domains": {
+      "get": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "List Domains",
+        "operationId": "listDomains",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DomainOut"
+                  },
+                  "title": "Response Listdomains"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Claim Domain",
+        "description": "Claim a domain; publish the TXT record shown, then verify.",
+        "operationId": "claimDomain",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/domains/{domain_id}/verify": {
+      "post": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Verify Domain",
+        "description": "Look up the TXT record now.",
+        "operationId": "verifyDomain",
+        "parameters": [
+          {
+            "name": "domain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Domain Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/domains/{domain_id}": {
+      "delete": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Remove Domain",
+        "operationId": "removeDomain",
+        "parameters": [
+          {
+            "name": "domain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Domain Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/orgs/{org_id}/domains": {
+      "get": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Admin List Domains",
+        "operationId": "adminListDomains",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DomainOut"
+                  },
+                  "title": "Response Adminlistdomains"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Admin Verify Domain",
+        "description": "Verify a domain for the organization by hand (no DNS record; e.g. an internal domain on a self-hosted instance),\naudited in its log and the operator log.",
+        "operationId": "adminVerifyDomain",
+        "parameters": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Org Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/sso": {
+      "get": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Get Sso",
+        "operationId": "getSso",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Update Sso",
+        "operationId": "updateSso",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/auth/sso/discover": {
+      "post": {
+        "tags": [
+          "internal",
+          "auth"
+        ],
+        "summary": "Discover Sso",
+        "description": "Where an email address signs in with SAML (404 `sso_not_configured` when its domain has none).",
+        "operationId": "discoverSso",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoverOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/scim": {
+      "get": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Get Scim",
+        "operationId": "getScim",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/scim/tokens": {
+      "post": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Create Token",
+        "operationId": "createScimToken",
+        "parameters": [
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/docextract_ee__scim__manage_routes__TokenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewScimToken"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/scim/tokens/{token_id}": {
+      "delete": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Revoke Token",
+        "operationId": "revokeScimToken",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/scim/groups/{group_id}": {
+      "patch": {
+        "tags": [
+          "internal",
+          "enterprise"
+        ],
+        "summary": "Map Group",
+        "description": "The role the group's members get (null: the group grants none); applied to its members at once.",
+        "operationId": "mapScimGroup",
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Id"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupRoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScimOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/org/audit-log/export": {
+      "get": {
+        "tags": [
+          "internal",
+          "audit"
+        ],
+        "summary": "Export Audit Log",
+        "description": "The audit log of a date range as a download (CSV or JSON Lines).",
+        "operationId": "exportAuditLog",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First day (UTC), inclusive.",
+              "title": "From"
+            },
+            "description": "First day (UTC), inclusive."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last day (UTC), inclusive.",
+              "title": "To"
+            },
+            "description": "Last day (UTC), inclusive."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "csv",
+                "jsonl"
+              ],
+              "type": "string",
+              "default": "csv",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "X-DocExtract-Org",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Slug of the organization to act in.",
+              "title": "X-Docextract-Org"
+            },
+            "description": "Slug of the organization to act in."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/admin/licence": {
+      "get": {
+        "tags": [
+          "internal",
+          "admin"
+        ],
+        "summary": "Get Licence",
+        "operationId": "getAdminLicence",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenceOut"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6662,6 +8232,54 @@
         ],
         "title": "AddEqualsRule",
         "description": "Σ operands = target; an operand prefixed with `-` is subtracted. Null operands count as 0."
+      },
+      "AddonChoice": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "AddonChoice"
+      },
+      "AddonOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "discount_percent": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Discount Percent"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Can be turned on now (an active self-serve subscription)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "discount_percent",
+          "active",
+          "available"
+        ],
+        "title": "AddonOut"
       },
       "AdminLot": {
         "properties": {
@@ -7071,6 +8689,14 @@
             "type": "array",
             "title": "Plans",
             "description": "Plans that can be bought here, cheapest first."
+          },
+          "addons": {
+            "items": {
+              "$ref": "#/components/schemas/AddonOut"
+            },
+            "type": "array",
+            "title": "Addons",
+            "description": "Subscription add-ons (M10)."
           }
         },
         "type": "object",
@@ -7154,6 +8780,26 @@
         ],
         "title": "Breaker"
       },
+      "BuiltinRoleOut": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "permissions"
+        ],
+        "title": "BuiltinRoleOut"
+      },
       "Business": {
         "properties": {
           "organizations": {
@@ -7232,6 +8878,30 @@
           "margins"
         ],
         "title": "Business"
+      },
+      "CertificateOut": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "not_after": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Not After"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "not_after",
+          "sha256"
+        ],
+        "title": "CertificateOut"
       },
       "ChangePasswordIn": {
         "properties": {
@@ -7376,6 +9046,18 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "custom_role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Role Id",
+            "description": "The custom role (`rol_…`) when `role` is `custom`."
           }
         },
         "type": "object",
@@ -7767,12 +9449,29 @@
           "role": {
             "$ref": "#/components/schemas/Role"
           },
+          "custom_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomRoleRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The custom role, when `role` is `custom`."
+          },
           "permissions": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Permissions"
+          },
+          "two_factor_required": {
+            "type": "boolean",
+            "title": "Two Factor Required",
+            "description": "The organization requires two-factor authentication and the caller hasn't turned it on: every other organization route answers 403 `two_factor_required` until they do.",
+            "default": false
           },
           "plan": {
             "anyOf": [
@@ -7801,6 +9500,61 @@
           "permissions"
         ],
         "title": "CurrentOrgOut"
+      },
+      "CustomRoleOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members",
+            "description": "Members and pending invitations holding the role."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "permissions",
+          "members"
+        ],
+        "title": "CustomRoleOut"
+      },
+      "CustomRoleRef": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CustomRoleRef"
       },
       "DailyCounts": {
         "properties": {
@@ -7901,6 +9655,33 @@
           "later"
         ],
         "title": "DateOrderRule"
+      },
+      "DiscoverIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "DiscoverIn"
+      },
+      "DiscoverOut": {
+        "properties": {
+          "redirect": {
+            "type": "string",
+            "title": "Redirect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "redirect"
+        ],
+        "title": "DiscoverOut"
       },
       "DocumentDetail": {
         "properties": {
@@ -8648,6 +10429,74 @@
         ],
         "title": "DocumentTemplateRef"
       },
+      "DomainIn": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 253,
+            "minLength": 3,
+            "title": "Domain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "title": "DomainIn"
+      },
+      "DomainOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method",
+            "description": "`dns`, or `operator` (verified by a platform admin)."
+          },
+          "record": {
+            "$ref": "#/components/schemas/TxtRecord"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "domain",
+          "verified",
+          "verified_at",
+          "method",
+          "record"
+        ],
+        "title": "DomainOut"
+      },
       "Done": {
         "properties": {
           "status": {
@@ -9227,6 +11076,43 @@
         ],
         "title": "ForceOpenIn"
       },
+      "GroupRoleIn": {
+        "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admin",
+                  "developer",
+                  "reviewer",
+                  "custom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "custom_role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Role Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "GroupRoleIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -9271,6 +11157,16 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "custom_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomRoleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "invited_by": {
             "anyOf": [
@@ -9936,6 +11832,246 @@
         ],
         "title": "LibraryTemplateDetail"
       },
+      "LicenceOut": {
+        "properties": {
+          "edition": {
+            "type": "string",
+            "enum": [
+              "community",
+              "enterprise",
+              "cloud"
+            ],
+            "title": "Edition"
+          },
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "none | valid | grace | expired | invalid"
+          },
+          "licensee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licensee"
+          },
+          "licence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Id"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seats",
+            "description": "Seats the licence covers; null: unlimited."
+          },
+          "seats_used": {
+            "type": "integer",
+            "title": "Seats Used",
+            "description": "Users with at least one membership."
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "grace_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grace Ends At"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition",
+          "state",
+          "licensee",
+          "licence_id",
+          "seats",
+          "seats_used",
+          "features",
+          "expires_at",
+          "grace_ends_at",
+          "warnings"
+        ],
+        "title": "LicenceOut"
+      },
+      "LlmKeyIn": {
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 8,
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url",
+            "description": "OpenAI only: a compatible gateway."
+          }
+        },
+        "type": "object",
+        "required": [
+          "api_key"
+        ],
+        "title": "LlmKeyIn"
+      },
+      "LlmKeyOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "openai",
+              "anthropic",
+              "gemini"
+            ],
+            "title": "Provider"
+          },
+          "key_hint": {
+            "type": "string",
+            "title": "Key Hint",
+            "description": "The key's last four characters."
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "verified_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Verified At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "key_hint",
+          "base_url",
+          "verified_at"
+        ],
+        "title": "LlmKeyOut"
+      },
+      "LlmKeysOut": {
+        "properties": {
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/LlmKeyOut"
+            },
+            "type": "array",
+            "title": "Keys"
+          },
+          "keys_only": {
+            "type": "boolean",
+            "title": "Keys Only",
+            "description": "Only the organization's own keys are used (never the platform's)."
+          },
+          "keys_only_forced": {
+            "type": "boolean",
+            "title": "Keys Only Forced",
+            "description": "The BYO-LLM add-on keeps `keys_only` on."
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "The plan includes your own LLM keys (`byo_llm`): saved keys are used."
+          },
+          "providers": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "openai",
+                "anthropic",
+                "gemini"
+              ]
+            },
+            "type": "array",
+            "title": "Providers",
+            "description": "Provider types the instance's routes use."
+          }
+        },
+        "type": "object",
+        "required": [
+          "keys",
+          "keys_only",
+          "keys_only_forced",
+          "available",
+          "providers"
+        ],
+        "title": "LlmKeysOut"
+      },
+      "LlmKeysSettingsIn": {
+        "properties": {
+          "keys_only": {
+            "type": "boolean",
+            "title": "Keys Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "keys_only"
+        ],
+        "title": "LlmKeysSettingsIn"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -10115,6 +12251,16 @@
           "role": {
             "$ref": "#/components/schemas/Role"
           },
+          "custom_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomRoleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "joined_at": {
             "type": "string",
             "format": "date-time",
@@ -10201,6 +12347,20 @@
           },
           "billing": {
             "$ref": "#/components/schemas/BillingInfo"
+          },
+          "ee_features": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "sso",
+                "scim",
+                "audit_export",
+                "custom_roles"
+              ]
+            },
+            "type": "array",
+            "title": "Ee Features",
+            "description": "Enterprise features this instance provides (cloud mode, or a self-hosted licence); plans may still limit them per organization."
           }
         },
         "type": "object",
@@ -10211,7 +12371,8 @@
           "plugins",
           "oidc_providers",
           "llm",
-          "billing"
+          "billing",
+          "ee_features"
         ],
         "title": "MetaResponse",
         "description": "Instance facts the SPA needs before login (edition badge, banners, sign-in buttons)."
@@ -10351,6 +12512,54 @@
         ],
         "title": "MultiplyEqualsRule",
         "description": "Π factors = target, per item of `array` (quantity * unit_price = amount), or on top-level\nfields when `array` is omitted."
+      },
+      "NewScimToken": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "Shown once: give it to the identity provider."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "created_at",
+          "last_used_at",
+          "token"
+        ],
+        "title": "NewScimToken"
       },
       "OIDCProviderInfo": {
         "properties": {
@@ -10946,6 +13155,27 @@
           "unlimited"
         ],
         "title": "PeriodUsage"
+      },
+      "Permission": {
+        "type": "string",
+        "enum": [
+          "org:read",
+          "org:update",
+          "org:delete",
+          "members:manage",
+          "api_keys:manage",
+          "webhooks:manage",
+          "templates:read",
+          "templates:manage",
+          "documents:work",
+          "documents:delete",
+          "analytics:read",
+          "billing:read",
+          "billing:manage",
+          "security:manage",
+          "audit:read"
+        ],
+        "title": "Permission"
       },
       "PlanChoice": {
         "properties": {
@@ -12157,9 +14387,313 @@
           "owner",
           "admin",
           "developer",
-          "reviewer"
+          "reviewer",
+          "custom"
         ],
         "title": "Role"
+      },
+      "RoleIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Description",
+            "default": ""
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "maxItems": 15,
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "permissions"
+        ],
+        "title": "RoleIn"
+      },
+      "RoleUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Permission"
+                },
+                "type": "array",
+                "maxItems": 15
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "title": "RoleUpdate"
+      },
+      "RolesOut": {
+        "properties": {
+          "builtin": {
+            "items": {
+              "$ref": "#/components/schemas/BuiltinRoleOut"
+            },
+            "type": "array",
+            "title": "Builtin"
+          },
+          "custom": {
+            "items": {
+              "$ref": "#/components/schemas/CustomRoleOut"
+            },
+            "type": "array",
+            "title": "Custom"
+          },
+          "assignable_permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assignable Permissions",
+            "description": "What a custom role may hold (never owner-only ones)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "builtin",
+          "custom",
+          "assignable_permissions"
+        ],
+        "title": "RolesOut"
+      },
+      "ScimGroupOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admin",
+                  "developer",
+                  "reviewer",
+                  "custom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "custom_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomRoleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "display_name",
+          "members",
+          "role",
+          "custom_role"
+        ],
+        "title": "ScimGroupOut"
+      },
+      "ScimOut": {
+        "properties": {
+          "base_url": {
+            "type": "string",
+            "title": "Base Url"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/ScimTokenOut"
+            },
+            "type": "array",
+            "title": "Tokens"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ScimGroupOut"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "users": {
+            "type": "integer",
+            "title": "Users",
+            "description": "People the identity provider provisioned."
+          },
+          "active_users": {
+            "type": "integer",
+            "title": "Active Users"
+          }
+        },
+        "type": "object",
+        "required": [
+          "base_url",
+          "tokens",
+          "groups",
+          "users",
+          "active_users"
+        ],
+        "title": "ScimOut"
+      },
+      "ScimTokenOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "prefix",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "ScimTokenOut"
+      },
+      "SecuritySettingsIn": {
+        "properties": {
+          "require_two_factor": {
+            "type": "boolean",
+            "title": "Require Two Factor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "require_two_factor"
+        ],
+        "title": "SecuritySettingsIn"
+      },
+      "SecuritySettingsOut": {
+        "properties": {
+          "require_two_factor": {
+            "type": "boolean",
+            "title": "Require Two Factor"
+          },
+          "members_without_two_factor": {
+            "type": "integer",
+            "title": "Members Without Two Factor",
+            "description": "Members who would be (or are) refused until they enrol."
+          }
+        },
+        "type": "object",
+        "required": [
+          "require_two_factor",
+          "members_without_two_factor"
+        ],
+        "title": "SecuritySettingsOut"
+      },
+      "ServiceProviderOut": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "acs_url": {
+            "type": "string",
+            "title": "Acs Url"
+          },
+          "metadata_url": {
+            "type": "string",
+            "title": "Metadata Url"
+          },
+          "login_url": {
+            "type": "string",
+            "title": "Login Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entity_id",
+          "acs_url",
+          "metadata_url",
+          "login_url"
+        ],
+        "title": "ServiceProviderOut"
       },
       "SessionOut": {
         "properties": {
@@ -12265,6 +14799,368 @@
           "spike"
         ],
         "title": "Spend"
+      },
+      "SsoIn": {
+        "properties": {
+          "saml_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saml Enabled"
+          },
+          "metadata_xml": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata Xml",
+            "description": "The IdP's metadata (fills the rest)."
+          },
+          "idp_entity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idp Entity Id"
+          },
+          "idp_sso_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idp Sso Url"
+          },
+          "idp_certificates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idp Certificates"
+          },
+          "email_attribute": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Attribute"
+          },
+          "name_attribute": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Attribute"
+          },
+          "default_role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "admin",
+                  "developer",
+                  "reviewer",
+                  "custom"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Role"
+          },
+          "default_custom_role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Custom Role Id"
+          },
+          "enforce_sso": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enforce Sso"
+          }
+        },
+        "type": "object",
+        "title": "SsoIn"
+      },
+      "SsoOut": {
+        "properties": {
+          "saml_enabled": {
+            "type": "boolean",
+            "title": "Saml Enabled"
+          },
+          "idp_entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idp Entity Id"
+          },
+          "idp_sso_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idp Sso Url"
+          },
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/CertificateOut"
+            },
+            "type": "array",
+            "title": "Certificates"
+          },
+          "email_attribute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Attribute"
+          },
+          "name_attribute": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Attribute"
+          },
+          "default_role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "developer",
+              "reviewer",
+              "custom"
+            ],
+            "title": "Default Role"
+          },
+          "default_custom_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomRoleRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enforce_sso": {
+            "type": "boolean",
+            "title": "Enforce Sso"
+          },
+          "verified_domains": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Verified Domains"
+          },
+          "service_provider": {
+            "$ref": "#/components/schemas/ServiceProviderOut"
+          },
+          "sso_available": {
+            "type": "boolean",
+            "title": "Sso Available",
+            "description": "The plan or licence includes SAML (`sso`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "saml_enabled",
+          "idp_entity_id",
+          "idp_sso_url",
+          "certificates",
+          "email_attribute",
+          "name_attribute",
+          "default_role",
+          "default_custom_role",
+          "enforce_sso",
+          "verified_domains",
+          "service_provider",
+          "sso_available"
+        ],
+        "title": "SsoOut"
+      },
+      "StorageCheck": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "message"
+        ],
+        "title": "StorageCheck"
+      },
+      "StorageIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 6,
+            "title": "Url"
+          },
+          "options": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "type": "object",
+            "maxProperties": 32,
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "StorageIn"
+      },
+      "StorageOut": {
+        "properties": {
+          "byo": {
+            "type": "boolean",
+            "title": "Byo",
+            "description": "New documents go to the organization's own bucket (false: the platform store)."
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Options",
+            "description": "The bucket's options, secrets shown as `••••`."
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "documents_in_other_locations": {
+            "type": "integer",
+            "title": "Documents In Other Locations",
+            "description": "Documents kept in a location new documents no longer go to (they stay readable)."
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "The plan includes your own bucket (`byo_storage`)."
+          },
+          "deployment_mode": {
+            "type": "string",
+            "title": "Deployment Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "byo",
+          "url",
+          "options",
+          "verified_at",
+          "documents_in_other_locations",
+          "available",
+          "deployment_mode"
+        ],
+        "title": "StorageOut"
       },
       "SubscriptionOut": {
         "properties": {
@@ -13340,21 +16236,6 @@
         ],
         "title": "TemplateVersionOut"
       },
-      "TokenIn": {
-        "properties": {
-          "token": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Token"
-          }
-        },
-        "type": "object",
-        "required": [
-          "token"
-        ],
-        "title": "TokenIn"
-      },
       "TopOrg": {
         "properties": {
           "id": {
@@ -13516,10 +16397,46 @@
         ],
         "title": "TotpSetupOut"
       },
+      "TxtRecord": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Where to publish it: the domain itself."
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "default": "TXT"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "TxtRecord"
+      },
       "UpdateMemberIn": {
         "properties": {
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "custom_role_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Role Id",
+            "description": "The custom role (`rol_…`) when `role` is `custom`."
           }
         },
         "type": "object",
@@ -14712,6 +17629,36 @@
           "template_name"
         ],
         "title": "WorstField"
+      },
+      "docextract__auth__schemas__TokenIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "TokenIn"
+      },
+      "docextract_ee__scim__manage_routes__TokenIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "TokenIn"
       }
     }
   }

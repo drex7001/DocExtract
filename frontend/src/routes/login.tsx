@@ -7,8 +7,9 @@ import { AuthPage, Field, FormError, Notice } from "@/components/auth-page";
 import { Button } from "@/components/ui/button";
 import { metaQuery } from "@/hooks/use-meta";
 import { sessionQuery } from "@/hooks/use-session";
-import { errorCode, errorMessage } from "@/lib/errors";
+import { errorCode, errorDetails, errorMessage } from "@/lib/errors";
 import { fragmentParam, safeNext } from "@/lib/fragment";
+import { browser } from "@/lib/navigate";
 import { formText } from "@/lib/forms";
 
 interface LoginSearch {
@@ -35,7 +36,26 @@ const FRAGMENT_MESSAGES: Record<string, string> = {
     "An account with this email already exists. Sign in with your password to continue.",
   oidc_email_missing: "Your identity provider didn't share an email address with DocExtract.",
   oidc_provider_error: "The identity provider couldn't be reached. Try again in a moment.",
+  sso_required: "Your organization requires single sign-on. Continue with SSO below.",
+  sso_not_configured: "Single sign-on isn't set up for your organization.",
+  sso_domain_not_verified:
+    "Your email's domain isn't verified for this organization's single sign-on. Ask an admin.",
+  saml_state: "Your single sign-on attempt expired or started elsewhere. Please try again.",
+  saml_replayed: "That sign-in was already used. Please sign in again.",
+  saml_expired: "The identity provider's answer expired. Check the clocks, then try again.",
+  saml_denied: "Your identity provider didn't sign you in.",
+  saml_email_missing: "Your identity provider didn't share an email address with DocExtract.",
+  saml_unsupported:
+    "Your identity provider sends encrypted assertions, which DocExtract doesn't accept.",
+  plan_limit_reached: "Your organization has no seats left. Ask an owner to upgrade.",
 };
+const SAML_FAILURE = "Single sign-on didn't work. Ask your admin to check the SAML settings.";
+
+/** Where an `sso_required` refusal says to sign in instead (a same-site path). */
+function ssoUrl(error: unknown): string {
+  const url = errorDetails(error).sso_url;
+  return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") ? url : "/login";
+}
 
 function LoginPage() {
   const { next } = Route.useSearch();
@@ -84,6 +104,14 @@ function LoginPage() {
       if (errorCode(error) === "login_expired") {
         setStep("password");
       }
+    },
+  });
+
+  const discover = useMutation({
+    mutationFn: async (address: string) =>
+      unwrap(await api.POST("/api/internal/auth/sso/discover", { body: { email: address } })),
+    onSuccess: ({ redirect: target }) => {
+      browser.assign(`${target}?next=${encodeURIComponent(destination)}`);
     },
   });
 
@@ -167,7 +195,12 @@ function LoginPage() {
       }
     >
       {fragmentError && (
-        <FormError message={FRAGMENT_MESSAGES[fragmentError] ?? FRAGMENT_MESSAGES.oidc_failed} />
+        <FormError
+          message={
+            FRAGMENT_MESSAGES[fragmentError] ??
+            (fragmentError.startsWith("saml_") ? SAML_FAILURE : FRAGMENT_MESSAGES.oidc_failed)
+          }
+        />
       )}
       {notice && <Notice>{notice}</Notice>}
       <form className="flex flex-col gap-4" onSubmit={onPasswordSubmit} noValidate>
@@ -190,6 +223,13 @@ function LoginPage() {
           required
         />
         <FormError message={loginError ? errorMessage(loginError) : null} />
+        {errorCode(loginError) === "sso_required" && (
+          <Button asChild variant="outline">
+            <a href={`${ssoUrl(loginError)}?next=${encodeURIComponent(destination)}`}>
+              Continue with SSO
+            </a>
+          </Button>
+        )}
         {errorCode(loginError) === "email_not_verified" && (
           <Button
             type="button"
@@ -212,6 +252,29 @@ function LoginPage() {
           Forgot your password?
         </Link>
       </form>
+      {(meta.data?.ee_features.includes("sso") ?? false) && (
+        <div className="flex flex-col gap-2 border-t pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={discover.isPending}
+            onClick={() => {
+              discover.mutate(email);
+            }}
+          >
+            Sign in with SSO
+          </Button>
+          {discover.isError && (
+            <FormError
+              message={
+                email
+                  ? errorMessage(discover.error)
+                  : "Enter your work email first, then choose single sign-on."
+              }
+            />
+          )}
+        </div>
+      )}
       {providers.length > 0 && (
         <div className="flex flex-col gap-2 border-t pt-4">
           {providers.map((provider) => (

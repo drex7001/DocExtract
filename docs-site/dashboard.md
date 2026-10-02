@@ -134,8 +134,20 @@ document's status, dates, metadata and usage stay, and the API reports `purged_a
 **Members**: owners and admins invite people by email with a role, change roles and remove members (only owners
 grant or remove the owner role; an organization always keeps one owner). Everyone can leave.
 
-**Audit log** (owners and admins): changes to members, invitations, API keys, webhooks and settings; approvals,
-corrections, re-runs, deletions and exports; webhook secret reveals.
+**Roles**: the permission matrix; with Enterprise, the organization's custom roles ([roles.md](roles.md)).
+
+**Security** (owners and admins): require two-factor authentication for every member; with Enterprise, verified
+email domains, SAML single sign-on ([sso.md](sso.md)) and SCIM provisioning ([scim.md](scim.md)).
+
+**Storage** (owners and admins): keep new documents in your own S3, GCS or Azure bucket — tested (write, read back,
+delete) before it is saved ([storage.md](storage.md#your-organizations-own-bucket)).
+
+**LLM keys** (owners and admins): your own OpenAI, Anthropic or Gemini keys, each tested before it is saved, and
+"use only our keys" ([llm.md](llm.md#your-organizations-own-keys)).
+
+**Audit log** (owners and admins): changes to members, invitations, roles, API keys, webhooks, settings, storage,
+LLM keys and SSO; approvals, corrections, re-runs, deletions and exports; webhook secret reveals. With Enterprise,
+**Export** downloads a date range as CSV or JSON Lines.
 
 ## Billing
 
@@ -145,6 +157,9 @@ included pages, top-ups, adjustments, each with its expiry), the pages used this
 sale (monthly or annually) and the credit history — every reservation, charge, release, grant and expiry, linked
 to its document. Owners subscribe, buy top-up packs, upgrade (at once, prorated) or downgrade (at the next
 renewal), cancel or keep the plan, and open the payment provider's portal for the payment method and invoices.
+
+**Add-ons**: the BYO-LLM add-on — documents are processed only with the organization's own LLM keys, and the plan
+and its top-ups cost 40 % less from the next renewal ([billing.md](billing.md#the-byo-llm-add-on)).
 
 When something isn't in the plan, its button is greyed out with a link to Billing; uploads, re-runs and template
 tests refused for lack of credits (`402`) link there too. Reviewers and developers are asked to contact an

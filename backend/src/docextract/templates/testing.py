@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from docextract import clock
 from docextract.analytics import rollups
 from docextract.billing.credits import Charge, Credits, InsufficientCreditsError
+from docextract.billing.entitlements import entitlements
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
 from docextract.errors import APIError
@@ -136,6 +137,10 @@ class _Run:
     def cost(self) -> Decimal:
         return sum((call.cost_usd for call in self.calls), Decimal(0))
 
+    @property
+    def byo_cost(self) -> Decimal:
+        return sum((call.cost_usd for call in self.calls if call.byo), Decimal(0))
+
 
 async def _claim(res: WorkerResources, org_id: uuid.UUID, test_id: uuid.UUID, now: datetime) -> TemplateTest | None:
     async with tenant_session(res.db, org_id) as session:
@@ -192,10 +197,12 @@ async def _process(res: WorkerResources, test: TemplateTest, run: _Run) -> engin
         org_settings = (
             await session.execute(select(Organization.settings).where(Organization.id == run.org_id))
         ).scalar_one_or_none()
-    if sample is None or sample.deleted_at is not None or sample.storage_key is None:
-        raise RunFailure("extraction_failed", "The sample document is no longer stored.")
+        if sample is None or sample.deleted_at is not None or sample.storage_key is None:
+            raise RunFailure("extraction_failed", "The sample document is no longer stored.")
+        store = await res.stores.get(session, sample.storage_config_id)
+        router = await res.byo_llm.router(session, run.org_id, await entitlements(session, res.settings, run.org_id))
     try:
-        document = await res.blob_store.get_bytes(sample.storage_key)
+        document = await store.get_bytes(sample.storage_key)
     except BlobNotFoundError:
         raise RunFailure("extraction_failed", "The sample document is missing from storage.") from None
     kind = sniff(document[:SNIFF_BYTES])
@@ -209,7 +216,7 @@ async def _process(res: WorkerResources, test: TemplateTest, run: _Run) -> engin
     options = engine.ProcessingOptions.from_settings(org_settings)
     budget = Budget(res.llm.config.policy.per_document_cost_cap_usd)
     outcome = await engine.extract(
-        res.llm.router,
+        router,
         run.prepared,
         engine.TemplateInput(key, definition, test.compiled_schema),
         options,
@@ -265,6 +272,7 @@ async def _finish(res: WorkerResources, run: _Run, outcome: engine.ExtractOutcom
             status=outcome.status,
             pages=pages,
             llm_cost_usd=run.cost,
+            byo_llm_cost_usd=run.byo_cost,
             fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
             document=False,
             origin=rollups.Origin("template_test", None, await _template_key(session, test)),
@@ -305,6 +313,7 @@ async def _finish_failed(res: WorkerResources, run: _Run, code: str, message: st
             status="failed",
             pages=0,
             llm_cost_usd=run.cost,
+            byo_llm_cost_usd=run.byo_cost,
             fallback_calls=sum(call.fallback_depth > 0 for call in run.calls),
             document=False,
             origin=rollups.Origin("template_test", None, await _template_key(session, test)),

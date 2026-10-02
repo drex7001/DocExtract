@@ -51,6 +51,11 @@ class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
             "ix_extractions_retention", "created_at", postgresql_where=text("purged_at IS NULL AND deleted_at IS NULL")
         ),
         Index("ix_extractions_failed_completed_at", "completed_at", postgresql_where=text("status = 'failed'")),
+        Index(
+            "ix_extractions_storage_config_id",
+            "storage_config_id",
+            postgresql_where=text("storage_config_id IS NOT NULL"),
+        ),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
@@ -68,6 +73,8 @@ class Extraction(UUIDv7PrimaryKey, CreatedAt, Base):
     file_size: Mapped[int] = mapped_column(BigInteger)
     file_sha256: Mapped[str | None] = mapped_column(String(64))
     storage_key: Mapped[str | None] = mapped_column(String(512))
+    # The organization's own bucket the files were written to (M10, §8.3); NULL: the platform store.
+    storage_config_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("storage_configs.id", ondelete="RESTRICT"))
     page_count: Mapped[int | None]  # NULL: not countable at upload (encrypted/corrupt PDF, D-014)
     input_route: Mapped[str | None] = mapped_column(String(8))
     idempotency_key: Mapped[str | None] = mapped_column(String(255))

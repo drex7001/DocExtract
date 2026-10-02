@@ -1,0 +1,37 @@
+# Every optional piece on: object storage, ingress with TLS, KEDA workers, a PodMonitor, a custom llm.yaml.
+config:
+  publicBaseUrl: https://docextract.example.com
+  storageUrl: s3://docextract-documents/prod
+  emailBackend: smtp
+  smtpHost: smtp.example.com
+  extraEnv:
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+secrets:
+  existingSecret: docextract-secrets
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 25m
+  tls:
+    - secretName: docextract-tls
+      hosts: [docextract.example.com]
+worker:
+  queues: [extract]
+  keda:
+    enabled: true
+    maxReplicaCount: 20
+podMonitor:
+  enabled: true
+llmRouting: |
+  providers:
+    local:
+      type: openai_compat
+      base_url: http://vllm:8000/v1
+      api_key_env: DOCEXTRACT_LOCAL_LLM_API_KEY
+  routes:
+    extract:
+      - { provider: local, model: "qwen3-vl" }
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/docextract

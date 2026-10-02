@@ -15,7 +15,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started · ⏸ deferred (reason 
 | **2. Extraction engine** | Headless product: upload → storage → pipeline → LLM router → webhooks | M3 Storage & ingest ✅ · M4 Pipeline & LLM router ✅ · M5 Webhooks ✅ | ✅ |
 | **3. Product UI** | Review workflow and template authoring in the dashboard | M6 Dashboard core ✅ · M7 Templates UI ✅ | ✅ |
 | **4. Commercial & insight** | Cloud billing, customer analytics, operator admin | M8 Billing (`ee/`) ✅ · M9 Dashboards ✅ | ✅ |
-| **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE · M11 Hardening & Cloud | ⬜ |
+| **5. Distribution & launch** | Self-host packaging, enterprise features, hardening, Cloud | M10 Self-host packaging & EE ✅ · M11 Hardening & Cloud | 🟡 |
 
 ---
 
@@ -551,15 +551,74 @@ the runbooks, M11); a trigram index / materialized views if the cross-tenant win
 
 ## Phase 5 — Distribution & launch
 
-### M10 Self-host packaging & EE ⬜
+### M10 Self-host packaging & EE ✅ (branch `m10-selfhost-ee`, PR #16)
 
-- ⬜ Compose profiles (Caddy TLS profile), Helm chart (api, worker, scheduler; worker autoscaling via KEDA)
-- ⬜ Ed25519 offline licence verification; `ee/` Alembic branch (D-018)
-- ⬜ SAML and SCIM (`ee/`)
-- ⬜ BYO storage (verification probe) and BYO LLM keys (core, entitlement-gated)
-- ⬜ Grafana dashboard JSON; docs-site self-hosting + upgrade guides
-- ⬜ `SECURITY.md`, `CONTRIBUTING.md`, `CLA.md`, `TRADEMARK.md` (legal placeholders marked for review)
-- ⬜ Confirm audit-log export / custom roles scope (D-021)
+Decisions: D-041 (kickoff: signxml-based SAML SP, verified domains for SAML/SCIM, licence warn-then-grace,
+audit-log export + custom roles + the BYO-LLM add-on in scope), D-042 (build notes).
+Exit: a self-hoster runs DocExtract behind Caddy (Compose) or on Kubernetes (Helm, KEDA-scaled workers) with a
+Grafana dashboard and written install / upgrade guides; organizations bring their own storage bucket and LLM keys;
+an Enterprise licence (verified offline) or the Cloud's Enterprise plan unlocks SAML SSO, SCIM provisioning,
+audit-log export and custom roles from `ee/`; the community build (ee/ deleted) still passes.
+
+- ✅ **Edition + licence** — `docextract.edition` (community / enterprise / cloud; which ee features are on),
+  Ed25519-signed licence keys (`dxl1.` payload + signature, key id) verified offline in `ee/licensing`; seats (users
+  with a membership) and expiry warn, 14-day grace after expiry, then ee features off (core untouched);
+  `python -m docextract_ee.licensing keygen|issue|inspect`; doctor check, startup warnings, operator console card,
+  `edition` + `ee_features` in `/api/internal/meta`. *Proof: `test_edition.py`, `ee/tests/test_licensing.py` (round
+  trip, unknown key, tampered payload, a foreign signature under a trusted key id, malformed keys, grace, tool),
+  `test_ee_licence.py` (console card, doctor states).*
+- ✅ **`ee/` Alembic branch** (D-018) — plugins contribute version locations and models; `docextract migrate` upgrades
+  core then every head under an advisory lock and keeps a removed plugin's rows aside; doctor compares every head;
+  `migrate --check`. *Proof: `test_migrations.py` (one head per branch, at head, removed-plugin upgrade, models ↔
+  schema with ee), `test_rls.py` (ee tables included), `test_cli.py::test_migrate_check`, community job.*
+- ✅ **Migration 0010** (core) + **ee_0001** — `storage_configs`, `llm_credentials`, `custom_roles`, role `custom` on
+  memberships / invitations, `extractions.storage_config_id`, `llm_calls.byo`, `usage_daily.byo_llm_cost_usd`,
+  `subscriptions.addons`; ee: `org_domains`, `sso_settings`, `saml_assertions`, `scim_tokens|users|groups|group_members`
+  with forced RLS and narrow lookups. *Proof: `test_migrations.py`, `test_rls.py`.*
+- ✅ **Custom roles** — resolved in core for every permission check (survive a lapsed licence), granted only by those
+  holding every permission involved, never owner-only permissions; CRUD in `ee/` behind `custom_roles`; members and
+  invitations pick them. *Proof: `test_custom_roles.py` (core resolution, feature gate, CRUD, edits apply at once,
+  role in use 409, nobody grants more than they hold).*
+- ✅ **2FA enforcement** — `require_two_factor`: members without TOTP get `403 two_factor_required` except reading
+  the organization and leaving; turning it on needs your own 2FA. *Proof: `test_org_security.py`; Vitest gate page.*
+- ✅ **BYO storage** (§8.3, `byo_storage`) — Settings → Storage with a probe, encrypted options, documents read where
+  written, `/files/byo` links, option allow-list + SSRF guard, cloud rules, retention skipping a broken bucket.
+  *Proof: `test_byo_storage.py` (SeaweedFS as the customer's bucket: upload → pipeline → links → rotation → switch
+  back → delete → retention; validation rules; plan gate); dev stack through the UI (page image from the bucket).*
+- ✅ **BYO LLM keys** (§10.3, `byo_llm`) — Settings → LLM keys (tested before saving), `Router.for_org`, keys only,
+  BYO calls outside the shared breakers, `byo` cost apart and out of operator margins and the spend metric.
+  *Proof: `test_byo_llm.py` (route composition, breakers untouched, kill-switch honoured, API, plan, pipeline on the
+  organization's key, keys-only failure).*
+- ✅ **BYO-LLM add-on** (§14.2, D-038) — 40 % off through a provider discount; gives `byo_llm`, forces keys only;
+  fake + Paddle (subscription discount, discounted top-ups, webhooks); MRR net of it. *Proof: `test_billing_addon.py`,
+  `ee/tests/test_paddle.py::test_the_byo_llm_addon_is_a_subscription_discount`.*
+- ✅ **Verified domains** (ee) — DNS TXT (dnspython) or a platform admin's manual verification; one organization per
+  verified domain. *Proof: `test_ee_domains.py`.*
+- ✅ **SAML SSO** (ee, `sso`) — metadata import, SP metadata, SP-initiated login with discovery by email domain, ACS
+  verified with signxml (signed element only), JIT accounts on verified domains, linking, enforcement with
+  break-glass owners. *Proof: `test_ee_saml.py` (18: wrapping, tampering, foreign key, conditions, replay, foreign
+  domain, cookie-less, linking, enforcement); Playwright `e2e/sso.spec.ts` against a test IdP on another origin.*
+- ✅ **SCIM 2.0** (ee, `scim`) — tokens, discovery resources, Users and Groups (Okta and Entra shapes), group → role
+  mapping, owners left alone. *Proof: `test_ee_scim.py`.*
+- ✅ **Audit-log export** (ee, `audit_export`) — CSV / JSON Lines for a date range, streamed. *Proof:
+  `test_ee_audit_export.py`.*
+- ✅ **Frontend** — Settings → Roles, Security (2FA, domains, SAML, SCIM), Storage, LLM keys; custom roles in pickers;
+  audit export; the add-on on Billing; "Sign in with SSO" and SAML errors on the login page; the 2FA gate; licence
+  card and domain tool in the operator console. *Proof: 91 Vitest tests (7 new in `enterprise.test.tsx`); 5 Playwright
+  specs.*
+- ✅ **Compose profiles** — `caddy` (automatic HTTPS for `DOCEXTRACT_DOMAIN`). *Proof: `scripts/smoke-caddy.sh` (TLS,
+  readyz, SPA, HSTS/CSP, HTTP → HTTPS), CI job `caddy`.*
+- ✅ **Helm chart** — api / worker / scheduler, migrations in the API init container, Service, Ingress, HPA, KEDA
+  ScaledObject, PDB, PodMonitor, existing secrets, llm.yaml ConfigMap. *Proof: `helm lint`, kubeconform (Kubernetes +
+  CRD schemas), `scripts/smoke-helm.sh` on kind (install, rollouts, readyz, doctor, upgrade) — CI job `helm`.*
+- ✅ **Grafana dashboard** — `deploy/grafana/docextract.json` (27 panels). *Proof:
+  `test_observability.py::test_the_grafana_dashboard_queries_only_metrics_that_exist`.*
+- ✅ **Docs** — `docs-site/self-hosting.md`, `upgrading.md`, `licensing.md`, `sso.md`, `scim.md`; storage, LLM, roles,
+  billing, operator, dashboard and authentication guides updated; `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`;
+  `CLA.md`, `TRADEMARK.md` (placeholders marked for legal review).
+- ✅ **Definition of done** — backend 1044 tests (community build 955 + 9 skipped), coverage 91 % (storage, orgs and
+  ee/ now in the per-package gate); frontend 91 Vitest + 5 Playwright; ruff, mypy, ESLint, tsc clean; public API
+  unchanged; `make smoke`, the Caddy and Helm smoke tests green; dev stack end to end.
 
 ### M11 Hardening & Cloud ⬜
 
@@ -680,3 +739,17 @@ the runbooks, M11); a trigram index / materialized views if the cross-tenant win
   with read-only impersonation and the kill-switch. Backend 945 tests (community build 925 + 1 skipped), coverage 92 %
   (analytics and admin now gated); frontend 84 Vitest + 4 Playwright; dev stack end to end. Phase 4 (commercial &
   insight) complete. Next: M10 Self-host packaging & EE.
+- 2026-10-02 — M10 started on branch `m10-selfhost-ee` (the user asked to start phase 5). Kickoff (D-041): SAML on
+  signxml with our own narrow SP, SAML/SCIM limited to verified domains (DNS TXT), licence seats/expiry warn then a
+  14-day grace, and audit-log export, custom roles and the BYO-LLM add-on all in M10.
+- 2026-10-02 — M10 done: editions and offline Enterprise licences, the `ee/` Alembic branch, migration 0010, custom
+  roles, required 2FA, organizations' own storage buckets and LLM keys, the BYO-LLM add-on, verified domains, SAML SSO
+  (signxml, browser-tested against a test IdP), SCIM 2.0, audit-log export; the Caddy profile, the Helm chart (installed
+  on kind), the Grafana dashboard, self-hosting / upgrade / licensing / SSO / SCIM guides, SECURITY, CONTRIBUTING,
+  CHANGELOG and the CLA / trademark placeholders. Backend 1044 tests (community 955 + 9 skipped), coverage 91 %;
+  frontend 91 Vitest + 5 Playwright. Found along the way: Alembic folds a `depends_on` target out of `alembic_version`
+  (plugin branches are independent now), a Helm post-install migration hook deadlocks `--wait` (the API pods migrate in
+  an init container), the users table's RLS hides deactivated SCIM users from the organization (SCIM keeps its own
+  copy), Caddy refuses an empty `email`. The production licence-signing key was generated on the maintainer's
+  workstation (`~/.config/docextract/licence-signing/`); only its public half is in the repo. Next: M11 Hardening &
+  Cloud.

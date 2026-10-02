@@ -12,6 +12,11 @@
 
 Escalation (quality) is not the router's business: the pipeline calls the `escalate` route itself.
 Every attempt, and every skipped entry, is returned as a `CallRecord` (→ `llm_calls`).
+
+An organization's own keys (M10): `router.for_org(keys)` routes through every declared entry of a provider the
+organization has a key for, with its key (`byo` calls), plus — unless `keys_only` — the platform's entries. BYO calls
+are the organization's business: they never trip or consult the shared circuit breakers (a customer's revoked key must
+not open the breaker for everyone), only the operator's kill-switch stops them.
 """
 
 from __future__ import annotations
@@ -36,7 +41,7 @@ from docextract.llm.base import (
     SchemaInvalidOutputError,
     Usage,
 )
-from docextract.llm.breakers import BreakerBoard, Permit, State
+from docextract.llm.breakers import Breaker, BreakerBoard, Permit, State
 from docextract.llm.config import LLMConfig, RouteEntry
 from docextract.llm.pricing import call_cost
 from docextract.logs import get_logger
@@ -77,6 +82,15 @@ class CallRecord:
     latency_ms: int
     cost_usd: Decimal
     created_at: datetime
+    byo: bool = False  # made with the organization's own key
+
+
+@dataclass(frozen=True)
+class OrgKeys:
+    """An organization's own provider keys for one run: route-entry provider name → a provider built with its key."""
+
+    providers: Mapping[str, ExtractionProvider]
+    keys_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -86,6 +100,7 @@ class RouteSuccess:
     model: str
     fallback_depth: int
     strict: bool
+    byo: bool = False
 
 
 @dataclass(frozen=True)
@@ -119,6 +134,10 @@ class RouteOutcome:
     def cost(self) -> Decimal:
         return sum((call.cost_usd for call in self.calls), Decimal(0))
 
+    @property
+    def byo_cost(self) -> Decimal:
+        return sum((call.cost_usd for call in self.calls if call.byo), Decimal(0))
+
 
 def repair_feedback(problems: list[str], output: str) -> str:
     echo = output if len(output) <= MAX_REPAIR_ECHO else output[:MAX_REPAIR_ECHO] + "…"
@@ -139,15 +158,36 @@ class Router:
         *,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rng: Callable[[], float] = random.random,
+        org: OrgKeys | None = None,
     ) -> None:
         self.config = config
         self.providers = providers
         self.breakers = breakers
+        self.org = org
         self._sleep = sleep
         self._rng = rng
 
+    def for_org(self, org: OrgKeys | None) -> Router:
+        """This router as one organization sees it: its own keys first-class, the platform's unless `keys_only`."""
+        if org is None:
+            return self
+        return Router(self.config, self.providers, self.breakers, sleep=self._sleep, rng=self._rng, org=org)
+
+    def entries(self, purpose: Purpose) -> list[tuple[RouteEntry, bool]]:
+        """The route's entries in order, each with whether it runs on the organization's own key."""
+        if self.org is None:
+            return [(entry, False) for entry in self.config.route(purpose)]
+        platform = set(self.config.route(purpose))
+        found: list[tuple[RouteEntry, bool]] = []
+        for entry in self.config.declared_route(purpose) or self.config.route(purpose):
+            if entry.provider in self.org.providers:
+                found.append((entry, True))
+            elif not self.org.keys_only and entry in platform:
+                found.append((entry, False))
+        return found
+
     def has_route(self, purpose: Purpose) -> bool:
-        return bool(self.config.route(purpose))
+        return bool(self.entries(purpose))
 
     def _delay(self, retry: int) -> float:
         base = RETRY_DELAYS_S[retry]
@@ -177,6 +217,7 @@ class Router:
         usage: Usage | None = None,
         latency_ms: int = 0,
         budget: Budget | None = None,
+        byo: bool = False,
     ) -> None:
         usage = usage or Usage()
         cost = call_cost(self.config.pricing, entry.provider, entry.model, usage)
@@ -195,12 +236,14 @@ class Router:
                 latency_ms=latency_ms,
                 cost_usd=cost,
                 created_at=clock.utcnow(),
+                byo=byo,
             )
         )
         metrics.LLM_CALLS.labels(purpose, entry.provider, entry.model, status, error_class or "").inc()
         if status != "skipped":
             metrics.LLM_LATENCY.labels(entry.provider, entry.model).observe(latency_ms / 1000)
-            metrics.LLM_COST.labels(entry.provider, entry.model).inc(float(cost))
+            if not byo:  # platform spend only: the organization pays its own key's calls
+                metrics.LLM_COST.labels(entry.provider, entry.model).inc(float(cost))
             for direction, count in (
                 ("input", usage.input_tokens),
                 ("cached_input", usage.cached_tokens),
@@ -224,30 +267,48 @@ class Router:
 
     async def run(self, purpose: Purpose, request: ExtractionRequest, accept: Accept, budget: Budget) -> RouteOutcome:
         outcome = RouteOutcome()
-        entries = self.config.route(purpose)[: self.config.policy.max_fallback_depth + 1]
+        entries = self.entries(purpose)[: self.config.policy.max_fallback_depth + 1]
         if not entries:
-            outcome.failure = RouteFailure("empty", f"no provider is configured for the {purpose} route")
+            detail = (
+                f"none of the organization's own LLM keys covers the {purpose} route"
+                if self.org is not None and self.org.keys_only
+                else f"no provider is configured for the {purpose} route"
+            )
+            outcome.failure = RouteFailure("empty", detail)
             return outcome
         unavailable: list[str] = []
         deterministic: list[str] = []
-        for depth, entry in enumerate(entries):
+        for depth, (entry, byo) in enumerate(entries):
             if budget.exhausted:
                 outcome.failure = RouteFailure("budget", f"per-document cost cap reached ({budget.spent} USD)")
                 return outcome
-            provider = self.providers[entry.provider]
             breaker = self.breakers.get(entry.provider, entry.model)
-            permit = await breaker.acquire()
-            metrics.breaker_state(entry.provider, entry.model, breaker.state.value)
+            if byo:
+                assert self.org is not None
+                provider = self.org.providers[entry.provider]
+                permit: Permit | None = None if await breaker.kill_switched() else Permit()
+            else:
+                provider = self.providers[entry.provider]
+                permit = await breaker.acquire()
+                metrics.breaker_state(entry.provider, entry.model, breaker.state.value)
             if permit is None:
                 self._record(
-                    outcome, purpose, entry, attempt=0, depth=depth, status="skipped", error_class="circuit_open"
+                    outcome,
+                    purpose,
+                    entry,
+                    attempt=0,
+                    depth=depth,
+                    status="skipped",
+                    error_class="circuit_open",
+                    byo=byo,
                 )
                 unavailable.append(f"{entry.label}: circuit open")
                 continue
             success, problem = await self._run_entry(
-                outcome, purpose, request, entry, depth, provider, permit, accept, budget
+                outcome, purpose, request, entry, depth, provider, permit, accept, budget, None if byo else breaker
             )
-            metrics.breaker_state(entry.provider, entry.model, breaker.state.value)
+            if not byo:
+                metrics.breaker_state(entry.provider, entry.model, breaker.state.value)
             if success is not None:
                 outcome.success = success
                 if depth > 0:
@@ -276,9 +337,11 @@ class Router:
         permit: Permit,
         accept: Accept,
         budget: Budget,
+        breaker: Breaker | None,
     ) -> tuple[RouteSuccess | None, tuple[str, str] | None]:
-        """One route entry: retries, repair. Returns (success, None) or (None, (kind, detail))."""
-        breaker = self.breakers.get(entry.provider, entry.model)
+        """One route entry: retries, repair. Returns (success, None) or (None, (kind, detail)). `breaker` is None
+        for a call on the organization's own key (never recorded in the shared breakers)."""
+        byo = breaker is None
         request = self._entry_request(base, entry, purpose)
         attempt = 0
         retries = 0
@@ -303,8 +366,10 @@ class Router:
                     usage=exc.usage,
                     latency_ms=latency,
                     budget=budget,
+                    byo=byo,
                 )
-                await breaker.record(permit, ok=not exc.unavailable, error_class=exc.error_class)
+                if breaker is not None:
+                    await breaker.record(permit, ok=not exc.unavailable, error_class=exc.error_class)
                 permit = Permit()
                 log.warning(
                     "llm_call_failed",
@@ -316,16 +381,18 @@ class Router:
                     status_code=exc.status_code,
                     error=exc.message[:500],
                 )
-                if isinstance(exc, ProviderAuthError):
-                    # Ops alert: a key is wrong, revoked or lacks access (§10.4).
+                if isinstance(exc, ProviderAuthError) and not byo:
+                    # Ops alert: a key is wrong, revoked or lacks access (§10.4). An organization's own key is theirs.
                     log.error("llm_auth_error", provider=entry.provider, model=entry.model, error=exc.message[:500])
-                if exc.retryable and retries < len(RETRY_DELAYS_S) and breaker.state == State.CLOSED:
+                closed = breaker is None or breaker.state == State.CLOSED
+                if exc.retryable and retries < len(RETRY_DELAYS_S) and closed:
                     await self._sleep(self._delay(retries))
                     retries += 1
                     continue
                 return None, ("unavailable" if exc.unavailable else "deterministic", exc.error_class)
             latency = result.latency_ms or int((asyncio.get_running_loop().time() - started) * 1000)
-            await breaker.record(permit, ok=True)
+            if breaker is not None:
+                await breaker.record(permit, ok=True)
             permit = Permit()
             try:
                 try:
@@ -345,6 +412,7 @@ class Router:
                     usage=result.usage,
                     latency_ms=latency,
                     budget=budget,
+                    byo=byo,
                 )
                 log.warning(
                     "llm_output_rejected",
@@ -370,5 +438,6 @@ class Router:
                 usage=result.usage,
                 latency_ms=latency,
                 budget=budget,
+                byo=byo,
             )
-            return RouteSuccess(data, entry.provider, entry.model, depth, result.strict), None
+            return RouteSuccess(data, entry.provider, entry.model, depth, result.strict, byo), None

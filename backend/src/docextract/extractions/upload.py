@@ -56,6 +56,7 @@ from docextract.pdf import probe_pdf
 from docextract.queue.jobqueue import JobQueue
 from docextract.responses import DecimalJSONResponse
 from docextract.storage.base import BlobStore, StorageUnavailableError
+from docextract.storage.byo import StoreResolver
 from docextract.storage.keys import extraction_prefix, original_key
 from docextract.templates.service import (
     AUTO,
@@ -363,7 +364,7 @@ class Uploader:
 async def create_from_upload(request: Request, uploader: Uploader) -> Response:
     app = request.app
     db: Database = app.state.db
-    store: BlobStore = app.state.blob_store
+    stores: StoreResolver = app.state.stores
     credits: Credits = app.state.credits
     job_queue: JobQueue = app.state.job_queue
     org_id = uploader.org_id
@@ -380,9 +381,15 @@ async def create_from_upload(request: Request, uploader: Uploader) -> Response:
     now = clock.utcnow()
     extraction_id = uuid7()
     earlier = None
-    if idempotency_key is not None:
+    try:
         async with tenant_session(db, org_id) as session:
-            earlier = await service.find_idempotent(session, idempotency_key, now)
+            if idempotency_key is not None:
+                earlier = await service.find_idempotent(session, idempotency_key, now)
+            # The organization's own bucket when it has one (§8.3); the document remembers which.
+            store, storage_config_id = await stores.for_uploads(session, org_id)
+    except StorageUnavailableError as exc:
+        log.error("upload_storage_unavailable", error=str(exc))
+        raise APIError(503, "storage_unavailable", "Storage is temporarily unavailable. Retry later.") from None
 
     reader = MultipartReader(request.stream(), boundary, max_body_bytes=MAX_BODY_BYTES)
     prefix = extraction_prefix(org_id, extraction_id)
@@ -447,6 +454,7 @@ async def create_from_upload(request: Request, uploader: Uploader) -> Response:
                         file_size=received.size,
                         file_sha256=received.sha256,
                         storage_key=received.key,
+                        storage_config_id=storage_config_id,
                         page_count=received.page_count,
                         idempotency_key=idempotency_key,
                         webhook_url=form.webhook_url,

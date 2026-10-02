@@ -31,7 +31,8 @@ from docextract.extractions.representation import public_id
 from docextract.extractions.wire import search_text
 from docextract.logs import get_logger
 from docextract.queue.jobqueue import JobQueue
-from docextract.storage.base import BlobStore, StorageUnavailableError
+from docextract.storage.base import StorageUnavailableError
+from docextract.storage.byo import StoreResolver
 from docextract.storage.keys import extraction_prefix
 from docextract.templates.service import AUTO, ResolvedTemplate, purge_sample_tests, version_by_id
 from docextract.templates.validation import conform, normalize, validate
@@ -252,7 +253,7 @@ async def rerun(
 
 async def delete(
     open_session: SessionFactory,
-    store: BlobStore,
+    stores: StoreResolver,
     credits: Credits,
     *,
     org_id: uuid.UUID,
@@ -263,9 +264,10 @@ async def delete(
     """Purge the stored files, then the results (a metadata tombstone stays, D-026). Opens its own
     transactions: storage is emptied between them, so nothing is left pointing at deleted files. A document
     deleted before its run finished is not charged: the run's reservation is released (§14.4)."""
-    async with open_session() as session:
-        extraction = await load(session, extraction_id)
     try:
+        async with open_session() as session:
+            extraction = await load(session, extraction_id)
+            store = await stores.get(session, extraction.storage_config_id)
         await store.delete_prefix(extraction_prefix(org_id, extraction.id))
     except StorageUnavailableError as exc:
         log.error("delete_storage_unavailable", error=str(exc))

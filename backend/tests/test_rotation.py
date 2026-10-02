@@ -13,9 +13,12 @@ from docextract import doctor
 from docextract.auth import totp
 from docextract.auth.models import User
 from docextract.db.engine import Database
+from docextract.llm.models import LlmCredential
 from docextract.plugins import PluginRegistry
 from docextract.security.envelope import Keyring, kid_of
 from docextract.security.rotation import key_status, rewrap_all
+from docextract.storage.byo import options_context
+from docextract.storage.models import StorageConfig
 from docextract.webhooks.models import WebhookEndpoint
 
 from .authutil import create_user
@@ -83,6 +86,10 @@ async def test_doctor_reports_previous_and_unknown_keys(admin_db: Database, migr
     async with admin_db.sessionmaker() as session, session.begin():  # leave only previous-key values
         await session.execute(update(User).where(User.totp_secret_enc.is_not(None)).values(totp_secret_enc=None))
         await session.execute(delete(WebhookEndpoint))  # other tests' endpoints use the test key
+        await session.execute(delete(LlmCredential))
+        # Other tests' buckets are referenced by documents: wrap their options with the old key instead.
+        for config in (await session.execute(select(StorageConfig))).scalars():
+            config.options_enc = Keyring(OLD).encrypt(b"{}", context=options_context(config.id))
     await _encrypt_for(admin_db, user, Keyring(OLD), b"secret")
     settings = make_settings(encryption_master_key=SecretStr(NEW), encryption_previous_keys=SecretStr(OLD))
     results = {r.name: r for r in await doctor.run_doctor(settings, PluginRegistry(settings=settings))}

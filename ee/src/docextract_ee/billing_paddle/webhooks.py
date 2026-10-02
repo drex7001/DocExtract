@@ -86,7 +86,17 @@ def _price_ids(entity: Mapping[str, Any]) -> list[str]:
     return found
 
 
-def subscription_snapshot(entity: Mapping[str, Any]) -> SubscriptionSnapshot:
+def _addons(entity: Mapping[str, Any], addon_discounts: Mapping[str, str]) -> frozenset[str]:
+    """The add-ons a subscription carries: its discount, when it is one of ours (current or starting next period)."""
+    discount = entity.get("discount")
+    if isinstance(discount, dict) and isinstance(discount.get("id"), str) and discount["id"] in addon_discounts:
+        return frozenset({addon_discounts[discount["id"]]})
+    return frozenset()
+
+
+def subscription_snapshot(
+    entity: Mapping[str, Any], addon_discounts: Mapping[str, str] | None = None
+) -> SubscriptionSnapshot:
     prices = _price_ids(entity)
     status = entity.get("status")
     if not isinstance(entity.get("id"), str) or not prices or status not in _STATUSES:
@@ -107,10 +117,13 @@ def subscription_snapshot(entity: Mapping[str, Any]) -> SubscriptionSnapshot:
         cancel_at_period_end=isinstance(scheduled, dict) and scheduled.get("action") == "cancel",
         canceled_at=_time(entity.get("canceled_at")),
         updated_at=updated,
+        addons=_addons(entity, addon_discounts or {}),
     )
 
 
-def parse(secret: str, headers: Mapping[str, str], body: bytes) -> WebhookEvent:
+def parse(
+    secret: str, headers: Mapping[str, str], body: bytes, addon_discounts: Mapping[str, str] | None = None
+) -> WebhookEvent:
     verify(secret, headers, body)
     try:
         payload = jsonutil.loads(body)
@@ -132,7 +145,7 @@ def parse(secret: str, headers: Mapping[str, str], body: bytes) -> WebhookEvent:
             event_type,
             occurred,
             payload,
-            subscription=subscription_snapshot(data),
+            subscription=subscription_snapshot(data, addon_discounts),
             customer_id=customer,
             organization_id=org_id,
         )

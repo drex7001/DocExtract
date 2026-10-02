@@ -15,7 +15,7 @@ from starlette.types import Receive, Scope, Send
 from docextract.api.v1 import PUBLIC_PREFIX
 
 # Paths that belong to the backend; unknown paths under them are JSON 404s, never the SPA.
-_BACKEND_PREFIXES = (PUBLIC_PREFIX, "/api", "/files", "/docs", "/billing", "/healthz", "/readyz")
+_BACKEND_PREFIXES = (PUBLIC_PREFIX, "/api", "/files", "/docs", "/billing", "/saml", "/scim", "/healthz", "/readyz")
 _IMMUTABLE = "public, max-age=31536000, immutable"  # Vite emits content-hashed files in assets/
 
 

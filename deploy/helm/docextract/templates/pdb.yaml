@@ -1,0 +1,15 @@
+{{- if .Values.api.pdb.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "docextract.fullname" . }}-api
+  labels:
+    {{- include "docextract.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  minAvailable: {{ .Values.api.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "docextract.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+{{- end }}

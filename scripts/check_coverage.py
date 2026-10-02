@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Per-package line-coverage gate (target ≥ 80 % for pipeline/, llm/, templates/, billing/, auth/,
-webhooks/ — its SSRF guard is security-critical —, extractions/, where money, re-runs and retention live, and the
-dashboards' analytics/ and admin/ — the operator console reads across tenants).
+webhooks/ — its SSRF guard is security-critical —, extractions/, where money, re-runs and retention live, the
+dashboards' analytics/ and admin/ — the operator console reads across tenants —, storage/ and orgs/ — organizations'
+own buckets, custom roles —, and the Enterprise plugins in ee/ — licences, SAML, SCIM).
 
 coverage.py only supports a global threshold, so this reads `coverage.json` (pytest --cov
 --cov-report=json) and checks each package. Packages with fewer than MIN_STATEMENTS statements are
@@ -14,7 +15,20 @@ import json
 import sys
 from pathlib import Path
 
-PACKAGES = ("pipeline", "llm", "templates", "billing", "auth", "webhooks", "extractions", "analytics", "admin")
+PACKAGES = (
+    "pipeline",
+    "llm",
+    "templates",
+    "billing",
+    "auth",
+    "webhooks",
+    "extractions",
+    "analytics",
+    "admin",
+    "storage",
+    "orgs",
+    "ee",
+)
 THRESHOLD = 80.0
 MIN_STATEMENTS = 20
 
@@ -23,7 +37,7 @@ def main(path: str = "coverage.json") -> int:
     files = json.loads(Path(path).read_text())["files"]
     failed = False
     for package in PACKAGES:
-        marker = f"docextract/{package}/"
+        marker = "docextract_ee/" if package == "ee" else f"docextract/{package}/"
         statements = covered = 0
         for filename, data in files.items():
             if marker in filename.replace("\\", "/"):

@@ -85,6 +85,7 @@ export const meta = {
   oidc_providers: [],
   llm: { fake: false, escalate: true },
   billing: { enabled: false, provider: null },
+  ee_features: [],
 };
 
 export const user: User = {

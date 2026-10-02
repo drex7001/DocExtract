@@ -14,6 +14,11 @@ own tenant transaction, exactly like the product's own code.
 A platform admin who belongs to no organization lands on the console after signing in; the header links to it
 otherwise.
 
+## Edition and licence
+
+The top of the console shows the edition (community, enterprise, cloud) and, with an Enterprise licence, its holder,
+seats used against seats, expiry and warnings ([licensing.md](licensing.md)).
+
 ## Business
 
 | Figure | How it is computed |
@@ -51,6 +56,7 @@ lists every `operator.*` action. The kill-switch concerns no organization and is
 | **Adjust credits** | Adds or takes page credits with a note the organization sees in its credit history (an `adjust` ledger entry; added pages never expire). Only with billing. |
 | **Plan** | Sets the organization's plan — any plan, also Enterprise — and its overrides: `included_pages`, `limits` (members, custom_templates, retention_days, concurrency, requests_per_min, uploads_per_min; null = unlimited), `features` (replaces the plan's), `monthly_price_usd` (for MRR). A paying organization's next subscription event sets the plan it pays for again; the overrides stay. |
 | **Re-queue** | Processes failed documents again — one organization's (last 7 days) or, after an outage, every organization's with one failure code (last 24 hours) — each as a new run with the same template and route. Pages are reserved like a re-run and released if it fails again; documents whose file is gone are skipped. |
+| **Verified domains** | Verifies an email domain for the organization by hand — for internal domains without public DNS on a self-hosted instance (Enterprise; [sso.md](sso.md)). Audited as `operator.domain_verified`. |
 | **Force open** | The provider kill-switch: every worker skips that model in every route within 5 seconds, until **Release**. Documents fall back to the next route entry, or wait for a provider like during an outage. |
 
 ## For customers

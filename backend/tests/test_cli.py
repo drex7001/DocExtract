@@ -53,6 +53,19 @@ def test_migrate_is_idempotent(migrated_database: str) -> None:
     assert "Database is up to date." in result.stdout
 
 
+def test_migrate_check(migrated_database: str) -> None:
+    """What the Helm chart's init containers wait on: 0 at head, 1 when the database isn't reachable or behind."""
+    ok = run_cli("migrate", "--check", env={**DB_ENV, "DOCEXTRACT_LOG_LEVEL": "WARNING"})
+    assert ok.returncode == 0, ok.stderr
+    unreachable = run_cli(
+        "migrate",
+        "--check",
+        env={**DB_ENV, "DOCEXTRACT_DATABASE_URL": "postgresql+asyncpg://nobody:x@127.0.0.1:1/none"},
+    )
+    assert unreachable.returncode == 1
+    assert "Cannot check the migrations" in unreachable.stderr
+
+
 def test_doctor_json(migrated_database: str) -> None:
     result = run_cli("doctor", "--json", env=DB_ENV)
     checks = {item["name"]: item for item in json.loads(result.stdout)}

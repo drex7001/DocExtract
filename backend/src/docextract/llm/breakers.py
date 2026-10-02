@@ -226,6 +226,11 @@ class Breaker:
         self.consecutive_failures = 0
         self.window.clear()
 
+    async def kill_switched(self) -> bool:
+        """Whether an operator forced this provider/model off (calls on organizations' own keys honour only this)."""
+        await self._sync()
+        return self.health.forced_open
+
     async def acquire(self) -> Permit | None:
         """A permit to call, or None when the breaker is open (skip to the next route entry)."""
         await self._sync()

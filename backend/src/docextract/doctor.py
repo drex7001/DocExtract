@@ -15,12 +15,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from docextract.config import Settings, redact_url
 from docextract.db.engine import Database
-from docextract.db.migrate import current_revision, head_revision
+from docextract.db.migrate import alembic_config, current_revisions, unknown_revisions
 from docextract.email.backends import SMTPBackend
 from docextract.plugins import PluginRegistry
 from docextract.security.envelope import Keyring
@@ -121,13 +122,21 @@ async def check_migrations(ctx: DoctorContext) -> CheckResult:
     name = "migrations"
     if not ctx.passed("database.admin") or ctx.admin_engine is None:
         return _skip(name, "admin database connection failed")
-    head = head_revision(ctx.settings)
+    config = alembic_config(ctx.settings, ctx.registry)
+    heads = frozenset(ScriptDirectory.from_config(config).get_heads())
     async with ctx.admin_engine.connect() as connection:
-        current = await connection.run_sync(current_revision)
-    if current == head:
-        return CheckResult(name, Status.OK, f"database at head ({head})")
+        current = await connection.run_sync(current_revisions)
+        unknown = await connection.run_sync(unknown_revisions, config)
+    expected = ", ".join(sorted(heads))
+    known = current - set(unknown)
+    if known == heads:
+        note = f"; kept from a plugin that isn't installed: {', '.join(unknown)}" if unknown else ""
+        return CheckResult(name, Status.OK, f"database at head ({expected}){note}")
     return CheckResult(
-        name, Status.FAIL, f"database at {current or 'no revision'}, code expects {head}", "Run `docextract migrate`."
+        name,
+        Status.FAIL,
+        f"database at {', '.join(sorted(known)) or 'no revision'}, code expects {expected}",
+        "Run `docextract migrate`.",
     )
 
 

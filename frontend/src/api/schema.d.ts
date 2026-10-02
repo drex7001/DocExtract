@@ -962,6 +962,123 @@ export interface paths {
     patch: operations["updateOrgSettings"];
     trace?: never;
   };
+  "/api/internal/org/security": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Org Security */
+    get: operations["getOrgSecurity"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update Org Security */
+    patch: operations["updateOrgSecurity"];
+    trace?: never;
+  };
+  "/api/internal/org/roles": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Roles
+     * @description Built-in and custom roles with their permissions (role pickers, the roles page).
+     */
+    get: operations["listRoles"];
+    put?: never;
+    /** Create Role */
+    post: operations["createRole"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/storage": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Org Storage */
+    get: operations["getOrgStorage"];
+    /** Set Org Storage */
+    put: operations["setOrgStorage"];
+    post?: never;
+    /**
+     * Remove Org Storage
+     * @description New documents go to the platform store again; documents in the bucket stay readable there.
+     */
+    delete: operations["removeOrgStorage"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/storage/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Org Storage
+     * @description Run the probe without saving anything (the form's "Test connection").
+     */
+    post: operations["checkOrgStorage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/llm-keys": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Llm Keys */
+    get: operations["getLlmKeys"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update Llm Key Settings */
+    patch: operations["updateLlmKeySettings"];
+    trace?: never;
+  };
+  "/api/internal/org/llm-keys/{provider}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Set Llm Key */
+    put: operations["setLlmKey"];
+    post?: never;
+    /** Remove Llm Key */
+    delete: operations["removeLlmKey"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/internal/org/overview": {
     parameters: {
       query?: never;
@@ -1144,6 +1261,27 @@ export interface paths {
      * @description Upgrades apply at once (charged prorated); downgrades at the next renewal (D-037).
      */
     post: operations["changePlan"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/billing/addons/{addon}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set Addon
+     * @description Turn an add-on on or off. `byo_llm`: documents are then processed only with the organization's own LLM keys,
+     *     and the plan and top-ups cost less from the next renewal.
+     */
+    post: operations["setBillingAddon"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1817,6 +1955,250 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/internal/org/roles/{role_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Role */
+    delete: operations["deleteRole"];
+    options?: never;
+    head?: never;
+    /** Update Role */
+    patch: operations["updateRole"];
+    trace?: never;
+  };
+  "/api/internal/org/domains": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Domains */
+    get: operations["listDomains"];
+    put?: never;
+    /**
+     * Claim Domain
+     * @description Claim a domain; publish the TXT record shown, then verify.
+     */
+    post: operations["claimDomain"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/domains/{domain_id}/verify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Verify Domain
+     * @description Look up the TXT record now.
+     */
+    post: operations["verifyDomain"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/domains/{domain_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Domain */
+    delete: operations["removeDomain"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/orgs/{org_id}/domains": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Admin List Domains */
+    get: operations["adminListDomains"];
+    put?: never;
+    /**
+     * Admin Verify Domain
+     * @description Verify a domain for the organization by hand (no DNS record; e.g. an internal domain on a self-hosted instance),
+     *     audited in its log and the operator log.
+     */
+    post: operations["adminVerifyDomain"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/sso": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Sso */
+    get: operations["getSso"];
+    /** Update Sso */
+    put: operations["updateSso"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/auth/sso/discover": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Discover Sso
+     * @description Where an email address signs in with SAML (404 `sso_not_configured` when its domain has none).
+     */
+    post: operations["discoverSso"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/scim": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Scim */
+    get: operations["getScim"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/scim/tokens": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create Token */
+    post: operations["createScimToken"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/scim/tokens/{token_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Revoke Token */
+    delete: operations["revokeScimToken"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/org/scim/groups/{group_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Map Group
+     * @description The role the group's members get (null: the group grants none); applied to its members at once.
+     */
+    patch: operations["mapScimGroup"];
+    trace?: never;
+  };
+  "/api/internal/org/audit-log/export": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export Audit Log
+     * @description The audit log of a date range as a download (CSV or JSON Lines).
+     */
+    get: operations["exportAuditLog"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/internal/admin/licence": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Licence */
+    get: operations["getAdminLicence"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1907,6 +2289,27 @@ export interface components {
        * @default 0.01
        */
       tolerance: string;
+    };
+    /** AddonChoice */
+    AddonChoice: {
+      /** Enabled */
+      enabled: boolean;
+    };
+    /** AddonOut */
+    AddonOut: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Discount Percent */
+      discount_percent: string;
+      /** Active */
+      active: boolean;
+      /**
+       * Available
+       * @description Can be turned on now (an active self-serve subscription).
+       */
+      available: boolean;
     };
     /** AdminLot */
     AdminLot: {
@@ -2042,6 +2445,11 @@ export interface components {
        * @description Plans that can be bought here, cheapest first.
        */
       plans: components["schemas"]["PlanOut"][];
+      /**
+       * Addons
+       * @description Subscription add-ons (M10).
+       */
+      addons?: components["schemas"]["AddonOut"][];
     };
     /** Breaker */
     Breaker: {
@@ -2064,6 +2472,12 @@ export interface components {
        * Format: date-time
        */
       updated_at: string;
+    };
+    /** BuiltinRoleOut */
+    BuiltinRoleOut: {
+      role: components["schemas"]["Role"];
+      /** Permissions */
+      permissions: string[];
     };
     /** Business */
     Business: {
@@ -2096,6 +2510,18 @@ export interface components {
        * @description Highest cost share first.
        */
       margins: components["schemas"]["Margin"][];
+    };
+    /** CertificateOut */
+    CertificateOut: {
+      /** Subject */
+      subject: string;
+      /**
+       * Not After
+       * Format: date-time
+       */
+      not_after: string;
+      /** Sha256 */
+      sha256: string;
     };
     /** ChangePasswordIn */
     ChangePasswordIn: {
@@ -2156,6 +2582,11 @@ export interface components {
       /** Email */
       email: string;
       role: components["schemas"]["Role"];
+      /**
+       * Custom Role Id
+       * @description The custom role (`rol_…`) when `role` is `custom`.
+       */
+      custom_role_id?: string | null;
     };
     /** CreateOrgIn */
     CreateOrgIn: {
@@ -2316,8 +2747,16 @@ export interface components {
       /** Name */
       name: string;
       role: components["schemas"]["Role"];
+      /** @description The custom role, when `role` is `custom`. */
+      custom_role?: components["schemas"]["CustomRoleRef"] | null;
       /** Permissions */
       permissions: string[];
+      /**
+       * Two Factor Required
+       * @description The organization requires two-factor authentication and the caller hasn't turned it on: every other organization route answers 403 `two_factor_required` until they do.
+       * @default false
+       */
+      two_factor_required: boolean;
       /** @description The plan's features and limits when billing is on; null: nothing is limited. */
       plan?: components["schemas"]["EntitlementsOut"] | null;
       /**
@@ -2326,6 +2765,29 @@ export interface components {
        * @default false
        */
       read_only: boolean;
+    };
+    /** CustomRoleOut */
+    CustomRoleOut: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Description */
+      description: string;
+      /** Permissions */
+      permissions: string[];
+      /**
+       * Members
+       * @description Members and pending invitations holding the role.
+       */
+      members: number;
+    };
+    /** CustomRoleRef */
+    CustomRoleRef: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
     };
     /** DailyCounts */
     DailyCounts: {
@@ -2377,6 +2839,16 @@ export interface components {
        * @default true
        */
       allow_equal: boolean;
+    };
+    /** DiscoverIn */
+    DiscoverIn: {
+      /** Email */
+      email: string;
+    };
+    /** DiscoverOut */
+    DiscoverOut: {
+      /** Redirect */
+      redirect: string;
     };
     /** DocumentDetail */
     DocumentDetail: {
@@ -2609,6 +3081,28 @@ export interface components {
       /** Version */
       version: number | null;
     };
+    /** DomainIn */
+    DomainIn: {
+      /** Domain */
+      domain: string;
+    };
+    /** DomainOut */
+    DomainOut: {
+      /** Id */
+      id: string;
+      /** Domain */
+      domain: string;
+      /** Verified */
+      verified: boolean;
+      /** Verified At */
+      verified_at: string | null;
+      /**
+       * Method
+       * @description `dns`, or `operator` (verified by a platform admin).
+       */
+      method: string | null;
+      record: components["schemas"]["TxtRecord"];
+    };
     /** Done */
     Done: {
       /**
@@ -2840,6 +3334,13 @@ export interface components {
       /** Reason */
       reason?: string | null;
     };
+    /** GroupRoleIn */
+    GroupRoleIn: {
+      /** Role */
+      role: ("admin" | "developer" | "reviewer" | "custom") | null;
+      /** Custom Role Id */
+      custom_role_id?: string | null;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -2862,6 +3363,7 @@ export interface components {
       /** Email */
       email: string;
       role: components["schemas"]["Role"];
+      custom_role?: components["schemas"]["CustomRoleRef"] | null;
       invited_by: components["schemas"]["MemberUser"] | null;
       /**
        * Created At
@@ -3121,6 +3623,101 @@ export interface components {
        */
       history: components["schemas"]["TemplateVersionOut"][];
     };
+    /** LicenceOut */
+    LicenceOut: {
+      /**
+       * Edition
+       * @enum {string}
+       */
+      edition: "community" | "enterprise" | "cloud";
+      /**
+       * State
+       * @description none | valid | grace | expired | invalid
+       */
+      state: string;
+      /** Licensee */
+      licensee: string | null;
+      /** Licence Id */
+      licence_id: string | null;
+      /**
+       * Seats
+       * @description Seats the licence covers; null: unlimited.
+       */
+      seats: number | null;
+      /**
+       * Seats Used
+       * @description Users with at least one membership.
+       */
+      seats_used: number;
+      /** Features */
+      features: string[];
+      /** Expires At */
+      expires_at: string | null;
+      /** Grace Ends At */
+      grace_ends_at: string | null;
+      /** Warnings */
+      warnings: string[];
+    };
+    /** LlmKeyIn */
+    LlmKeyIn: {
+      /** Api Key */
+      api_key: string;
+      /**
+       * Base Url
+       * @description OpenAI only: a compatible gateway.
+       */
+      base_url?: string | null;
+    };
+    /** LlmKeyOut */
+    LlmKeyOut: {
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: "openai" | "anthropic" | "gemini";
+      /**
+       * Key Hint
+       * @description The key's last four characters.
+       */
+      key_hint: string;
+      /** Base Url */
+      base_url: string | null;
+      /**
+       * Verified At
+       * Format: date-time
+       */
+      verified_at: string;
+    };
+    /** LlmKeysOut */
+    LlmKeysOut: {
+      /** Keys */
+      keys: components["schemas"]["LlmKeyOut"][];
+      /**
+       * Keys Only
+       * @description Only the organization's own keys are used (never the platform's).
+       */
+      keys_only: boolean;
+      /**
+       * Keys Only Forced
+       * @description The BYO-LLM add-on keeps `keys_only` on.
+       */
+      keys_only_forced: boolean;
+      /**
+       * Available
+       * @description The plan includes your own LLM keys (`byo_llm`): saved keys are used.
+       */
+      available: boolean;
+      /**
+       * Providers
+       * @description Provider types the instance's routes use.
+       */
+      providers: ("openai" | "anthropic" | "gemini")[];
+    };
+    /** LlmKeysSettingsIn */
+    LlmKeysSettingsIn: {
+      /** Keys Only */
+      keys_only: boolean;
+    };
     /** LoginIn */
     LoginIn: {
       /** Email */
@@ -3192,6 +3789,7 @@ export interface components {
       id: string;
       user: components["schemas"]["MemberUser"];
       role: components["schemas"]["Role"];
+      custom_role?: components["schemas"]["CustomRoleRef"] | null;
       /**
        * Joined At
        * Format: date-time
@@ -3236,6 +3834,11 @@ export interface components {
       oidc_providers: components["schemas"]["OIDCProviderInfo"][];
       llm: components["schemas"]["LLMInfo"];
       billing: components["schemas"]["BillingInfo"];
+      /**
+       * Ee Features
+       * @description Enterprise features this instance provides (cloud mode, or a self-hosted licence); plans may still limit them per organization.
+       */
+      ee_features: ("sso" | "scim" | "audit_export" | "custom_roles")[];
     };
     /** ModelCalls */
     ModelCalls: {
@@ -3289,6 +3892,27 @@ export interface components {
        * @default 0.01
        */
       tolerance: string;
+    };
+    /** NewScimToken */
+    NewScimToken: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Prefix */
+      prefix: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Last Used At */
+      last_used_at: string | null;
+      /**
+       * Token
+       * @description Shown once: give it to the identity provider.
+       */
+      token: string;
     };
     /** OIDCProviderInfo */
     OIDCProviderInfo: {
@@ -3535,6 +4159,26 @@ export interface components {
       /** Unlimited */
       unlimited: boolean;
     };
+    /**
+     * Permission
+     * @enum {string}
+     */
+    Permission:
+      | "org:read"
+      | "org:update"
+      | "org:delete"
+      | "members:manage"
+      | "api_keys:manage"
+      | "webhooks:manage"
+      | "templates:read"
+      | "templates:manage"
+      | "documents:work"
+      | "documents:delete"
+      | "analytics:read"
+      | "billing:read"
+      | "billing:manage"
+      | "security:manage"
+      | "audit:read";
     /** PlanChoice */
     PlanChoice: {
       /** Plan */
@@ -3992,7 +4636,110 @@ export interface components {
      * Role
      * @enum {string}
      */
-    Role: "owner" | "admin" | "developer" | "reviewer";
+    Role: "owner" | "admin" | "developer" | "reviewer" | "custom";
+    /** RoleIn */
+    RoleIn: {
+      /** Name */
+      name: string;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
+      /** Permissions */
+      permissions: components["schemas"]["Permission"][];
+    };
+    /** RoleUpdate */
+    RoleUpdate: {
+      /** Name */
+      name?: string | null;
+      /** Description */
+      description?: string | null;
+      /** Permissions */
+      permissions?: components["schemas"]["Permission"][] | null;
+    };
+    /** RolesOut */
+    RolesOut: {
+      /** Builtin */
+      builtin: components["schemas"]["BuiltinRoleOut"][];
+      /** Custom */
+      custom: components["schemas"]["CustomRoleOut"][];
+      /**
+       * Assignable Permissions
+       * @description What a custom role may hold (never owner-only ones).
+       */
+      assignable_permissions: string[];
+    };
+    /** ScimGroupOut */
+    ScimGroupOut: {
+      /** Id */
+      id: string;
+      /** Display Name */
+      display_name: string;
+      /** Members */
+      members: number;
+      /** Role */
+      role: ("admin" | "developer" | "reviewer" | "custom") | null;
+      custom_role: components["schemas"]["CustomRoleRef"] | null;
+    };
+    /** ScimOut */
+    ScimOut: {
+      /** Base Url */
+      base_url: string;
+      /** Tokens */
+      tokens: components["schemas"]["ScimTokenOut"][];
+      /** Groups */
+      groups: components["schemas"]["ScimGroupOut"][];
+      /**
+       * Users
+       * @description People the identity provider provisioned.
+       */
+      users: number;
+      /** Active Users */
+      active_users: number;
+    };
+    /** ScimTokenOut */
+    ScimTokenOut: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Prefix */
+      prefix: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Last Used At */
+      last_used_at: string | null;
+    };
+    /** SecuritySettingsIn */
+    SecuritySettingsIn: {
+      /** Require Two Factor */
+      require_two_factor: boolean;
+    };
+    /** SecuritySettingsOut */
+    SecuritySettingsOut: {
+      /** Require Two Factor */
+      require_two_factor: boolean;
+      /**
+       * Members Without Two Factor
+       * @description Members who would be (or are) refused until they enrol.
+       */
+      members_without_two_factor: number;
+    };
+    /** ServiceProviderOut */
+    ServiceProviderOut: {
+      /** Entity Id */
+      entity_id: string;
+      /** Acs Url */
+      acs_url: string;
+      /** Metadata Url */
+      metadata_url: string;
+      /** Login Url */
+      login_url: string;
+    };
     /** SessionOut */
     SessionOut: {
       /** Id */
@@ -4034,6 +4781,110 @@ export interface components {
        * @description Today above twice the average.
        */
       spike: boolean;
+    };
+    /** SsoIn */
+    SsoIn: {
+      /** Saml Enabled */
+      saml_enabled?: boolean | null;
+      /**
+       * Metadata Xml
+       * @description The IdP's metadata (fills the rest).
+       */
+      metadata_xml?: string | null;
+      /** Idp Entity Id */
+      idp_entity_id?: string | null;
+      /** Idp Sso Url */
+      idp_sso_url?: string | null;
+      /** Idp Certificates */
+      idp_certificates?: string[] | null;
+      /** Email Attribute */
+      email_attribute?: string | null;
+      /** Name Attribute */
+      name_attribute?: string | null;
+      /** Default Role */
+      default_role?: ("admin" | "developer" | "reviewer" | "custom") | null;
+      /** Default Custom Role Id */
+      default_custom_role_id?: string | null;
+      /** Enforce Sso */
+      enforce_sso?: boolean | null;
+    };
+    /** SsoOut */
+    SsoOut: {
+      /** Saml Enabled */
+      saml_enabled: boolean;
+      /** Idp Entity Id */
+      idp_entity_id: string | null;
+      /** Idp Sso Url */
+      idp_sso_url: string | null;
+      /** Certificates */
+      certificates: components["schemas"]["CertificateOut"][];
+      /** Email Attribute */
+      email_attribute: string | null;
+      /** Name Attribute */
+      name_attribute: string | null;
+      /**
+       * Default Role
+       * @enum {string}
+       */
+      default_role: "admin" | "developer" | "reviewer" | "custom";
+      default_custom_role: components["schemas"]["CustomRoleRef"] | null;
+      /** Enforce Sso */
+      enforce_sso: boolean;
+      /** Verified Domains */
+      verified_domains: string[];
+      service_provider: components["schemas"]["ServiceProviderOut"];
+      /**
+       * Sso Available
+       * @description The plan or licence includes SAML (`sso`).
+       */
+      sso_available: boolean;
+    };
+    /** StorageCheck */
+    StorageCheck: {
+      /** Ok */
+      ok: boolean;
+      /** Message */
+      message: string;
+    };
+    /** StorageIn */
+    StorageIn: {
+      /** Url */
+      url: string;
+      /** Options */
+      options?: {
+        [key: string]: string | number | boolean;
+      };
+    };
+    /** StorageOut */
+    StorageOut: {
+      /**
+       * Byo
+       * @description New documents go to the organization's own bucket (false: the platform store).
+       */
+      byo: boolean;
+      /** Url */
+      url: string | null;
+      /**
+       * Options
+       * @description The bucket's options, secrets shown as `••••`.
+       */
+      options: {
+        [key: string]: string;
+      };
+      /** Verified At */
+      verified_at: string | null;
+      /**
+       * Documents In Other Locations
+       * @description Documents kept in a location new documents no longer go to (they stay readable).
+       */
+      documents_in_other_locations: number;
+      /**
+       * Available
+       * @description The plan includes your own bucket (`byo_storage`).
+       */
+      available: boolean;
+      /** Deployment Mode */
+      deployment_mode: string;
     };
     /** SubscriptionOut */
     SubscriptionOut: {
@@ -4445,11 +5296,6 @@ export interface components {
       /** Published By */
       published_by: string | null;
     };
-    /** TokenIn */
-    TokenIn: {
-      /** Token */
-      token: string;
-    };
     /** TopOrg */
     TopOrg: {
       /** Id */
@@ -4498,9 +5344,29 @@ export interface components {
       /** Otpauth Uri */
       otpauth_uri: string;
     };
+    /** TxtRecord */
+    TxtRecord: {
+      /**
+       * Name
+       * @description Where to publish it: the domain itself.
+       */
+      name: string;
+      /**
+       * Type
+       * @default TXT
+       */
+      type: string;
+      /** Value */
+      value: string;
+    };
     /** UpdateMemberIn */
     UpdateMemberIn: {
       role: components["schemas"]["Role"];
+      /**
+       * Custom Role Id
+       * @description The custom role (`rol_…`) when `role` is `custom`.
+       */
+      custom_role_id?: string | null;
     };
     /** UpdateOrgIn */
     UpdateOrgIn: {
@@ -4923,6 +5789,16 @@ export interface components {
       template: string;
       /** Template Name */
       template_name: string;
+    };
+    /** TokenIn */
+    docextract__auth__schemas__TokenIn: {
+      /** Token */
+      token: string;
+    };
+    /** TokenIn */
+    docextract_ee__scim__manage_routes__TokenIn: {
+      /** Name */
+      name: string;
     };
   };
   responses: never;
@@ -5705,7 +6581,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["TokenIn"];
+        "application/json": components["schemas"]["docextract__auth__schemas__TokenIn"];
       };
     };
     responses: {
@@ -6653,7 +7529,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["TokenIn"];
+        "application/json": components["schemas"]["docextract__auth__schemas__TokenIn"];
       };
     };
     responses: {
@@ -6686,7 +7562,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["TokenIn"];
+        "application/json": components["schemas"]["docextract__auth__schemas__TokenIn"];
       };
     };
     responses: {
@@ -7333,6 +8209,418 @@ export interface operations {
       };
     };
   };
+  getOrgSecurity: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SecuritySettingsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  updateOrgSecurity: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SecuritySettingsIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SecuritySettingsOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listRoles: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RolesOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  createRole: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RoleIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RolesOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getOrgStorage: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StorageOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  setOrgStorage: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StorageOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  removeOrgStorage: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  checkOrgStorage: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StorageIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StorageCheck"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getLlmKeys: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LlmKeysOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  updateLlmKeySettings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LlmKeysSettingsIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LlmKeysOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  setLlmKey: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        provider: "openai" | "anthropic" | "gemini";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LlmKeyIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LlmKeysOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  removeLlmKey: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        provider: "openai" | "anthropic" | "gemini";
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   getOverview: {
     parameters: {
       query?: never;
@@ -7651,6 +8939,44 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["PlanChoice"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BillingOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  setBillingAddon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        addon: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddonChoice"];
       };
     };
     responses: {
@@ -9043,6 +10369,577 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  deleteRole: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        role_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  updateRole: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        role_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RoleUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RolesOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listDomains: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DomainOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  claimDomain: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DomainIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DomainOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  verifyDomain: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        domain_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DomainOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  removeDomain: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        domain_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  adminListDomains: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DomainOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  adminVerifyDomain: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        org_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DomainIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DomainOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getSso: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SsoOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  updateSso: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SsoIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SsoOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  discoverSso: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DiscoverIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DiscoverOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getScim: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScimOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  createScimToken: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["docextract_ee__scim__manage_routes__TokenIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NewScimToken"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  revokeScimToken: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        token_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Done"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  mapScimGroup: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path: {
+        group_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["GroupRoleIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ScimOut"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  exportAuditLog: {
+    parameters: {
+      query: {
+        /** @description First day (UTC), inclusive. */
+        from: string;
+        /** @description Last day (UTC), inclusive. */
+        to: string;
+        format?: "csv" | "jsonl";
+      };
+      header: {
+        /** @description Slug of the organization to act in. */
+        "X-DocExtract-Org": string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  getAdminLicence: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LicenceOut"];
         };
       };
     };

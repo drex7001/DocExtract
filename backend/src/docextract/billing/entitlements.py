@@ -4,7 +4,11 @@ every check uses — limits (members, custom templates, retention, concurrency, 
 Without billing (`DOCEXTRACT_BILLING_PROVIDER=none`, every self-hosted instance) everything is unlimited. With
 billing, the organization's plan (`organizations.plan_id`; none = Free) applies, with the operator's overrides
 (`plan_overrides`: `limits` merged key by key — a null value means unlimited —, `features` replacing the plan's,
-`included_pages`). Refusals are `403 feature_not_in_plan` and `403 plan_limit_reached` (D-037).
+`included_pages`) and the subscription's add-ons (`byo_llm`, M10). Refusals are `403 feature_not_in_plan` and
+`403 plan_limit_reached` (D-037).
+
+The `ee/` features (`sso`, `scim`, `audit_export`, `custom_roles`) additionally need the edition to provide them
+(`docextract.edition`): a cloud deployment with ee/, or a self-hosted Enterprise licence that names them (D-041).
 """
 
 from __future__ import annotations
@@ -17,11 +21,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from docextract.billing.models import Plan
+from docextract.billing.models import Plan, Subscription
 from docextract.billing.plans import FEATURES, FREE, LIMIT_NAMES
 from docextract.config import Settings
 from docextract.db.engine import Database
 from docextract.db.rls import tenant_session
+from docextract.edition import EE_FEATURES, ee_feature_enabled
 from docextract.errors import APIError
 from docextract.orgs.models import Organization
 
@@ -30,11 +35,15 @@ FEATURE_NAMES = {
     "webhooks": "Webhooks",
     "auto_classify": "Automatic classification",
     "byo_storage": "Your own storage bucket",
+    "byo_llm": "Your own LLM keys",
     "priority_queue": "Priority processing",
     "sso": "SAML single sign-on",
     "scim": "SCIM provisioning",
     "audit_export": "Audit log export",
+    "custom_roles": "Custom roles",
 }
+# Subscription add-ons and the features they bring (§14.2).
+ADDON_FEATURES = {"byo_llm": frozenset({"byo_llm"})}
 
 
 @dataclass(frozen=True)
@@ -47,8 +56,11 @@ class Entitlements:
     included_pages: int | None
     limits: dict[str, int | None]
     features: frozenset[str]
+    addons: frozenset[str] = frozenset()
 
     def has(self, feature: str) -> bool:
+        if feature in EE_FEATURES and not ee_feature_enabled(feature):
+            return False
         return not self.billing or feature in self.features
 
     def limit(self, name: str) -> int | None:
@@ -59,6 +71,15 @@ class Entitlements:
         return self.limit("concurrency") or default
 
     def require(self, feature: str) -> None:
+        if feature in EE_FEATURES and not ee_feature_enabled(feature):
+            raise APIError(
+                403,
+                "feature_not_in_plan",
+                f"{FEATURE_NAMES.get(feature, feature)} needs DocExtract Enterprise (a licence key on self-hosted "
+                "instances).",
+                feature=feature,
+                plan=self.plan_key,
+            )
         if not self.has(feature):
             raise APIError(
                 403,
@@ -104,7 +125,7 @@ UNLIMITED = Entitlements(
 )
 
 
-def resolve(plan: Plan, overrides: dict[str, Any] | None) -> Entitlements:
+def resolve(plan: Plan, overrides: dict[str, Any] | None, addons: frozenset[str] = frozenset()) -> Entitlements:
     overrides = overrides or {}
     limits: dict[str, int | None] = {name: plan.limits.get(name) for name in LIMIT_NAMES}
     for name, value in (overrides.get("limits") or {}).items():
@@ -112,6 +133,7 @@ def resolve(plan: Plan, overrides: dict[str, Any] | None) -> Entitlements:
             limits[name] = value
     features = overrides.get("features")
     included = overrides.get("included_pages")
+    from_addons = frozenset().union(*(ADDON_FEATURES.get(addon, frozenset()) for addon in addons))
     return Entitlements(
         billing=True,
         plan_key=plan.key,
@@ -122,9 +144,11 @@ def resolve(plan: Plan, overrides: dict[str, Any] | None) -> Entitlements:
         if isinstance(included, int) and not isinstance(included, bool)
         else plan.included_pages,
         limits=limits,
-        features=frozenset(f for f in features if f in FEATURES)
-        if isinstance(features, list)
-        else frozenset(plan.features),
+        features=(
+            frozenset(f for f in features if f in FEATURES) if isinstance(features, list) else frozenset(plan.features)
+        )
+        | from_addons,
+        addons=frozenset(addons),
     )
 
 
@@ -148,7 +172,20 @@ async def entitlements(session: AsyncSession, settings: Settings, org_id: uuid.U
     if not settings.billing_enabled:
         return UNLIMITED
     plan, overrides = await org_plan(session, org_id)
-    return resolve(plan, overrides)
+    return resolve(plan, overrides, await subscription_addons(session, org_id))
+
+
+async def subscription_addons(session: AsyncSession, org_id: uuid.UUID) -> frozenset[str]:
+    """The add-ons of the organization's current subscription (its latest that isn't canceled or paused)."""
+    addons = (
+        await session.execute(
+            select(Subscription.addons)
+            .where(Subscription.organization_id == org_id, Subscription.status.not_in(("canceled", "paused")))
+            .order_by(Subscription.created_at.desc(), Subscription.id.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    return frozenset(addons or ())
 
 
 class EntitlementsCache:

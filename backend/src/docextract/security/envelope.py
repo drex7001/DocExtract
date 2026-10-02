@@ -1,5 +1,5 @@
-"""Envelope encryption for secrets at rest (ARCHITECTURE.md §17): TOTP secrets now; webhook secrets,
-BYO LLM keys and BYO storage credentials later.
+"""Envelope encryption for secrets at rest (ARCHITECTURE.md §17): TOTP secrets, webhook secrets, BYO LLM keys and
+BYO storage credentials.
 
 Every value gets its own random 256-bit data key (DEK). The value is encrypted with AES-256-GCM under
 the DEK, bound to a caller-supplied context (e.g. `users.totp_secret:<user id>`) so ciphertexts can't
@@ -41,11 +41,12 @@ class EncryptedColumn:
     column: str
 
 
-# M10 adds llm_credentials.api_key_enc and storage_configs.options_enc.
 ENCRYPTED_COLUMNS: tuple[EncryptedColumn, ...] = (
     EncryptedColumn("users", "totp_secret_enc"),
     EncryptedColumn("webhook_endpoints", "secret_enc"),
     EncryptedColumn("webhook_endpoints", "previous_secret_enc"),
+    EncryptedColumn("storage_configs", "options_enc"),
+    EncryptedColumn("llm_credentials", "api_key_enc"),
 )
 
 

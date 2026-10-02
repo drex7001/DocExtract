@@ -29,7 +29,16 @@ DEFAULT_PLANS_FILE = Path(__file__).resolve().parent / "plans.yaml"
 FREE = "free"
 
 Feature = Literal[
-    "custom_templates", "webhooks", "auto_classify", "byo_storage", "priority_queue", "sso", "scim", "audit_export"
+    "custom_templates",
+    "webhooks",
+    "auto_classify",
+    "byo_storage",
+    "byo_llm",
+    "priority_queue",
+    "sso",
+    "scim",
+    "audit_export",
+    "custom_roles",
 ]
 FEATURES: tuple[str, ...] = get_args(Feature)
 Interval = Literal["month", "year"]
@@ -91,8 +100,21 @@ class PlanConfig(_Strict):
     features: list[Feature] = Field(default_factory=list)
 
 
+Addon = Literal["byo_llm"]
+ADDONS: tuple[str, ...] = get_args(Addon)
+
+
+class AddonConfig(_Strict):
+    """A subscription add-on (§14.2): `byo_llm` — the organization brings its own LLM keys and pays its own tokens,
+    so the plan and its top-ups cost `discount_percent` less (a provider discount on the subscription)."""
+
+    name: str = Field(min_length=1, max_length=64)
+    discount_percent: Decimal = Field(gt=0, lt=100)
+
+
 class PlansFile(_Strict):
     plans: dict[str, PlanConfig]
+    addons: dict[Addon, AddonConfig] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _shape(self) -> PlansFile:

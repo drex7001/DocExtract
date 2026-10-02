@@ -63,6 +63,15 @@ async def _fill(
                 )
             )
         ).scalar_one()
+        byo_cost = (
+            await session.execute(
+                select(func.coalesce(func.sum(LlmCall.cost_usd), 0)).where(
+                    LlmCall.extraction_id.in_([extraction.id for extraction in extractions]),
+                    LlmCall.byo,
+                    LlmCall.template_test_id.is_(None),
+                )
+            )
+        ).scalar_one()
         reviewed = [
             e for e in extractions if e.status == "needs_review" or (e.status == "approved" and e.review_reasons)
         ]
@@ -78,6 +87,7 @@ async def _fill(
                 needs_review=len(reviewed),
                 failed=len(failed),
                 llm_cost_usd=sum((e.llm_cost_usd for e in extractions), Decimal(0)),
+                byo_llm_cost_usd=Decimal(byo_cost),
                 fallback_calls=int(fallbacks),
             )
             .on_conflict_do_nothing()

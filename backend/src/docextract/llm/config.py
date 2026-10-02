@@ -14,6 +14,9 @@ Resolution rules (`load_llm_config`):
   processes documents, with empty results, and doctor warns) and refuses to start in cloud; an empty
   `classify` or `escalate` route disables classification (org default template) or escalation;
 - the Fake provider may only be configured explicitly in self-host.
+
+Every entry is also kept in `declared` (whether or not the platform has a key for it): an organization that brings
+its own key for a provider type (M10, `llm_credentials`) routes through those entries with its key (`Router.for_org`).
 """
 
 from __future__ import annotations
@@ -122,9 +125,14 @@ class LLMConfig:
     certified_models_only: bool
     auto_fake: bool = False  # no provider configured for `extract`: the Fake provider answers (D-028)
     notes: tuple[str, ...] = ()  # dropped entries and disabled routes, for logs and doctor
+    # Every entry of llm.yaml's routes, also those the platform has no key for (organizations' own keys, M10).
+    declared: Mapping[Purpose, tuple[RouteEntry, ...]] = field(default_factory=dict)
 
     def route(self, purpose: Purpose) -> tuple[RouteEntry, ...]:
         return self.routes.get(purpose, ())
+
+    def declared_route(self, purpose: Purpose) -> tuple[RouteEntry, ...]:
+        return self.declared.get(purpose, ())
 
     def entries(self) -> list[RouteEntry]:
         """Distinct (provider, model) entries across all routes, in route order."""
@@ -221,13 +229,17 @@ def resolve(
     certified_only = routing.certified_models_only if routing.certified_models_only is not None else cloud
     notes: list[str] = []
     routes: dict[Purpose, tuple[RouteEntry, ...]] = {}
+    declared: dict[Purpose, tuple[RouteEntry, ...]] = {}
     uncertified: list[str] = []
     for purpose in PURPOSES:
         kept: list[RouteEntry] = []
+        listed: list[RouteEntry] = []
         for entry in routing.routes.get(purpose, []):
             spec = specs.get(entry.provider)
             if spec is None:
                 raise LLMConfigError(f"{source}: routes.{purpose}: unknown provider {entry.provider!r}")
+            if not certified_only or pricing.certified(entry.provider, entry.model):
+                listed.append(entry)
             if not spec.configured:
                 missing = f"{routing.providers[entry.provider].api_key_env or 'base_url'} not set"
                 notes.append(f"{purpose}: {entry.label} skipped ({missing})")
@@ -236,6 +248,7 @@ def resolve(
                 uncertified.append(f"{purpose}: {entry.label}")
             kept.append(entry)
         routes[purpose] = tuple(kept)
+        declared[purpose] = tuple(listed)
     if uncertified:
         raise LLMConfigError(
             "certified_models_only is on and these route entries are not certified in pricing.yaml "
@@ -270,6 +283,7 @@ def resolve(
         certified_models_only=certified_only,
         auto_fake=auto_fake,
         notes=tuple(notes),
+        declared=declared,
     )
 
 

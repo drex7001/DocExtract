@@ -1,8 +1,8 @@
 # Roles and permissions
 
-Every member of an organization has exactly one role. Roles are fixed (custom roles are an
-enterprise feature). The source of truth is `backend/src/docextract/auth/permissions.py`; this page
-mirrors it (decision D-024).
+Every member of an organization has exactly one role: a built-in one below, or one of the organization's custom
+roles (Enterprise). The source of truth is `backend/src/docextract/auth/permissions.py`; this page mirrors it
+(decision D-024).
 
 | Area | Action | Owner | Admin | Developer | Reviewer |
 |---|---|:-:|:-:|:-:|:-:|
@@ -35,3 +35,23 @@ Rules:
 - Platform admins (Cloud operators) have no implicit access to organizations; the operator console
   offers read-only impersonation for an hour, recorded in the organization's own audit log
   ([operator.md](operator.md)).
+- An organization may **require two-factor authentication** (Settings → Security): members without it can only
+  see the organization's name and leave until they turn it on.
+
+## Custom roles (Enterprise)
+
+Settings → Roles shows the matrix above and the organization's own roles. Owners and admins with `members:manage`
+create a role from any of the permissions (`org:read`, `org:update`, `members:manage`, `api_keys:manage`,
+`webhooks:manage`, `templates:read`, `templates:manage`, `documents:work`, `documents:delete`, `analytics:read`,
+`billing:read`, `security:manage`, `audit:read`) — never deleting the organization or managing billing, which stay
+with owners — and assign it to members and invitations like a built-in role.
+
+- **Nobody hands out more than they hold**: granting a role, editing or deleting a custom role, or changing or
+  removing a member needs `members:manage` and every permission involved (owners can do anything). A custom role with
+  `members:manage` alone can't create admins.
+- Editing a role changes what its members may do at once. A role still used by a member, an invitation, the SSO
+  default or a SCIM group can't be deleted.
+- At most 50 per organization; names are unique, built-in names are reserved. Changes are audited (`role.*`,
+  `member.role_changed`).
+- If the Enterprise licence or plan lapses, members keep their custom roles and permissions; only creating, editing
+  and assigning custom roles stops.

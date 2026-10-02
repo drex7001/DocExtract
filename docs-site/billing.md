@@ -25,7 +25,7 @@ The plans are defined in `billing/plans.yaml` (replace it with `DOCEXTRACT_PLANS
 | Starter | $19 | $190 | 1,000 | 1,000 for $20 | 3 members, 3 custom templates, 30 days, 5 at a time | custom templates, webhooks |
 | Growth | $79 | $790 | 5,000 | 5,000 for $75 | 10 members, unlimited templates, 90 days, 10 at a time | + automatic classification |
 | Scale | $299 | $2,990 | 25,000 | 25,000 for $280 | 25 members, 180 days, 25 at a time | + your own storage bucket, priority processing |
-| Enterprise | from $1,000 | contract | set per contract | — | set per contract | + SAML SSO, SCIM, audit-log export |
+| Enterprise | from $1,000 | contract | set per contract | — | set per contract | + your own LLM keys, SAML SSO, SCIM, audit-log export, custom roles |
 
 - Every organization starts on **Free**. One person may own one Free organization; signing up is limited to
   10 accounts a day per IP address.
@@ -48,6 +48,22 @@ with a link to Billing. Concretely:
 | `retention_days` | choosing a retention period; the hourly purge uses the shorter of the chosen period and the plan's |
 | `concurrency` | the pipeline's per-organization slots |
 | `priority_queue` | uploads and re-runs are queued with a higher priority |
+| `byo_storage` | saving an organization's own bucket (Settings → Storage) |
+| `byo_llm` | using the organization's own LLM keys (keys can be saved on any plan, ready for the add-on) |
+| `sso`, `scim`, `audit_export`, `custom_roles` | the Enterprise features (cloud mode with `ee/`) |
+
+## The BYO-LLM add-on
+
+`addons.byo_llm` in `plans.yaml`: an organization on a paid self-serve plan that brings its own LLM keys (Settings →
+LLM keys) pays `discount_percent` (40 %) less for the plan and its top-ups — it pays the provider for the tokens
+instead. Turning it on (Billing → Add-ons, owners) needs at least one saved key; from then on the organization has
+`byo_llm` and its documents use **only** its own keys (a route none of them covers fails with
+`provider_unavailable`). The feature applies at once; the price from the next renewal.
+
+With Paddle the add-on is a discount on the subscription: create a percentage discount in Paddle (recurring, for
+subscriptions and transactions) and set its id as `DOCEXTRACT_PADDLE_DISCOUNT_BYO_LLM` where the API runs. The
+subscription's discount is mirrored from Paddle's webhooks (`subscriptions.addons`), so turning it off in Paddle
+turns the add-on off here too. The operator console counts it in MRR (Growth $79 → $47.40).
 
 ## Page credits
 

@@ -31,6 +31,8 @@ class UsageDaily(Base):
     failed: Mapped[int] = mapped_column(server_default=text("0"))
     llm_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default=text("0"))
     fallback_calls: Mapped[int] = mapped_column(server_default=text("0"))
+    # The part of `llm_cost_usd` paid with the organization's own keys (M10).
+    byo_llm_cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default=text("0"))
 
 
 class FieldCorrection(Base):

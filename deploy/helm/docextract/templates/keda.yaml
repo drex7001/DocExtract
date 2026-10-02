@@ -1,0 +1,39 @@
+{{- if .Values.worker.keda.enabled }}
+# Workers scale on the number of jobs waiting or running in their queues (KEDA PostgreSQL scaler, D-018).
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ include "docextract.fullname" . }}-worker
+  labels:
+    {{- include "docextract.labels" . | nindent 4 }}
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: {{ .Values.worker.keda.connectionSecret.name | default (include "docextract.secretName" .) }}
+      key: {{ .Values.worker.keda.connectionSecret.key }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "docextract.fullname" . }}-worker
+  labels:
+    {{- include "docextract.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    name: {{ include "docextract.fullname" . }}-worker
+  minReplicaCount: {{ .Values.worker.keda.minReplicaCount }}
+  maxReplicaCount: {{ .Values.worker.keda.maxReplicaCount }}
+  pollingInterval: {{ .Values.worker.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.worker.keda.cooldownPeriod }}
+  triggers:
+    - type: postgresql
+      authenticationRef:
+        name: {{ include "docextract.fullname" . }}-worker
+      metadata:
+        targetQueryValue: {{ .Values.worker.keda.jobsPerReplica | quote }}
+        {{- $queues := .Values.worker.queues | default (list "extract" "webhooks" "email") }}
+        query: >-
+          SELECT count(*) FROM procrastinate_jobs WHERE status IN ('todo', 'doing')
+          AND queue_name IN ({{ range $i, $q := $queues }}{{ if $i }}, {{ end }}'{{ $q }}'{{ end }})
+          AND (scheduled_at IS NULL OR scheduled_at <= now())
+{{- end }}

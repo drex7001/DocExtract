@@ -7,6 +7,7 @@ import { AppShell } from "@/components/app-shell";
 import { FormError, Notice } from "@/components/auth-page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DomainToolCard } from "@/components/admin/licence-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { useMeta } from "@/hooks/use-meta";
 import { errorMessage } from "@/lib/errors";
 import { formatCount, formatDate, formatDateTime, formatUsdAmount, plural } from "@/lib/format";
 import { formText } from "@/lib/forms";
@@ -275,6 +277,7 @@ function FailedCard({ org }: { org: AdminOrgDetail }) {
 /** One organization in the operator console: usage, plan, credits, failures and the operator tools. */
 function AdminOrgPage() {
   const { orgId } = Route.useParams();
+  const meta = useMeta();
   const navigate = useNavigate();
   const detail = useQuery({
     queryKey: detailKey(orgId),
@@ -360,6 +363,7 @@ function AdminOrgPage() {
               <CreditsCard org={org} />
             </div>
             <FailedCard org={org} />
+            {meta.data?.plugins.includes("ee") && <DomainToolCard orgId={orgId} />}
           </>
         )}
         {detail.isPending && <p className="text-sm text-muted-foreground">Loading…</p>}

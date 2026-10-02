@@ -118,13 +118,29 @@ def all_roles(host: str, port: int, reload: bool) -> None:
 
 
 @main.command()
-def migrate() -> None:
+@click.option(
+    "--check",
+    is_flag=True,
+    help="Only check (with the app role) that the database is at the code's migrations; exit 1 when it isn't.",
+)
+def migrate(check: bool) -> None:
     """Apply database migrations (forward-only) and upsert built-in templates and plans, as the admin role."""
-    from docextract.db.migrate import MigrationError, migrate_with_plans
+    from docextract.db.migrate import MigrationError, migrate_with_plans, pending_heads
     from docextract.logs import configure_logging
 
     settings = _load_settings()
     configure_logging(settings.log_level, settings.log_format)
+    if check:
+        try:
+            pending = asyncio.run(pending_heads(settings))
+        except Exception as exc:  # the database isn't reachable (yet)
+            click.echo(f"Cannot check the migrations: {exc}", err=True)
+            sys.exit(1)
+        if pending:
+            click.echo(f"Migrations pending: {', '.join(sorted(pending))}. Run `docextract migrate`.", err=True)
+            sys.exit(1)
+        click.echo("Database is up to date.")
+        return
     try:
         report, plans = asyncio.run(migrate_with_plans(settings))
     except (MissingSettingError, MigrationError, ValueError) as exc:

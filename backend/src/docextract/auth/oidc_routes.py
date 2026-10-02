@@ -16,6 +16,7 @@ from starlette.responses import RedirectResponse, Response
 from docextract import clock
 from docextract.audit.service import record
 from docextract.auth.deps import app_db, app_settings, client_ip, ip_rate_limit
+from docextract.auth.guards import check_login
 from docextract.auth.models import User, UserIdentity
 from docextract.auth.oidc import OIDCClient, OIDCError, OIDCIdentity, OIDCProvider, configured_providers
 from docextract.auth.routes import MFA_TTL, mfa_signer
@@ -137,6 +138,12 @@ async def oidc_callback(
         log.warning("oidc_callback_failed", provider=provider.id, code=exc.code, error=str(exc))
         return _finish(_to_login(f"error={exc.code}"))
 
+    async with scoped_session(db, user_id=user_id) as session:
+        user = await session.get(User, user_id)
+        assert user is not None
+        email = user.email
+    if await check_login(request, user_id, email, f"oidc:{provider.id}") is not None:
+        return _finish(_to_login("error=sso_required"))
     async with scoped_session(db, user_id=user_id) as session:
         user = await session.get(User, user_id)
         assert user is not None
