@@ -163,7 +163,10 @@ export function Journey() {
               }}
               className={cn(
                 "grid content-center gap-3.5 py-6 transition-opacity duration-300",
-                index === 0 ? "min-h-[40vh] lg:min-h-[60vh]" : "min-h-[62vh] lg:min-h-[78vh]",
+                // Enough scrolling per stop for the sticky stage, capped so tall screens don't open gaps.
+                index === 0
+                  ? "min-h-[min(40vh,320px)] lg:min-h-[min(50vh,380px)]"
+                  : "min-h-[min(62vh,480px)] lg:min-h-[min(65vh,480px)]",
                 active === index ? "opacity-100" : "opacity-45",
               )}
             >
