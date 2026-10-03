@@ -11,7 +11,15 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import AnyHttpUrl, Field, SecretStr, ValidationError, field_validator, model_validator
+from pydantic import (
+    AnyHttpUrl,
+    Field,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_PREFIX = "DOCEXTRACT_"
@@ -37,10 +45,11 @@ def _normalize_asyncpg_url(url: str) -> str:
     raise ValueError("must be a PostgreSQL URL (postgresql+asyncpg://user:password@host:5432/db)")
 
 
-def psycopg_conninfo(url: str) -> str:
-    """Convert a SQLAlchemy asyncpg URL into a libpq URI for psycopg (Procrastinate's connector)."""
-    parts = urlsplit(url)
-    return urlunsplit(("postgresql", parts.netloc, parts.path, parts.query, parts.fragment))
+def psycopg_conninfo(url: str, ca_pem: str | None = None) -> str:
+    """Convert a SQLAlchemy asyncpg URL into a libpq URI for psycopg (Procrastinate's connector), TLS included."""
+    from docextract.db.tls import libpq_conninfo
+
+    return libpq_conninfo(url, ca_pem)
 
 
 def url_username(url: str) -> str:
@@ -70,13 +79,25 @@ class Settings(BaseSettings):
     database_url: str
     # docextract_admin: owns tables, BYPASSRLS. Used by migrations, doctor, scheduler cross-tenant jobs.
     admin_database_url: str | None = None
+    # Root certificate(s) for `sslmode=verify-full` / `verify-ca` when the URLs name no `sslrootcert` file: the PEM
+    # itself (an ECS task can't mount a file; RDS signs with its own certificate authorities).
+    database_ca_cert_pem: str | None = None
+    # The managed PostgreSQL's master user, only for `docextract bootstrap-db` (creates the two roles and the database).
+    bootstrap_user: str = "postgres"
+    bootstrap_password: SecretStr | None = None
     db_pool_size: int = Field(default=10, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
 
     secret_key: SecretStr
     # Envelope encryption of stored secrets (§17). Rotation: move the old value into
     # ENCRYPTION_PREVIOUS_KEYS (comma-separated), set a new one, run `docextract rotate-keys` (D-024).
-    encryption_master_key: SecretStr
+    # AWS KMS key-encryption key (D-043): a key ARN; new secrets' data keys are generated and wrapped by KMS (the
+    # master key, if still set, only reads values written before — `docextract rotate-keys` moves them onto KMS).
+    kms_key_arn: str | None = None
+    # KMS keys whose wrapped values may still be stored (comma-separated ARNs), while rotate-keys moves them.
+    kms_previous_key_arns: str | None = None
+    # Required unless KMS_KEY_ARN is set (declared after it: the check reads it).
+    encryption_master_key: SecretStr | None = Field(default=None, validate_default=True)
     encryption_previous_keys: SecretStr | None = None
 
     public_base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:8000")
@@ -145,6 +166,9 @@ class Settings(BaseSettings):
     # Prometheus /metrics on its own listener in every role (D-028); unset = not served.
     metrics_port: int | None = Field(default=None, ge=1, le=65535)
     metrics_host: str = "0.0.0.0"  # noqa: S104 - a container listener; publish the port privately
+    # The scheduler prints queue depth as CloudWatch Embedded Metric Format lines in this namespace every minute
+    # (ECS worker autoscaling, §3.3); unset = not printed.
+    cloudwatch_metrics_namespace: str | None = Field(default=None, pattern=r"^[A-Za-z0-9./#:_-]{1,255}$")
     # OpenTelemetry traces over OTLP/HTTP when the standard OTEL_EXPORTER_OTLP_ENDPOINT is set (D-028; the
     # exporter reads the other OTEL_* variables itself, like the platform AWS_* ones, D-027).
     otel_exporter_otlp_endpoint: str | None = Field(default=None, validation_alias="OTEL_EXPORTER_OTLP_ENDPOINT")
@@ -168,6 +192,22 @@ class Settings(BaseSettings):
     @classmethod
     def _asyncpg_url(cls, value: str | None) -> str | None:
         return None if value is None else _normalize_asyncpg_url(value)
+
+    @field_validator("database_url", "admin_database_url", mode="after")
+    @classmethod
+    def _tls_parameters(cls, value: str | None) -> str | None:
+        if value is not None:
+            from docextract.db.tls import tls_params
+
+            tls_params(value)  # raises on an unknown sslmode
+        return value
+
+    @field_validator("database_ca_cert_pem")
+    @classmethod
+    def _pem(cls, value: str | None) -> str | None:
+        if value is not None and "-----BEGIN CERTIFICATE-----" not in value:
+            raise ValueError("must be PEM text (-----BEGIN CERTIFICATE----- …), not a file path")
+        return value
 
     @field_validator("storage_url")
     @classmethod
@@ -211,9 +251,40 @@ class Settings(BaseSettings):
             raise ValueError("must be an http(s):// URL, e.g. http://localhost:8333")
         return value.rstrip("/")
 
+    @field_validator("kms_key_arn")
+    @classmethod
+    def _kms_key_arn(cls, value: str | None) -> str | None:
+        if value is not None:
+            from docextract.security.kms import key_region
+
+            key_region(value)
+        return value
+
+    @field_validator("kms_previous_key_arns")
+    @classmethod
+    def _kms_previous_key_arns(cls, value: str | None) -> str | None:
+        if value is not None:
+            from docextract.security.kms import key_region
+
+            for arn in value.split(","):
+                if arn.strip():
+                    key_region(arn.strip())
+        return value
+
+    @field_validator("encryption_master_key")
+    @classmethod
+    def _master_key_or_kms(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
+        if value is None and info.data.get("kms_key_arn") is None:
+            raise ValueError(
+                f"is required (or {ENV_PREFIX}KMS_KEY_ARN for AWS KMS); generate one with `openssl rand -hex 32`"
+            )
+        return value
+
     @field_validator("secret_key", "encryption_master_key")
     @classmethod
-    def _secret_key_length(cls, value: SecretStr) -> SecretStr:
+    def _secret_key_length(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
         if len(value.get_secret_value()) < 32:
             raise ValueError("must be at least 32 characters (generate one with `openssl rand -hex 32`)")
         return value

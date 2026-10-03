@@ -1,0 +1,15 @@
+{{- if .Values.prometheusRule.enabled }}
+# The alerting rules of deploy/prometheus/alerts.yml (files/prometheus-alerts.yml is its copy), each linked to a
+# runbook in docs-site/ops/. Needs the Prometheus Operator CRDs.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "docextract.fullname" . }}
+  labels:
+    {{- include "docextract.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+{{ .Files.Get "files/prometheus-alerts.yml" | indent 2 }}
+{{- end }}

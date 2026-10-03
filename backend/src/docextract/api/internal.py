@@ -13,6 +13,7 @@ from docextract import __version__, edition
 from docextract.admin import routes as admin_routes
 from docextract.analytics import insights as analytics_insights
 from docextract.analytics import routes as analytics_routes
+from docextract.api import status as status_routes
 from docextract.audit import routes as audit_routes
 from docextract.auth import account_routes, api_key_routes, oidc_routes
 from docextract.auth import routes as auth_routes
@@ -97,6 +98,7 @@ async def get_meta(request: Request) -> MetaResponse:
     )
 
 
+router.include_router(status_routes.router)
 router.include_router(auth_routes.router)
 router.include_router(oidc_routes.router)
 router.include_router(account_routes.router)

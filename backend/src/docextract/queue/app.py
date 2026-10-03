@@ -34,7 +34,7 @@ procrastinate_app = procrastinate.App(
 @asynccontextmanager
 async def open_queue(settings: Settings, *, max_pool_size: int) -> AsyncIterator[procrastinate.App]:
     pool = AsyncConnectionPool(
-        psycopg_conninfo(settings.database_url),
+        psycopg_conninfo(settings.database_url, settings.database_ca_cert_pem),
         min_size=1,
         max_size=max_pool_size,
         open=False,

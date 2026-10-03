@@ -14,11 +14,13 @@ Product documentation (Markdown). The API reference itself is served by every in
 | [roles.md](roles.md) | Organization roles, custom roles and what each can do |
 | [billing.md](billing.md) | Plans and their limits, page credits and the ledger, plan changes, Paddle setup, the fake provider |
 | [operator.md](operator.md) | The operator console: business and operations figures, impersonation, credits, plans, re-queue, kill-switch, licence, domains |
-| [self-hosting.md](self-hosting.md) | Docker Compose (with Caddy for HTTPS), Kubernetes (Helm), database roles, monitoring, backups |
+| [self-hosting.md](self-hosting.md) | Docker Compose (with Caddy for HTTPS), Kubernetes (Helm), database roles and TLS (`bootstrap-db` for managed PostgreSQL), monitoring and alerts, backups |
 | [upgrading.md](upgrading.md) | Upgrade procedure and per-version notes |
 | [licensing.md](licensing.md) | Editions, Enterprise licence keys, seats and expiry |
 | [sso.md](sso.md) | Verified domains and SAML single sign-on (Okta, Entra ID, Google), requiring SSO |
 | [scim.md](scim.md) | SCIM 2.0 provisioning and group-to-role mapping |
 | [licences.md](licences.md) | Every direct dependency and its licence |
+| [subprocessors.md](subprocessors.md) | What reaches LLM providers, their terms, keeping documents in-house, the Cloud's subprocessors |
+| [ops/](ops/README.md) | Operations: alerts and runbooks (provider outage, queue backlog, database, storage, credential rotation, backup and restore), releasing, load testing, the security review |
 
-Still to come with M11: ops runbooks.
+The Cloud on AWS: [deploy/terraform/aws](../deploy/terraform/aws/README.md).

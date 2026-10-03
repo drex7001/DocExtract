@@ -93,7 +93,7 @@ def test_missing_required_settings_name_the_env_vars(monkeypatch: pytest.MonkeyP
     message = format_settings_error(excinfo.value)
     assert "DOCEXTRACT_DATABASE_URL: is required but not set" in message
     assert "DOCEXTRACT_SECRET_KEY: is required but not set" in message
-    assert "DOCEXTRACT_ENCRYPTION_MASTER_KEY: is required but not set" in message
+    assert "DOCEXTRACT_ENCRYPTION_MASTER_KEY: is required (or DOCEXTRACT_KMS_KEY_ARN for AWS KMS)" in message
 
 
 def test_email_from_defaults_to_the_public_host() -> None:
@@ -141,4 +141,4 @@ def test_empty_variables_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setenv("DOCEXTRACT_ENCRYPTION_MASTER_KEY", "")
     with pytest.raises(ValidationError) as excinfo:
         get_settings()
-    assert "DOCEXTRACT_ENCRYPTION_MASTER_KEY: is required but not set" in format_settings_error(excinfo.value)
+    assert "DOCEXTRACT_ENCRYPTION_MASTER_KEY: is required (or" in format_settings_error(excinfo.value)

@@ -48,6 +48,7 @@ def _serve(host: str, port: int, reload: bool, *, embedded_worker: bool) -> None
         access_log=False,  # RequestContextMiddleware writes access lines
         proxy_headers=True,
         forwarded_allow_ips=settings.forwarded_allow_ips,
+        server_header=False,  # no "server: uvicorn" banner (§17)
         timeout_graceful_shutdown=int(settings.shutdown_graceful_timeout_s),
     )
 
@@ -155,6 +156,43 @@ def migrate(check: bool) -> None:
             click.echo(f"Plans {label}: {', '.join(keys)}")
 
 
+@main.command("bootstrap-db")
+@click.option("--maintenance-db", default="postgres", show_default=True, help="Database the master user connects to.")
+def bootstrap_db(maintenance_db: str) -> None:
+    """Create the admin and app roles and the database as a managed PostgreSQL's master user (RDS, Cloud SQL, Azure).
+
+    Roles, passwords and the database come from DOCEXTRACT_ADMIN_DATABASE_URL and DOCEXTRACT_DATABASE_URL; the master
+    user from DOCEXTRACT_BOOTSTRAP_USER and DOCEXTRACT_BOOTSTRAP_PASSWORD (prompted when unset). Safe to run again:
+    roles get the URLs' passwords, the database keeps its data. Then run `docextract migrate`.
+    """
+    from docextract.db.bootstrap import BootstrapError, bootstrap_database
+
+    settings = _load_settings()
+    password = settings.bootstrap_password.get_secret_value() if settings.bootstrap_password else None
+    if password is None:
+        if not sys.stdin.isatty():
+            click.echo("Set DOCEXTRACT_BOOTSTRAP_PASSWORD (the master user's password).", err=True)
+            sys.exit(2)
+        password = click.prompt(f"Password of {settings.bootstrap_user}", hide_input=True)
+    try:
+        report = asyncio.run(
+            bootstrap_database(
+                settings,
+                master_user=settings.bootstrap_user,
+                master_password=password,
+                maintenance_db=maintenance_db,
+            )
+        )
+    except (MissingSettingError, BootstrapError) as exc:
+        click.echo(str(exc), err=True)
+        sys.exit(1)
+    for item in report.created:
+        click.echo(f"Created {item}")
+    for item in report.updated:
+        click.echo(f"Role {item} exists: password set from its URL")
+    click.echo(f"Database {report.database} is ready. Next: docextract migrate")
+
+
 @main.command()
 @click.option("--json", "as_json", is_flag=True, help="Machine-readable output.")
 def doctor(as_json: bool) -> None:
@@ -255,10 +293,12 @@ def create_admin(
 @main.command("rotate-keys")
 @click.option("--dry-run", is_flag=True, help="Only report how many stored secrets use which key.")
 def rotate_keys(dry_run: bool) -> None:
-    """Re-wrap stored secrets under the current DOCEXTRACT_ENCRYPTION_MASTER_KEY.
+    """Re-wrap stored secrets under the current key: DOCEXTRACT_KMS_KEY_ARN, else DOCEXTRACT_ENCRYPTION_MASTER_KEY.
 
-    Rotation: put the old key in DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS, set a new master key, restart,
-    run this command, then remove the old key.
+    Master key rotation: put the old key in DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS, set a new master key, restart, run
+    this command, then remove the old key. Moving to AWS KMS: set DOCEXTRACT_KMS_KEY_ARN (keep the master key so old
+    values can be read), restart, run this command, then drop the master key. Another KMS key: the old ARN goes in
+    DOCEXTRACT_KMS_PREVIOUS_KEY_ARNS.
     """
     from docextract.db.engine import admin_database
     from docextract.security.envelope import Keyring
@@ -274,7 +314,8 @@ def rotate_keys(dry_run: bool) -> None:
     async def run() -> int:
         db = admin_database(settings, use_pool=False)
         try:
-            status = await rewrap_all(db.engine, Keyring.from_settings(settings), dry_run=dry_run)
+            keyring = Keyring.from_settings(settings)
+            status = await rewrap_all(db.engine, keyring, dry_run=dry_run)
         finally:
             await db.dispose()
         for column, counts in status.by_column.items():
@@ -283,11 +324,12 @@ def rotate_keys(dry_run: bool) -> None:
         if status.unknown:
             click.echo(
                 f"{status.unknown} value(s) use a key this instance doesn't have; add it to "
-                "DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS and run again.",
+                "DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS (a KMS key: DOCEXTRACT_KMS_PREVIOUS_KEY_ARNS) and run again.",
                 err=True,
             )
             return 1
-        click.echo("Dry run: nothing changed." if dry_run else "All stored secrets use the current master key.")
+        target = "the KMS key" if keyring.uses_kms else "the current master key"
+        click.echo("Dry run: nothing changed." if dry_run else f"All stored secrets use {target}.")
         return 0
 
     sys.exit(asyncio.run(run()))

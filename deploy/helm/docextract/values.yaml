@@ -136,6 +136,12 @@ podMonitor:
   interval: 30s
   labels: {}
 
+# A Prometheus Operator PrometheusRule with DocExtract's alerts (deploy/prometheus/alerts.yml), each linked to a
+# runbook. `labels` must match your Prometheus's ruleSelector (e.g. release: kube-prometheus-stack).
+prometheusRule:
+  enabled: false
+  labels: {}
+
 serviceAccount:
   create: true
   name: ""

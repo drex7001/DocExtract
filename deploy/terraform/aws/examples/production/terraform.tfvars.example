@@ -1,0 +1,8 @@
+region          = "eu-west-1"
+name            = "docextract-prod"
+domain_name     = "app.docextract.example"
+route53_zone_id = "Z0123456789ABCDEFGHIJ"
+image           = "ghcr.io/drex7001/docextract:1.0.0"
+alarm_email     = "oncall@docextract.example"
+db_multi_az     = false
+billing_enabled = false

@@ -996,6 +996,27 @@
         }
       }
     },
+    "/api/internal/status": {
+      "get": {
+        "tags": [
+          "internal"
+        ],
+        "summary": "Get Status",
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/internal/auth/session": {
       "get": {
         "tags": [
@@ -1026,7 +1047,7 @@
           "auth"
         ],
         "summary": "Register",
-        "description": "Create an account and email a verification link. An existing address gets a notice instead;\nthe response is the same either way. Registration creates no organization (onboarding does). With billing,\none address may sign up `SIGNUPS_PER_IP_PER_DAY` times a day (the free tier's abuse guard, §14.2).",
+        "description": "Create an account and email a verification link. An existing address gets a notice instead;\nthe response is the same either way. Registration creates no organization (onboarding does). With billing,\none address may sign up `SIGNUPS_PER_IP_PER_DAY` times a day and disposable email domains are refused (the free\ntier's abuse guards, §14.2).",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -15045,6 +15066,50 @@
           "sso_available"
         ],
         "title": "SsoOut"
+      },
+      "StatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "operational",
+              "degraded"
+            ],
+            "title": "Status",
+            "description": "`degraded` when any component is."
+          },
+          "api": {
+            "type": "string",
+            "enum": [
+              "operational",
+              "degraded"
+            ],
+            "title": "Api",
+            "description": "Uploads and reads (this answer comes from the API)."
+          },
+          "extraction": {
+            "type": "string",
+            "enum": [
+              "operational",
+              "degraded"
+            ],
+            "title": "Extraction",
+            "description": "`degraded`: no LLM provider is available right now; uploads are accepted and processed once one is back."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "api",
+          "extraction",
+          "checked_at"
+        ],
+        "title": "StatusResponse"
       },
       "StorageCheck": {
         "properties": {

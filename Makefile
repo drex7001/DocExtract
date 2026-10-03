@@ -26,8 +26,9 @@ down: ## Stop the dev stack
 
 test: test-backend test-frontend ## Run backend and frontend tests
 
-test-db: ## Start the throwaway test services: Postgres 55432, SeaweedFS S3 58333, Valkey 56379
-	$(COMPOSE_TEST) up -d --wait postgres-test s3-test valkey-test
+test-db: ## Start the throwaway test services: Postgres 55432 (+ TLS-only 55433), SeaweedFS S3 58333, Valkey 56379
+	uv run python scripts/make_test_tls.py
+	$(COMPOSE_TEST) up -d --wait postgres-test postgres-tls-test s3-test valkey-test
 
 test-db-down: ## Remove the test services
 	$(COMPOSE_TEST) down -v
@@ -45,6 +46,7 @@ test-community: test-db ## Core tests on a copy of the repo with ee/ deleted
 	sh scripts/test-community.sh
 
 test-docker: ## Backend tests inside the dev image (Tesseract included)
+	uv run python scripts/make_test_tls.py
 	$(COMPOSE_TEST) --profile docker run --rm --build tests
 
 coverage: test-db ## Backend tests with coverage + the per-package 80% gate

@@ -1,6 +1,7 @@
-"""Master-key rotation (ARCHITECTURE.md §17, D-024): re-wrap every stored data key under the current
-`ENCRYPTION_MASTER_KEY`. Encrypted values themselves are untouched. Runs as the admin role because it
-spans every tenant (`docextract rotate-keys`); the doctor uses `key_status` to report leftovers."""
+"""Key rotation (ARCHITECTURE.md §17, D-024, D-043): re-wrap every stored data key under the current key-encryption
+key — a new `ENCRYPTION_MASTER_KEY`, or `KMS_KEY_ARN` (moving values from the master key onto KMS, or between KMS
+keys). Encrypted values themselves are untouched. Runs as the admin role because it spans every tenant
+(`docextract rotate-keys`); the doctor uses `key_status` to report leftovers."""
 
 from __future__ import annotations
 
@@ -77,7 +78,7 @@ async def rewrap_all(engine: AsyncEngine, keyring: Keyring, *, dry_run: bool = F
                 for row_id, blob in rows:
                     if not keyring.knows(bytes(blob)[1 : 1 + KID_LEN]):
                         continue
-                    rewrapped = keyring.rewrap(bytes(blob))
+                    rewrapped = keyring.rewrap(bytes(blob), context=column.context(row_id))
                     if rewrapped is not None:
                         await connection.execute(
                             text(f"UPDATE {column.table} SET {column.column} = :blob WHERE id = :id"),  # noqa: S608

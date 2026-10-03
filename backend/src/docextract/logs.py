@@ -60,6 +60,10 @@ def configure_logging(level: str = "INFO", fmt: Literal["json", "console"] = "js
         logger.propagate = True
     # Access lines are written by RequestContextMiddleware (with request_id and duration).
     logging.getLogger("uvicorn.access").disabled = True
+    # The HTTP clients log every request's full URL at INFO: customers' webhook URLs (often secret themselves),
+    # organizations' gateway URLs, signed storage links. Our own code logs outbound calls without them (§17).
+    for name in ("httpx", "httpx2", "httpcore", "httpcore2"):
+        logging.getLogger(name).setLevel(max(logging.WARNING, logging.getLevelName(level)))
 
 
 def get_logger(name: str) -> structlog.stdlib.BoundLogger:

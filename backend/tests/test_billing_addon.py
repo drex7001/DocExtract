@@ -23,7 +23,7 @@ from .authutil import ClientFactory
 
 @pytest.fixture(autouse=True)
 def _no_provider_calls(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def fake_probe(config: Any, provider: str, api_key: str, base_url: str | None) -> None:
+    async def fake_probe(config: Any, provider: str, api_key: str, base_url: str | None, **_: object) -> None:
         return None
 
     monkeypatch.setattr(credential_routes, "probe_key", fake_probe)

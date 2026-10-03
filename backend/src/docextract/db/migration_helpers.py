@@ -8,7 +8,7 @@ from pathlib import Path
 from alembic import op
 from sqlalchemy.util import await_only
 
-from docextract.db.rls import tenant_rls_statements, user_rls_statements
+from docextract.db.rls import ENSURE_ADMIN_POLICIES_SQL, tenant_rls_statements, user_rls_statements
 
 _ROLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
 
@@ -41,9 +41,14 @@ def enable_user_rls(table: str, *, user_column: str = "user_id") -> None:
         op.execute(statement)
 
 
+def ensure_admin_rls_access() -> None:
+    """Give the admin role (the one migrating) its `admin_access` policy on every RLS table lacking it (D-043)."""
+    op.execute(ENSURE_ADMIN_POLICIES_SQL)
+
+
 def create_lookup_function(signature: str, returns: str, body: str) -> None:
-    """A narrow pre-authentication lookup (D-004): SECURITY DEFINER (runs as the table owner, so it
-    sees past RLS), search_path pinned, executable only by the app role. Return ids only."""
+    """A narrow pre-authentication lookup (D-004): SECURITY DEFINER (runs as the admin role, which passes RLS through
+    its `admin_access` policies), search_path pinned, executable only by the app role. Return ids only."""
     role = app_role()
     op.execute(
         f"CREATE FUNCTION {signature} RETURNS {returns} LANGUAGE sql STABLE SECURITY DEFINER "

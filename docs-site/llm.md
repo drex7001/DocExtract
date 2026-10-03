@@ -153,7 +153,9 @@ worker process, default 4).
 Settings → LLM keys (owners and admins, `security:manage`): an organization can use its own OpenAI, Anthropic or
 Gemini account. A key is tested with one tiny call to a model the routes use before it is saved, stored encrypted
 (`llm_credentials`, rotated by `docextract rotate-keys`) and shown back as its last four characters. For OpenAI an
-optional base URL points at a compatible gateway or proxy serving the same models.
+optional base URL points at a compatible gateway or proxy serving the same models; it must resolve to public
+addresses (in the cloud; self-hosted instances also allow private networks) — checked when saved and again on every
+connection, which goes to the checked address, so a name that later resolves elsewhere is refused (§17).
 
 - The organization's key is used for **every route entry of that provider type**, with the same models — also
   entries the instance has no key for. Entries of other providers still use the instance's keys…
@@ -183,4 +185,9 @@ optional base URL points at a compatible gateway or proxy serving the same model
 Page images (JPEG, at most 2,000 px on the long edge; text pages also as a smaller image), the text layer of
 born-digital PDFs, the template's field descriptions and instructions, and the schema. OpenAI requests are
 sent with `store: false`. Use provider zero-retention options where your contract offers them, or a local
-model for documents that must not leave your network.
+model for documents that must not leave your network. Providers' terms and the Cloud's subprocessors:
+[subprocessors.md](subprocessors.md).
+
+The nightly workflow `.github/workflows/nightly-eval.yml` runs each provider's cheap model on `eval/benchmark/`
+when its key is configured as a repository secret, and opens an `eval-regression` issue below the accuracy floor
+(`EVAL_FAIL_UNDER`, default 0.8).

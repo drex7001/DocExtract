@@ -19,7 +19,7 @@ from docextract.config import Settings
 from docextract.db.engine import Database, app_database
 from docextract.email.backends import EmailBackend, backend_for
 from docextract.llm.breakers import PostgresBreakerStore
-from docextract.llm.byo import OrgKeyring
+from docextract.llm.byo import OrgKeyring, base_url_allows_private
 from docextract.llm.runtime import LLMRuntime, open_runtime
 from docextract.plugins import load_plugins
 from docextract.queue.jobqueue import JobQueue, ProcrastinateJobQueue
@@ -83,7 +83,7 @@ async def worker_resources(
         job_queue=job_queue or ProcrastinateJobQueue(),
         llm=runtime,
         stores=StoreResolver(platform_store, keyring, settings),
-        byo_llm=OrgKeyring(runtime, keyring),
+        byo_llm=OrgKeyring(runtime, keyring, allow_private=base_url_allows_private(settings)),
     )
     previous, _current = _current, opened
     try:

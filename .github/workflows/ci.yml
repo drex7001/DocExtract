@@ -24,6 +24,13 @@ env:
   DOCEXTRACT_TEST_S3_ENDPOINT: http://127.0.0.1:58333
   DOCEXTRACT_TEST_VALKEY_URL: redis://127.0.0.1:56379/0
   SEAWEEDFS_IMAGE: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+  # TLS-only PostgreSQL for test_db_tls.py (test certificates in deploy/postgres/test-tls/), started with `docker run`
+  # because service containers can't take a command.
+  POSTGRES_IMAGE: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+  DOCEXTRACT_TEST_PG_TLS_PORT: "55433"
+  # Trivy (Apache-2.0): secrets and IaC misconfigurations in the repository, vulnerabilities in the image. Accepted
+  # findings are listed with their reasons in .trivyignore.yaml.
+  TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
 
 jobs:
   backend:
@@ -72,6 +79,8 @@ jobs:
           DOCEXTRACT_DB_APP_PASSWORD: app
         run: sh deploy/postgres/init/01-roles.sh
       - run: uv sync --locked --all-packages
+      - name: Start the TLS-only PostgreSQL (database TLS tests)
+        run: bash scripts/start-tls-postgres.sh
       - name: Lint
         run: |
           uv run ruff check .
@@ -134,6 +143,8 @@ jobs:
       - name: Delete ee/ and re-lock without it
         run: sh scripts/strip-ee.sh
       - run: uv sync --locked --all-packages
+      - name: Start the TLS-only PostgreSQL (database TLS tests)
+        run: bash scripts/start-tls-postgres.sh
       - name: Assert no ee package and no plugins
         run: |
           uv run python -c "
@@ -218,6 +229,80 @@ jobs:
         working-directory: frontend
         run: npm run test:e2e
 
+  load:
+    name: Load test (100 concurrent uploads, primary-provider outage)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+          enable-cache: true
+      - name: Create database roles
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+          DOCEXTRACT_DB_APP_PASSWORD: app
+        run: sh deploy/postgres/init/01-roles.sh
+      - run: uv sync --locked --all-packages
+      - name: api + 2 workers + scheduler, two mock providers, the primary fails mid-run (scripts/load-test.sh)
+        env:
+          LOAD_REPORT_DIR: ${{ runner.temp }}/load
+        run: |
+          bash scripts/load-test.sh
+          cat "$RUNNER_TEMP/load/load-test.md" >> "$GITHUB_STEP_SUMMARY"
+
+  backup-drill:
+    name: Backup / restore drill (dump as the admin role, restore, verify)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install Tesseract (orientation data)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-osd
+      - name: Create database roles
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          DOCEXTRACT_DB_ADMIN_PASSWORD: admin
+          DOCEXTRACT_DB_APP_PASSWORD: app
+        run: sh deploy/postgres/init/01-roles.sh
+      - run: uv sync --locked --all-packages
+      - name: Seed, back up, restore into a scratch database, serve and verify (scripts/backup-restore-drill.sh)
+        env:
+          DRILL_REPORT: ${{ runner.temp }}/drill.json
+        run: |
+          bash scripts/backup-restore-drill.sh
+          { echo '```json'; cat "$DRILL_REPORT"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   supply-chain:
     name: Supply chain (lockfiles, audits, licences)
     runs-on: ubuntu-24.04
@@ -244,6 +329,13 @@ jobs:
         run: npm audit --omit=dev
       - name: Every direct dependency is in docs-site/licences.md
         run: python3 scripts/check_licences.py
+      - name: Workflows (actionlint + shellcheck)
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+      - name: Secrets and IaC misconfigurations (Trivy; Helm, Dockerfile, Terraform)
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "$TRIVY_IMAGE" fs --scanners secret,misconfig \
+            --ignorefile .trivyignore.yaml --skip-dirs deploy/helm/docextract/ci --skip-dirs frontend/node_modules \
+            --skip-dirs eval --skip-dirs deploy/postgres/test-tls --exit-code 1 .
 
   docker:
     name: Docker image (read-only, non-root smoke test)
@@ -278,6 +370,17 @@ jobs:
           SMOKE_APP_URL: postgresql+asyncpg://docextract_app:app@127.0.0.1:5432/docextract_smoke
           SMOKE_ADMIN_URL: postgresql+asyncpg://docextract_admin:admin@127.0.0.1:5432/docextract_smoke
         run: bash scripts/smoke-image.sh docextract:ci
+      - name: SPDX SBOM, as the release attests it (syft)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP:/out" \
+            anchore/syft:v1.52.0@sha256:500e2d872ac019436926e8322b4fc1f39441d94d21f6f4046c6ff29b30e8cb02 \
+            scan docker:docextract:ci -o spdx-json=/out/docextract.spdx.json
+          python3 -c "import json,sys; n=len(json.load(open(sys.argv[1]))['packages']); print(n,'packages'); assert n > 100" \
+            "$RUNNER_TEMP/docextract.spdx.json"
+      - name: Image vulnerabilities (Trivy; fixable HIGH / CRITICAL fail the build)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --scanners vuln,secret \
+            --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 docextract:ci
 
   compose:
     name: docker compose up from a clean clone
@@ -304,6 +407,12 @@ jobs:
           for values in deploy/helm/docextract/ci/default-values.yaml deploy/helm/docextract/ci/full-values.yaml; do
             helm lint deploy/helm/docextract -f "$values" --strict
           done
+      - name: Alerting rules (promtool check + unit tests)
+        run: |
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/prometheus:/rules:ro" \
+            prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e \
+            test rules /rules/alerts.test.yml
+          cmp deploy/prometheus/alerts.yml deploy/helm/docextract/files/prometheus-alerts.yml
       - name: Rendered manifests against the Kubernetes and CRD schemas (kubeconform)
         run: |
           mkdir -p "$RUNNER_TEMP/manifests"
@@ -321,6 +430,33 @@ jobs:
           install_only: true
       - name: Install on kind (migrate, roll out, readyz, doctor, upgrade)
         run: bash scripts/smoke-helm.sh
+
+  terraform:
+    name: Terraform for AWS (fmt, validate, test with mocked providers, tflint)
+    runs-on: ubuntu-24.04
+    env:
+      TERRAFORM: hashicorp/terraform:1.16.4@sha256:985cdc6c1d9b0a65b83377f666efd2f740b47f02ac55be1ced3d18f7d3b0e829
+      TFLINT: ghcr.io/terraform-linters/tflint:v0.64.0@sha256:1c595f42d794c32c45a6ea8b58655fd66433d4ca3b1bc631c574a48d120bd19f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: terraform fmt -check
+        run: docker run --rm -v "$PWD:/repo" -w /repo/deploy/terraform/aws "$TERRAFORM" fmt -check -recursive -diff
+      - name: terraform test (mocked providers; no AWS account)
+        run: |
+          tf() { docker run --rm -v "$PWD:/repo" -w "/repo/deploy/terraform/aws$1" "$TERRAFORM" "${@:2}"; }
+          tf "" init -backend=false -input=false -lockfile=readonly
+          tf "" test
+          tf /examples/production init -backend=false -input=false -lockfile=readonly
+          tf /examples/production validate
+      - name: tflint (AWS ruleset)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm -v "$PWD:/data" -w /data/deploy/terraform/aws -e GITHUB_TOKEN -e TFLINT_PLUGIN_DIR=/data/.tflint.d "$TFLINT" --init
+          docker run --rm -v "$PWD:/data" -w /data/deploy/terraform/aws -e TFLINT_PLUGIN_DIR=/data/.tflint.d "$TFLINT" \
+            --recursive --config /data/deploy/terraform/aws/.tflint.hcl
 
   caddy:
     name: Self-host stack behind Caddy (automatic HTTPS)

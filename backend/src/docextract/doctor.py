@@ -24,7 +24,8 @@ from docextract.db.engine import Database
 from docextract.db.migrate import alembic_config, current_revisions, unknown_revisions
 from docextract.email.backends import SMTPBackend
 from docextract.plugins import PluginRegistry
-from docextract.security.envelope import Keyring
+from docextract.security.envelope import DecryptionError, Keyring
+from docextract.security.kms import KmsError
 from docextract.security.rotation import key_status
 
 MIN_POSTGRES_VERSION = 160000
@@ -147,9 +148,12 @@ async def check_app_role(ctx: DoctorContext) -> CheckResult:
     async with ctx.app_engine.connect() as connection:
         row = (
             await connection.execute(
+                # Owning a table, or being a member of a role that owns one (the admin role), would exempt the app role
+                # from RLS or hand it the admin's `admin_access` policies (D-043).
                 text(
                     "SELECT r.rolsuper, r.rolbypassrls,"
-                    " (SELECT count(*) FROM pg_tables t WHERE t.schemaname = 'public' AND t.tableowner = current_user)"
+                    " (SELECT count(*) FROM pg_tables t WHERE t.schemaname = 'public'"
+                    "  AND pg_has_role(current_user, t.tableowner, 'MEMBER'))"
                     " FROM pg_roles r WHERE r.rolname = current_user"
                 )
             )
@@ -160,7 +164,7 @@ async def check_app_role(ctx: DoctorContext) -> CheckResult:
     if row[1]:
         problems.append("has BYPASSRLS")
     if row[2]:
-        problems.append(f"owns {row[2]} table(s)")
+        problems.append(f"owns {row[2]} table(s) or is a member of their owner")
     if problems:
         return CheckResult(
             name,
@@ -185,6 +189,42 @@ WHERE n.nspname = 'public' AND c.relkind = 'r'
   AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
 ORDER BY c.relname
 """
+
+
+# RLS tables the admin role can't see past: it has no BYPASSRLS and no `admin_access` policy names it (D-043).
+ADMIN_BLOCKED_TABLES_SQL = """
+SELECT c.relname
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relrowsecurity
+  AND NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = current_user AND (r.rolsuper OR r.rolbypassrls))
+  AND NOT EXISTS (
+    SELECT 1 FROM pg_policy p
+    WHERE p.polrelid = c.oid AND p.polname = 'admin_access'
+      AND (SELECT oid FROM pg_roles WHERE rolname = current_user) = ANY (p.polroles))
+ORDER BY c.relname
+"""
+
+
+async def check_admin_role(ctx: DoctorContext) -> CheckResult:
+    name = "rls.admin_role"
+    if not ctx.passed("migrations") or ctx.admin_engine is None:
+        return _skip(name, "migrations are not current")
+    async with ctx.admin_engine.connect() as connection:
+        bypass: bool = (
+            await connection.execute(text("SELECT rolbypassrls OR rolsuper FROM pg_roles WHERE rolname = current_user"))
+        ).scalar_one()
+        blocked: list[str] = list((await connection.execute(text(ADMIN_BLOCKED_TABLES_SQL))).scalars())
+    if blocked:
+        return CheckResult(
+            name,
+            Status.FAIL,
+            f"the admin role can't read past Row-Level Security on: {', '.join(blocked)}",
+            "Run `docextract migrate` as the admin role (DOCEXTRACT_ADMIN_DATABASE_URL); it adds the "
+            "admin_access policies.",
+        )
+    how = "BYPASSRLS" if bypass else "its admin_access policies"
+    return CheckResult(name, Status.OK, f"the admin role reads across organizations through {how}")
 
 
 async def check_tenant_tables(ctx: DoctorContext) -> CheckResult:
@@ -244,22 +284,36 @@ async def check_encryption(ctx: DoctorContext) -> CheckResult:
     name = "encryption"
     if not ctx.passed("migrations") or ctx.admin_engine is None:
         return _skip(name, "database not migrated")
-    status = await key_status(ctx.admin_engine, Keyring.from_settings(ctx.settings))
+    keyring = Keyring.from_settings(ctx.settings)
+    current = "the KMS key" if keyring.uses_kms else "the current master key"
+    if keyring.uses_kms:
+        try:
+            await asyncio.to_thread(keyring.probe_kms)
+        except (KmsError, DecryptionError) as exc:
+            return CheckResult(
+                name,
+                Status.FAIL,
+                f"KMS key {ctx.settings.kms_key_arn} can't be used: {exc}",
+                "Allow kms:GenerateDataKey, kms:Decrypt, kms:Encrypt and kms:ReEncrypt* on the key to this role "
+                "and check the key is enabled.",
+            )
+    status = await key_status(ctx.admin_engine, keyring)
     if status.unknown:
         return CheckResult(
             name,
             Status.FAIL,
-            f"{status.unknown} stored secret(s) were encrypted with a master key this instance doesn't have",
-            "Add the old key to DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS.",
+            f"{status.unknown} stored secret(s) were encrypted with a key this instance doesn't have",
+            "Add the old master key to DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS (or the old KMS key's ARN to "
+            "DOCEXTRACT_KMS_PREVIOUS_KEY_ARNS).",
         )
     if status.previous:
         return CheckResult(
             name,
             Status.WARN,
-            f"{status.previous} stored secret(s) still use a previous master key",
-            "Run `docextract rotate-keys`, then remove the old key from DOCEXTRACT_ENCRYPTION_PREVIOUS_KEYS.",
+            f"{status.previous} stored secret(s) are not yet under {current}",
+            "Run `docextract rotate-keys`, then remove the previous key from the configuration.",
         )
-    return CheckResult(name, Status.OK, f"{status.current} stored secret(s), all under the current master key")
+    return CheckResult(name, Status.OK, f"{status.current} stored secret(s), all under {current}")
 
 
 async def check_email(ctx: DoctorContext) -> CheckResult:
@@ -422,6 +476,7 @@ BUILTIN_CHECKS: list[Check] = [
     check_migrations,
     check_app_role,
     check_tenant_tables,
+    check_admin_role,
     check_queue_schema,
     check_storage,
     check_encryption,
@@ -433,8 +488,11 @@ BUILTIN_CHECKS: list[Check] = [
 
 
 async def run_doctor(settings: Settings, registry: PluginRegistry) -> list[CheckResult]:
-    app_db = Database(settings.database_url, use_pool=False)
-    admin_db = Database(settings.admin_database_url, use_pool=False) if settings.admin_database_url else None
+    ca_pem = settings.database_ca_cert_pem
+    app_db = Database(settings.database_url, use_pool=False, ca_pem=ca_pem)
+    admin_db = (
+        Database(settings.admin_database_url, use_pool=False, ca_pem=ca_pem) if settings.admin_database_url else None
+    )
     ctx = DoctorContext(settings, registry, app_db.engine, admin_db.engine if admin_db else None)
     try:
         for check in [*BUILTIN_CHECKS, *registry.doctor_checks]:

@@ -1,0 +1,113 @@
+# promtool unit tests for alerts.yml: the alerts that page fire on the failure they describe and stay quiet otherwise.
+#   docker run --rm --entrypoint promtool -v "$PWD/deploy/prometheus:/rules:ro" prom/prometheus:v3.15.0 \
+#     test rules /rules/alerts.test.yml
+
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # Every extract entry unavailable: jobs are deferred, no call succeeds -> page after 10 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'docextract_extractions_deferred_total{reason="unavailable"}'
+        values: "0+3x40"
+      - series: 'docextract_llm_calls_total{purpose="extract", provider="openai", model="m", status="ok", error_class=""}'
+        values: "100x40"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DocExtractExtractionStalled
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: DocExtractExtractionStalled
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: "No LLM provider can extract: documents are queued, none are processed"
+              description: "Every entry of the extract route is unavailable. Uploads still succeed (status stays queued)."
+              runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/provider-outage.md
+
+  # The primary is down but the fallback answers: the breaker alert (ticket) fires, the stall alert does not.
+  - interval: 1m
+    input_series:
+      - series: 'docextract_llm_breaker_state{provider="openai", model="gpt-6-luna"}'
+        values: "0 0 2x20"
+      - series: 'docextract_extractions_deferred_total{reason="unavailable"}'
+        values: "0x22"
+      - series: 'docextract_llm_calls_total{purpose="extract", provider="anthropic", model="m", status="ok", error_class=""}'
+        values: "0+5x22"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: DocExtractProviderBreakerOpen
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              provider: openai
+              model: gpt-6-luna
+            exp_annotations:
+              summary: "LLM circuit breaker open for openai / gpt-6-luna"
+              description: "Calls fall back to the next route entry; extraction continues if a fallback is available."
+              runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/provider-outage.md
+      - eval_time: 20m
+        alertname: DocExtractExtractionStalled
+        exp_alerts: []
+
+  # 5 % of requests fail with 5xx for 15 minutes -> page; /readyz failures don't count here.
+  - interval: 1m
+    input_series:
+      - series: 'docextract_http_requests_total{method="GET", route="/v1/extractions/{extraction_id}", status="200"}'
+        values: "0+95x30"
+      - series: 'docextract_http_requests_total{method="GET", route="/v1/extractions/{extraction_id}", status="500"}'
+        values: "0+5x30"
+      - series: 'docextract_http_requests_total{method="GET", route="/readyz", status="503"}'
+        values: "0+50x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DocExtractAPIErrors
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: "More than 2 % of API requests fail with 5xx (5%)"
+              description: "The 99.9 % availability target (ARCHITECTURE.md §18) burns fast at this rate."
+              runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractapierrors
+
+  # The scheduler's gauge disappears -> page after 10 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'docextract_queue_jobs{queue="extract", status="todo"}'
+        values: "3 3 3 _x20"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: DocExtractSchedulerSilent
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: DocExtractSchedulerSilent
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: "No scheduler heartbeat: periodic tasks (stalled-job retry, retention, credit sweep) are not running"
+              description: "The queue-depth gauge is published by the scheduler every minute; none has been seen."
+              runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/queue-backlog.md#the-scheduler-is-down
+
+  # Billing integrity pages at once.
+  - interval: 1m
+    input_series:
+      - series: 'docextract_credit_ledger_violations{kind="negative_balance"}'
+        values: "0 0 1 1"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DocExtractLedgerViolation
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: DocExtractLedgerViolation
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: "The nightly credit-ledger check found 1 organization(s) breaking an invariant"
+              description: "Billing integrity: pages charged or granted wrongly. The scheduler log names the organizations."
+              runbook_url: https://github.com/drex7001/DocExtract/blob/master/docs-site/ops/alerts.md#docextractledgerviolation

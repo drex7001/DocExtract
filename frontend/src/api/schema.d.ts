@@ -175,6 +175,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/internal/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Status */
+    get: operations["getStatus"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/internal/auth/session": {
     parameters: {
       query?: never;
@@ -208,7 +225,8 @@ export interface paths {
      * Register
      * @description Create an account and email a verification link. An existing address gets a notice instead;
      *     the response is the same either way. Registration creates no organization (onboarding does). With billing,
-     *     one address may sign up `SIGNUPS_PER_IP_PER_DAY` times a day (the free tier's abuse guard, §14.2).
+     *     one address may sign up `SIGNUPS_PER_IP_PER_DAY` times a day and disposable email domains are refused (the free
+     *     tier's abuse guards, §14.2).
      */
     post: operations["register"];
     delete?: never;
@@ -4839,6 +4857,32 @@ export interface components {
        */
       sso_available: boolean;
     };
+    /** StatusResponse */
+    StatusResponse: {
+      /**
+       * Status
+       * @description `degraded` when any component is.
+       * @enum {string}
+       */
+      status: "operational" | "degraded";
+      /**
+       * Api
+       * @description Uploads and reads (this answer comes from the API).
+       * @enum {string}
+       */
+      api: "operational" | "degraded";
+      /**
+       * Extraction
+       * @description `degraded`: no LLM provider is available right now; uploads are accepted and processed once one is back.
+       * @enum {string}
+       */
+      extraction: "operational" | "degraded";
+      /**
+       * Checked At
+       * Format: date-time
+       */
+      checked_at: string;
+    };
     /** StorageCheck */
     StorageCheck: {
       /** Ok */
@@ -6515,6 +6559,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MetaResponse"];
+        };
+      };
+    };
+  };
+  getStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StatusResponse"];
         };
       };
     };

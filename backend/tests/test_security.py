@@ -55,12 +55,12 @@ def test_rotation_rewraps_only_the_data_key() -> None:
     rotated = Keyring(KEY_B, [KEY_A])
     assert rotated.decrypt(blob, context="c") == b"secret"  # old values still readable
 
-    rewrapped = rotated.rewrap(blob)
+    rewrapped = rotated.rewrap(blob, context="c")
     assert rewrapped is not None
     assert kid_of(rewrapped) == rotated.current_kid != kid_of(blob)
     assert rewrapped[HEADER_LEN - 12 :] == blob[HEADER_LEN - 12 :]  # value ciphertext untouched
     assert Keyring(KEY_B).decrypt(rewrapped, context="c") == b"secret"  # old key no longer needed
-    assert rotated.rewrap(rewrapped) is None
+    assert rotated.rewrap(rewrapped, context="c") is None
 
 
 def test_keyring_from_settings_reads_previous_keys() -> None:
