@@ -683,6 +683,22 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
 - ✅ **Definition of done** — see the log entry below.
 ---
 
+## After the roadmap
+
+### Public front page ✅ (branch `feat/landing-page`, D-045)
+
+- ✅ **Landing page at `/`** for signed-out visitors (signed-in users still go to their organization): the problem,
+  one invoice followed through arrive → read → check → review → deliver (sticky, scroll-driven), a playground running
+  the built-in invoice template's four checks on exact decimals in the browser, who it is for (six teams), choosing
+  template fields, provider fallback, cloud vs own servers, sign-up / sign-in calls to action. App theme and fonts,
+  plain language. *Proof: `src/test/landing.test.tsx` (checks logic, page, playground, template fields, use cases);
+  `e2e/landing.spec.ts`; checked in the browser in light, dark and at phone width.*
+- ✅ **Sign-up flow** — "Account · Confirm email · Organization" steps on register, confirm-email and onboarding;
+  the brand mark on the signed-out pages. *Proof: `landing.test.tsx` (steps advance after registering),
+  `auth-pages.test.tsx`.*
+
+---
+
 ## Log
 
 - 2026-09-28 — Kickoff review of ARCHITECTURE.md; all proposals accepted (D-001…D-020, open items
@@ -826,3 +842,8 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
   without Rekor needs `--use-signing-config=false`. Not done: applying the Terraform to a real AWS account (no
   account, D-043), the first release tag (the maintainer's), legal review of the placeholders (F11). Phase 5
   (distribution & launch) complete. PR #17, CI green (15 checks).
+- 2026-10-03 — Public front page (the user asked for it after M11; D-045): `/` shows a landing page to signed-out
+  visitors (`src/components/landing/`, built on the app's neutral tokens, system fonts and status colours, plain
+  language), signed-in users are redirected as before; the sign-up pages show where the user is. Frontend 103 Vitest
+  + 6 Playwright (new `landing.spec.ts`), lint, types and format clean; checked on the dev stack in both themes and at
+  375 px. Not done: a pricing section (plans can be replaced per instance, so no numbers are hard-coded).
