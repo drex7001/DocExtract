@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { api, unwrap } from "@/api/client";
 import { AuthPage, FormError, Notice } from "@/components/auth-page";
+import { SignupSteps } from "@/components/signup-steps";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 import { fragmentParam } from "@/lib/fragment";
@@ -26,14 +27,17 @@ function VerifyEmailPage() {
   });
 
   return (
-    <AuthPage title="Confirm your email">
+    <AuthPage
+      title="Confirm your email"
+      steps={<SignupSteps current={verification.isSuccess ? 2 : 1} />}
+    >
       {token === null && (
         <FormError message="This link is incomplete. Open the link from the email again." />
       )}
       {verification.isPending && token !== null && <Notice>Confirming…</Notice>}
       {verification.isError && <FormError message={errorMessage(verification.error)} />}
       {verification.isSuccess && (
-        <Notice>Your email address is confirmed. You can sign in now.</Notice>
+        <Notice>Your email address is confirmed. Sign in to set up your organization.</Notice>
       )}
       <Button asChild variant={verification.isSuccess ? "default" : "outline"}>
         <Link to="/login">Go to sign in</Link>

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ComponentProps, ReactNode } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,17 +13,22 @@ export function AuthPage({
   description,
   children,
   footer,
+  steps,
 }: {
   title: string;
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /** Progress through sign-up (`SignupSteps`), shown above the card. */
+  steps?: ReactNode;
 }) {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 bg-muted/40 p-6">
-      <Link to="/" className="text-lg font-semibold tracking-tight">
+      <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <BrandMark className="size-5" />
         DocExtract
       </Link>
+      {steps}
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">{title}</CardTitle>
