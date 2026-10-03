@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
@@ -16,7 +17,6 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
-import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedOnboardingRouteImport } from './routes/_authed/onboarding'
 import { Route as InvitationsAcceptRouteImport } from './routes/invitations.accept'
@@ -37,6 +37,11 @@ import { Route as AuthedOSlugDocumentsDocumentIdRouteImport } from './routes/_au
 import { Route as AuthedOSlugTemplatesIndexRouteImport } from './routes/_authed/o/$slug/templates/index'
 import { Route as AuthedOSlugTemplatesKeyRouteImport } from './routes/_authed/o/$slug/templates/$key'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthedRoute = AuthedRouteImport.update({
   id: '/_authed',
   getParentRoute: () => rootRouteImport,
@@ -70,11 +75,6 @@ const VerifyEmailRoute = VerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AuthedIndexRoute = AuthedIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAccountRoute = AuthedAccountRouteImport.update({
   id: '/account',
@@ -176,7 +176,7 @@ const AuthedOSlugTemplatesKeyRoute = AuthedOSlugTemplatesKeyRouteImport.update({
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AuthedIndexRoute
+  '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
@@ -204,6 +204,7 @@ export interface FileRoutesByFullPath {
   '/o/$slug/templates/': typeof AuthedOSlugTemplatesIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof IndexRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
@@ -213,7 +214,6 @@ export interface FileRoutesByTo {
   '/account': typeof AuthedAccountRoute
   '/onboarding': typeof AuthedOnboardingRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
-  '/': typeof AuthedIndexRoute
   '/admin': typeof AuthedAdminIndexRoute
   '/admin/orgs/$orgId': typeof AuthedAdminOrgsOrgIdRoute
   '/o/$slug/api-keys': typeof AuthedOSlugApiKeysRoute
@@ -232,6 +232,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
@@ -242,7 +243,6 @@ export interface FileRoutesById {
   '/_authed/account': typeof AuthedAccountRoute
   '/_authed/onboarding': typeof AuthedOnboardingRoute
   '/invitations/accept': typeof InvitationsAcceptRoute
-  '/_authed/': typeof AuthedIndexRoute
   '/_authed/o/$slug': typeof AuthedOSlugRouteWithChildren
   '/_authed/admin/': typeof AuthedAdminIndexRoute
   '/_authed/admin/orgs/$orgId': typeof AuthedAdminOrgsOrgIdRoute
@@ -291,6 +291,7 @@ export interface FileRouteTypes {
     | '/o/$slug/templates/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/forgot-password'
     | '/login'
     | '/register'
@@ -300,7 +301,6 @@ export interface FileRouteTypes {
     | '/account'
     | '/onboarding'
     | '/invitations/accept'
-    | '/'
     | '/admin'
     | '/admin/orgs/$orgId'
     | '/o/$slug/api-keys'
@@ -318,6 +318,7 @@ export interface FileRouteTypes {
     | '/o/$slug/templates'
   id:
     | '__root__'
+    | '/'
     | '/_authed'
     | '/forgot-password'
     | '/login'
@@ -328,7 +329,6 @@ export interface FileRouteTypes {
     | '/_authed/account'
     | '/_authed/onboarding'
     | '/invitations/accept'
-    | '/_authed/'
     | '/_authed/o/$slug'
     | '/_authed/admin/'
     | '/_authed/admin/orgs/$orgId'
@@ -348,6 +348,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
@@ -360,6 +361,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authed': {
       id: '/_authed'
       path: ''
@@ -408,13 +416,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/verify-email'
       preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_authed/': {
-      id: '/_authed/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof AuthedIndexRouteImport
-      parentRoute: typeof AuthedRoute
     }
     '/_authed/account': {
       id: '/_authed/account'
@@ -591,7 +592,6 @@ const AuthedOSlugRouteWithChildren = AuthedOSlugRoute._addFileChildren(
 interface AuthedRouteChildren {
   AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedOnboardingRoute: typeof AuthedOnboardingRoute
-  AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedOSlugRoute: typeof AuthedOSlugRouteWithChildren
   AuthedAdminIndexRoute: typeof AuthedAdminIndexRoute
   AuthedAdminOrgsOrgIdRoute: typeof AuthedAdminOrgsOrgIdRoute
@@ -600,7 +600,6 @@ interface AuthedRouteChildren {
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedAccountRoute: AuthedAccountRoute,
   AuthedOnboardingRoute: AuthedOnboardingRoute,
-  AuthedIndexRoute: AuthedIndexRoute,
   AuthedOSlugRoute: AuthedOSlugRouteWithChildren,
   AuthedAdminIndexRoute: AuthedAdminIndexRoute,
   AuthedAdminOrgsOrgIdRoute: AuthedAdminOrgsOrgIdRoute,
@@ -610,6 +609,7 @@ const AuthedRouteWithChildren =
   AuthedRoute._addFileChildren(AuthedRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
