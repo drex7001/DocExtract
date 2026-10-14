@@ -6,7 +6,7 @@ name: docextract-test
 
 services:
   postgres-test:
-    image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+    image: postgres:16-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4
     command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     environment:
       POSTGRES_USER: postgres
@@ -45,7 +45,7 @@ services:
   # TLS-only PostgreSQL for backend/tests/test_db_tls.py (both drivers with sslmode=verify-full). The test-only
   # certificates live in postgres/test-tls/; the key is copied so it belongs to postgres with mode 0600.
   postgres-tls-test:
-    image: postgres:16-bookworm@sha256:efedf3595f1d6f415c08568ba171029bf54052e754cc9f030e3f2412b21f3d67
+    image: postgres:16-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4
     entrypoint: ["sh", "-c"]
     command:
       - >-
