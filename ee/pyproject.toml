@@ -7,7 +7,7 @@ license = { text = "LicenseRef-DocExtract-EE" }
 authors = [{ name = "DocExtract authors" }]
 readme = "README.md"
 dependencies = [
-    "dnspython>=2.8.0",
+    "dnspython>=2.9.0",
     "docextract",
     "httpx>=0.28",
     "signxml>=5.1.0",
