@@ -5,6 +5,7 @@ import type { SubmitEvent } from "react";
 import { api, unwrap } from "@/api/client";
 import { AuthPage, Field, FormError } from "@/components/auth-page";
 import { SignOutButton } from "@/components/sign-out-button";
+import { SignupSteps } from "@/components/signup-steps";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 import { formText } from "@/lib/forms";
@@ -34,6 +35,7 @@ function OnboardingPage() {
     <AuthPage
       title="Create your organization"
       description="Documents, templates, API keys and members belong to an organization. You can invite your team next."
+      steps={<SignupSteps current={2} />}
       footer={<SignOutButton variant="link" />}
     >
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>

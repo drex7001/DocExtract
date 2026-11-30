@@ -49,7 +49,9 @@ describe("sign-up and email links", () => {
     });
     await renderRoute("/verify-email#token=tok-123");
     expect(
-      await screen.findByText("Your email address is confirmed. You can sign in now."),
+      await screen.findByText(
+        "Your email address is confirmed. Sign in to set up your organization.",
+      ),
     ).toBeInTheDocument();
     const calls = api.find("POST", "/api/internal/auth/verify-email");
     expect(calls).toHaveLength(1);

@@ -4,6 +4,7 @@ import { type SubmitEvent, useState } from "react";
 
 import { api, unwrap } from "@/api/client";
 import { AuthPage, Field, FormError, Notice } from "@/components/auth-page";
+import { SignupSteps } from "@/components/signup-steps";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 import { formText } from "@/lib/forms";
@@ -34,10 +35,10 @@ function RegisterPage() {
 
   if (sentTo) {
     return (
-      <AuthPage title="Check your email">
+      <AuthPage title="Check your email" steps={<SignupSteps current={1} />}>
         <Notice>
           We sent a confirmation link to <strong>{sentTo}</strong>. Open it to activate your
-          account, then sign in.
+          account, then sign in and set up your organization.
         </Notice>
         <Button asChild variant="outline">
           <Link to="/login">Back to sign in</Link>
@@ -50,6 +51,7 @@ function RegisterPage() {
     <AuthPage
       title="Create your account"
       description="You'll create or join an organization next."
+      steps={<SignupSteps current={0} />}
       footer={
         <>
           Already have an account?{" "}
