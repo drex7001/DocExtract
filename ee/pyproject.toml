@@ -10,7 +10,7 @@ dependencies = [
     "dnspython>=2.9.2",
     "docextract",
     "httpx>=0.29.0",
-    "signxml>=5.1.0",
+    "signxml>=5.3.1",
 ]
 
 [project.entry-points."docextract.plugins"]
