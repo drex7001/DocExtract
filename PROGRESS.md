@@ -826,3 +826,5 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
   without Rekor needs `--use-signing-config=false`. Not done: applying the Terraform to a real AWS account (no
   account, D-043), the first release tag (the maintainer's), legal review of the placeholders (F11). Phase 5
   (distribution & launch) complete. PR #17, CI green (15 checks).
+- 2026-11-30 — Added the 53-second captioned DocExtract teaser to the README as a GitHub video
+  attachment (PR #48). Checked that the MP4 decodes with video and audio.
