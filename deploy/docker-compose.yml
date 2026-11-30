@@ -131,7 +131,7 @@ services:
   # localhost then (DOCEXTRACT_HTTP_PORT=127.0.0.1:8000) and trust the proxy's forwarded headers
   # (DOCEXTRACT_FORWARDED_ALLOW_IPS=172.16.0.0/12,192.168.0.0/16,10.0.0.0/8: Compose networks).
   caddy:
-    image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     profiles: ["caddy"]
     restart: unless-stopped
     depends_on:
