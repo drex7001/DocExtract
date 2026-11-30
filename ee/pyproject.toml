@@ -9,7 +9,7 @@ readme = "README.md"
 dependencies = [
     "dnspython>=2.9.2",
     "docextract",
-    "httpx>=0.28",
+    "httpx>=0.29.0",
     "signxml>=5.1.0",
 ]
 

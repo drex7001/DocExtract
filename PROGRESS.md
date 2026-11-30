@@ -711,6 +711,9 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
 - 2026-11-30 — Consolidated pending container and workflow action pin updates. Dependabot now
   groups Docker and Compose image updates together and groups minor and patch Actions updates.
   The registry manifests, CI jobs and Compose checks verify the new pins.
+- 2026-11-30 — Reviewed pending dependency updates. Updated SQLAlchemy within the 2.1 line and
+  resolved the requested Python tools and libraries without upgrading unrelated packages. The queue
+  version matches its vendored SQL schema. CI tests the same SeaweedFS and Valkey pins as Compose.
 
 ## Log
 

@@ -26,7 +26,7 @@ services:
       retries: 60
 
   s3-test:
-    image: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
     command: ["mini", "-dir=/data", "-bucket=docextract-test", "-admin.ui=false"]
     environment:
       # Test-only credentials; SeaweedFS turns them into its admin identity.
@@ -70,7 +70,7 @@ services:
       retries: 60
 
   valkey-test:
-    image: valkey/valkey:9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+    image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
     ports:
       - "127.0.0.1:${DOCEXTRACT_TEST_VALKEY_PORT:-56379}:6379"

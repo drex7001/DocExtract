@@ -23,7 +23,7 @@ env:
   # rate-limit backend (service container). Same pinned images as deploy/docker-compose.test.yml.
   DOCEXTRACT_TEST_S3_ENDPOINT: http://127.0.0.1:58333
   DOCEXTRACT_TEST_VALKEY_URL: redis://127.0.0.1:56379/0
-  SEAWEEDFS_IMAGE: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
+  SEAWEEDFS_IMAGE: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
   # TLS-only PostgreSQL for test_db_tls.py (test certificates in deploy/postgres/test-tls/), started with `docker run`
   # because service containers can't take a command.
   POSTGRES_IMAGE: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
@@ -45,7 +45,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
       valkey:
-        image: valkey/valkey:9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+        image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
         ports: ["56379:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
@@ -108,7 +108,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
       valkey:
-        image: valkey/valkey:9.1.2-alpine@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11
+        image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
         ports: ["56379:6379"]
         options: >-
           --health-cmd "valkey-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
