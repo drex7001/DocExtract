@@ -30,7 +30,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH"
 # APT_CHECK_DATE=false only for hosts whose clock is wrong ("Release file ... not valid yet").
 ARG APT_CHECK_DATE=true
+# Apply Bookworm security fixes that were published after the pinned base was built.
 RUN apt-get -o Acquire::Check-Date=${APT_CHECK_DATE} update \
+    && apt-get install -y --no-install-recommends --only-upgrade libpam-modules libzstd1 zlib1g \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-osd \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 docextract \
