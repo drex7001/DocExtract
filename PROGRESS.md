@@ -683,6 +683,11 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
 - ✅ **Definition of done** — see the log entry below.
 ---
 
+## Maintenance
+
+- 2026-11-30 — Refreshed vulnerable Python and frontend packages and pinned a current
+  Python 3.12 Bookworm base image. The existing CI audit and image scan verify the refresh.
+
 ## Log
 
 - 2026-09-28 — Kickoff review of ARCHITECTURE.md; all proposals accepted (D-001…D-020, open items
