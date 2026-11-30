@@ -13,6 +13,12 @@ webhook or export. Runs as a hosted SaaS or self-hosted with Docker Compose.
   [CHANGELOG.md](CHANGELOG.md)
 - Contributor/agent guide, commands and decisions: [CLAUDE.md](CLAUDE.md)
 
+## Video demo
+
+A 53-second, captioned overview of document upload, validation and review.
+
+https://github.com/user-attachments/assets/26a60ca4-4915-40f6-991a-f222499b3932
+
 ## Self-hosting
 
 ```sh

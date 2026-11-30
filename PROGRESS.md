@@ -706,6 +706,8 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
   The existing CI audit and image scan verify the refresh.
 - 2026-11-30 — Stabilized the Paddle webhook test against billing-period expiry and let review
   tests wait for the destination screens. The backend and frontend CI jobs verify both tests.
+- 2026-11-30 — Added the 53-second captioned DocExtract teaser to the README as a GitHub video
+  attachment (PR #48). Checked that the MP4 decodes with video and audio.
 
 ## Log
 
