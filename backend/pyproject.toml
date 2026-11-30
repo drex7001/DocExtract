@@ -30,7 +30,7 @@ dependencies = [
     "pillow>=13.0.0",
     "procrastinate==3.10.0",  # Must match the vendored SQL schema.
     "prometheus-client>=0.26.0",
-    "psycopg[binary]>=3.3.6",
+    "psycopg[binary]>=3.3.9",
     "pydantic>=2.13.5",
     "pydantic-settings>=2.15.0",
     "pyotp>=2.10.0",
