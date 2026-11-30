@@ -708,6 +708,9 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
   tests wait for the destination screens. The backend and frontend CI jobs verify both tests.
 - 2026-11-30 — Added the 53-second captioned DocExtract teaser to the README as a GitHub video
   attachment (PR #48). Checked that the MP4 decodes with video and audio.
+- 2026-11-30 — Consolidated pending container and workflow action pin updates. Dependabot now
+  groups Docker and Compose image updates together and groups minor and patch Actions updates.
+  The registry manifests, CI jobs and Compose checks verify the new pins.
 
 ## Log
 
