@@ -10,11 +10,13 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from pydantic import SecretStr
 
+from docextract import clock
 from docextract.billing.plans import load_plans, sync_plans
 from docextract.db.engine import Database
 from docextract.ids import encode_public_id
@@ -54,17 +56,22 @@ def _signed(payload: dict[str, Any]) -> tuple[bytes, dict[str, str]]:
 
 
 def _subscription(org_id: uuid.UUID) -> dict[str, Any]:
+    starts_at = clock.utcnow()
+    occurred_at = starts_at.isoformat()
     return {
         "event_id": f"evt_{uuid.uuid4().hex}",
         "event_type": "subscription.created",
-        "occurred_at": "2026-10-02T10:00:00Z",
+        "occurred_at": occurred_at,
         "data": {
             "id": f"sub_{uuid.uuid4().hex[:20]}",
             "status": "active",
             "customer_id": "ctm_app",
             "custom_data": {"organization_id": encode_public_id("org", org_id)},
-            "updated_at": "2026-10-02T10:00:00Z",
-            "current_billing_period": {"starts_at": "2026-10-02T10:00:00Z", "ends_at": "2026-11-02T10:00:00Z"},
+            "updated_at": occurred_at,
+            "current_billing_period": {
+                "starts_at": occurred_at,
+                "ends_at": (starts_at + timedelta(days=30)).isoformat(),
+            },
             "scheduled_change": None,
             "items": [{"quantity": 1, "price": {"id": "pri_app_starter_month"}}],
         },
