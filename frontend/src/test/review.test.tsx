@@ -170,6 +170,7 @@ describe("document review", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/o/acme/documents/${DOC_ID}`);
     });
+    expect(await screen.findByRole("heading", { name: "sentinel-0912.pdf" })).toBeInTheDocument();
   });
 
   it("re-runs with another version on the escalate route", async () => {
@@ -232,6 +233,7 @@ describe("document review", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/o/acme/documents");
     });
+    expect(await screen.findByRole("heading", { name: "Documents" })).toBeInTheDocument();
     expect(api.find("DELETE", DETAIL)).toHaveLength(1);
   });
 

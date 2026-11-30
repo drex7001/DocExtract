@@ -702,7 +702,10 @@ SBOMs and the Helm chart; runbooks and alerts cover the §18 failure modes.
 ## Maintenance
 
 - 2026-11-30 — Refreshed vulnerable Python and frontend packages and pinned a current
-  Python 3.12 Bookworm base image. The existing CI audit and image scan verify the refresh.
+  Python 3.12 Bookworm base image with current security fixes for PAM, Zstandard and zlib.
+  The existing CI audit and image scan verify the refresh.
+- 2026-11-30 — Stabilized the Paddle webhook test against billing-period expiry and let review
+  tests wait for the destination screens. The backend and frontend CI jobs verify both tests.
 
 ## Log
 
