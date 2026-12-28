@@ -6,7 +6,7 @@ name: docextract-test
 
 services:
   postgres-test:
-    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
     command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
     environment:
       POSTGRES_USER: postgres
@@ -26,7 +26,7 @@ services:
       retries: 60
 
   s3-test:
-    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     command: ["mini", "-dir=/data", "-bucket=docextract-test", "-admin.ui=false"]
     environment:
       # Test-only credentials; SeaweedFS turns them into its admin identity.
@@ -45,7 +45,7 @@ services:
   # TLS-only PostgreSQL for backend/tests/test_db_tls.py (both drivers with sslmode=verify-full). The test-only
   # certificates live in postgres/test-tls/; the key is copied so it belongs to postgres with mode 0600.
   postgres-tls-test:
-    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
     entrypoint: ["sh", "-c"]
     command:
       - >-
@@ -70,7 +70,7 @@ services:
       retries: 60
 
   valkey-test:
-    image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
+    image: valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
     ports:
       - "127.0.0.1:${DOCEXTRACT_TEST_VALKEY_PORT:-56379}:6379"
